@@ -246,12 +246,6 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 .pill-count .gf-mark { width: 16px; }
 .pill-clear { color: var(--gf-graphite); font-weight: 600; }
 
-/* What's left after accepting: a small note with Undo. */
-.gf-toast { display: inline-flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; border-radius: var(--gf-r-pill);
-  background: var(--gf-paper); box-shadow: var(--gf-shadow); font: 600 var(--gf-fs-sm)/1 var(--gf-ui); color: var(--gf-ink); white-space: nowrap; }
-.gf-toast svg { width: 14px; height: 14px; flex: none; }
-.gf-toast b { font-weight: 750; }
-.toast-undo { margin-left: 6px; padding: 7px 11px; border-radius: var(--gf-r-pill); background: var(--gf-wash); color: var(--gf-ink); }
 
 /* ---- Home: calm, airy editorial hero -------------------------------------------------- */
 
@@ -757,7 +751,7 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
   .gf-mark, mark.mk::after, .gf-proof mark.flag::after, .kind-stroke,
   .nav a[aria-current]::after, .docs-nav a[aria-current]::after, .pm-tabs .on::after, .points li::before { forced-color-adjust: none; background: CanvasText; }
   /* The buddy is a picture with its own contrast: yellow paper, dark ink. */
-  .gf-card, .gf-pill, .gf-toast, .panel-mock, .buddy-tag { border: 1px solid CanvasText; }
+  .gf-card, .gf-pill, .panel-mock, .buddy-tag { border: 1px solid CanvasText; }
   mark.mk[data-active] { outline: 1px solid CanvasText; }
   .demo-sheet:focus-within { outline: 2px solid Highlight; }
   .gf-proof ins { text-decoration: underline 2px; }
@@ -935,8 +929,6 @@ html { scroll-padding-top: 104px; }
 .clip-card .card-actions { margin-top: 10px; }
 .clip-card [data-clip-accept] { transition: transform 120ms var(--gf-ease); }
 .clip-card [data-clip-accept][data-press] { transform: scale(0.94); }
-.clip-toast { position: absolute; left: 24px; bottom: 16px; opacity: 0; transition: opacity 200ms var(--gf-ease); }
-.clip-review[data-step="done"] .clip-toast { opacity: 1; }
 .clip-buddy { position: absolute; right: 14px; bottom: 12px; }
 .clip-buddy .gf-buddy { width: 34px; height: 34px; }
 .clip-pointer { position: absolute; left: 0; top: 0; z-index: 3; width: 20px; height: 20px; fill: var(--gf-paper); stroke: var(--gf-ink); stroke-width: 1.6; stroke-linejoin: round;

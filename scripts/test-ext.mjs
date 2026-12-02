@@ -176,9 +176,10 @@ try {
   const replacement = /replace with (.+)$/.exec(label ?? '')?.[1];
   if (replacement && !after.includes(replacement)) throw new Error(`Accept (${label}) changed the text without inserting "${replacement}"`);
   log('suggestion applied');
-  const pill = await page.locator('grammarfree-ui .pill-undo').waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false);
-  if (!pill) throw new Error('Accept did not show the "Changed to" pill with Undo');
-  log('undo pill shown');
+  // Accepting is quiet: the change is the confirmation, and the editor's undo takes it back.
+  await page.waitForTimeout(400);
+  if (await page.locator('grammarfree-ui .pill').count()) throw new Error('Accept left a pill; accepting should leave no message');
+  log('no pill after accept');
   await field.focus();
   await field.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
   await page.waitForFunction((t) => document.querySelector('#mail-body').value === t, before, { timeout: 5000 })
@@ -186,7 +187,7 @@ try {
   log('undo restored the text');
 
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
-  else log('OK: extension loaded, underlines drawn, a suggestion applied and undone, no runtime errors');
+  else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, no runtime errors');
 } catch (e) {
   fail(e instanceof Error ? e.message : String(e));
 } finally {

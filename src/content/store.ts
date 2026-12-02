@@ -9,13 +9,13 @@ import type { FieldSession } from './session';
 export type Tab = 'review' | 'rewrite' | 'goals' | 'insights' | 'history';
 
 /**
- * The note left where a card was after acting on it: "Changed to library" with
- * Undo, for a few seconds or until the next interaction.
+ * The note left where a card was after dismissing it ("Dismissed" with Undo) or when an
+ * action failed, for a few seconds or until the next interaction. Accepting leaves none.
  */
 export type Pill = {
   /** The word's rect when the pill was made; the pill stays there. */
   anchor: Box;
-  tone: 'changed' | 'dismissed' | 'info';
+  tone: 'dismissed' | 'info';
   /** Text before the bold word, the bold word, and any text after it. */
   lead: string;
   word?: string;

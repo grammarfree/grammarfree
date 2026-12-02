@@ -137,7 +137,6 @@ export function accept(id: string, replacement?: string) {
   const s = find(id);
   const rep = replacement ?? s?.replacements[0];
   if (!s || rep === undefined) return false;
-  const fromCard = store.card?.id === id;
   const anchorBefore = anchorOf(id);
   const next = store.panel.expanded === id ? successorOf(id) : null;
   const lengthBefore = store.session?.text.length ?? 0;
@@ -147,14 +146,9 @@ export function accept(id: string, replacement?: string) {
     store.update();
     return false;
   }
-  const anchor = leave(id, () => expandSuccessor(next, { start: s.start, end: s.end, delta: (store.session?.text.length ?? 0) - lengthBefore })) ?? (fromCard ? anchorBefore : null);
-  if (anchor && entry) {
-    showPill(
-      rep.trim()
-        ? { anchor, tone: 'changed', lead: 'Changed to', word: rep.trim(), entry: entry.id }
-        : { anchor, tone: 'changed', lead: 'Removed', word: s.original.trim(), entry: entry.id },
-    );
-  }
+  // The change itself is the confirmation. It went in through the editor, so ⌘Z / Ctrl+Z
+  // takes it back, and the Done list in the assistant can too.
+  leave(id, () => expandSuccessor(next, { start: s.start, end: s.end, delta: (store.session?.text.length ?? 0) - lengthBefore }));
   store.update();
   return true;
 }
