@@ -259,8 +259,8 @@ Every in-page action has a key, and the keys are shown where they apply, as
   keyboard accept or dismiss the next suggestion's card opens with focus, so a
   run of fixes is Enter, Enter, Enter. The card's foot shows the keys while it
   has focus and "Tab to use the keyboard" while it doesn't.
-- Chrome commands, changeable at `chrome://extensions/shortcuts` and listed in
-  the popup: **Alt+Shift+G** opens the assistant for the focused field;
+- Chrome commands, changeable at `chrome://extensions/shortcuts` and shown on
+  the welcome page: **Alt+Shift+G** opens the assistant for the focused field;
   **Alt+Shift+K** checks the focused field again and opens its first
   suggestion, or the assistant's Review tab when there is nothing to open.
 
@@ -282,10 +282,12 @@ updating as the user types, so nothing about a style is hidden.
   badge reads Connected, Needs a key, Needs an address, Not connecting or Not
   tested yet. A test result counts only for the provider, address and model it
   ran with.
-- **Pausing** is for a while or for good: the popup pauses this site or every
-  site for an hour or until tomorrow, the site switch turns a site off until
-  turned back on, and Pause, Until I resume stops everything. Settings list
-  what is paused and until when, with Resume.
+- **Pausing** in the popup is one power button, as in uBlock Origin: on a site
+  it turns grammarfree off or on there; on grammarfree's own pages, or while
+  everything is paused, it turns grammarfree off or on everywhere. Timed pauses
+  (an hour, until tomorrow) live in Settings, which list what is paused and
+  until when, with Resume. The popup's settings cog sits beside the power
+  button, and its week of stats is one line that opens Stats.
 - **Files**: styles export and import as JSON, the dictionary as one word per
   line (JSON lists also import), and reports as JSON. A bad file is rejected
   whole with a sentence that says what is wrong.

@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { PROVIDERS } from '../../src/core/providers';
 import { lastNDays, summarizeHistory } from '../../src/core/stats';
-import { isConfigured, loadStatsStore, pauseEnd, send, type SettingsPatch } from '../../src/core/storage';
+import { isConfigured, loadStatsStore, send, type SettingsPatch } from '../../src/core/storage';
 import { allStyles, findStyle } from '../../src/core/styles';
 import type { StatsStore } from '../../src/core/types';
 import { bootPage } from '../../src/pages/boot';
@@ -45,11 +45,21 @@ const openSettings = (section?: string) => {
   }
 };
 
+// Lucide `settings` and `power`.
 function Gear() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
       <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
+function Power() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2v10" />
+      <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
     </svg>
   );
 }
@@ -59,39 +69,18 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 function MiniChart({ store }: { store: StatsStore }) {
   const days = lastNDays(store.history, 7);
   const sum = summarizeHistory(days);
-  const max = Math.max(1, ...days.map((d) => Math.max(d.checks, d.accepted)));
+  const max = Math.max(1, ...days.map((d) => d.checks));
 
   return (
-    <button
-      type="button"
-      class="mini-stats"
-      onClick={() => openSettings('stats')}
-      title="Open Stats & learning dashboard"
-    >
-      <div class="mini-stats-head">
-        <span class="mini-stats-title">Last 7 days</span>
-        <span class="mini-stats-nums">
-          <span class="mini-key"><i class="dot-checks" /><b>{sum.checks}</b> checks</span>
-          <span class="mini-key"><i class="dot-fixes" /><b>{sum.accepted}</b> fixes</span>
-        </span>
-      </div>
-      <div class="mini-bars" aria-hidden="true">
-        {days.map((d) => {
-          const dt = new Date(`${d.day}T12:00:00`);
-          const label = WEEKDAYS[dt.getDay()] ?? '';
-          const checkPct = d.checks > 0 ? Math.max(14, Math.round((d.checks / max) * 100)) : 6;
-          const fixPct = d.accepted > 0 ? Math.max(14, Math.round((d.accepted / max) * 100)) : 6;
-          return (
-            <div class="mini-col" key={d.day}>
-              <div class="mini-pair">
-                <span class="mini-bar bar-checks" data-zero={d.checks === 0 || undefined} style={{ height: `${checkPct}%` }} />
-                <span class="mini-bar bar-fixes" data-zero={d.accepted === 0 || undefined} style={{ height: `${fixPct}%` }} />
-              </div>
-              <span class="mini-day">{label}</span>
-            </div>
-          );
-        })}
-      </div>
+    <button type="button" class="mini-stats" onClick={() => openSettings('stats')}>
+      <span class="mini-stats-text">
+        <b>{sum.checks}</b> checks, <b>{sum.accepted}</b> fixes this week
+      </span>
+      <span class="mini-bars" aria-hidden="true">
+        {days.map((d) => (
+          <span key={d.day} class="mini-bar" data-zero={d.checks === 0 || undefined} style={{ height: `${d.checks > 0 ? Math.max(18, Math.round((d.checks / max) * 100)) : 12}%` }} />
+        ))}
+      </span>
     </button>
   );
 }
@@ -100,9 +89,7 @@ function App() {
   const { settings, update } = useSettings();
   const [site, setSite] = useState<Site | null>(null);
   const [statsStore, setStatsStore] = useState<StatsStore | null>(null);
-  const [keys, setKeys] = useState<{ open: string; check: string } | null>(null);
   const [last, setLast] = useState<LastTest | null>(null);
-  const [pausing, setPausing] = useState(false);
   const now = useNow();
 
   useEffect(() => {
@@ -113,10 +100,6 @@ function App() {
     });
     void loadStatsStore().then(setStatsStore);
     void loadLastTest().then(setLast);
-    void chrome.commands.getAll().then((cmds) => {
-      const key = (name: string) => cmds.find((c) => c.name === name)?.shortcut ?? '';
-      setKeys({ open: key('open-assistant'), check: key('check-page') });
-    });
   }, []);
 
   if (!settings) return null;
@@ -132,17 +115,6 @@ function App() {
   const info = PROVIDERS[settings.provider.kind];
 
   const change = (patch: SettingsPatch) => void update(patch);
-  const resume = () => change({ enabled: true, pausedUntil: null });
-  const pauseAll = (span: 'hour' | 'tomorrow' | 'resume') => {
-    setPausing(false);
-    change(span === 'resume' ? { enabled: false } : { pausedUntil: pauseEnd(span) });
-  };
-  const pauseHere = (h: string, span: 'hour' | 'tomorrow') => {
-    setPausing(false);
-    change((s) => ({ sitePauses: { ...s.sitePauses, [h]: pauseEnd(span) } }));
-  };
-  const resumeHere = (h: string) =>
-    change((s) => ({ sitePauses: Object.fromEntries(Object.entries(s.sitePauses).filter(([k]) => k !== h)) }));
   const conn = configured ? connState(settings.provider, last) : null;
   const fallback = findStyle(settings, settings.activeStyle);
   const styleStops = [
@@ -159,17 +131,27 @@ function App() {
           return { siteStyles: id ? { ...rest, [host]: id } : rest };
         })
       : change({ activeStyle: id || null });
-  const toggleSite = (h: string, on: boolean) =>
+  // One power button, as in uBlock Origin: on a site it turns grammarfree off or on there;
+  // elsewhere, or while paused everywhere, it turns grammarfree off or on everywhere.
+  // Timed pauses live in Settings.
+  const siteOn = !!host && onHere && !sitePause;
+  const powerOn = paused ? false : host ? siteOn : true;
+  const powerLabel = paused || !host ? 'grammarfree everywhere' : `grammarfree on ${host.replace(/^www\./, '')}`;
+  const power = () => {
+    if (paused) return change({ enabled: true, pausedUntil: null });
+    if (!host) return change({ enabled: false });
     change((s) => {
-      const rest = s.disabledSites.filter((x) => x !== h);
-      return { disabledSites: on ? rest : [...rest, h] };
+      const rest = s.disabledSites.filter((x) => x !== host);
+      const pauses = Object.fromEntries(Object.entries(s.sitePauses).filter(([k]) => k !== host));
+      return siteOn ? { disabledSites: [...rest, host] } : { disabledSites: rest, sitePauses: pauses };
     });
+  };
 
   let title = '';
   let note = '';
   if (paused) {
     title = 'Paused everywhere';
-    note = pausedFor ? `Paused ${untilLabel(pausedFor, now)}.` : 'Paused until you resume.';
+    note = pausedFor ? `Paused ${untilLabel(pausedFor, now)}.` : 'Press the power button to turn it back on.';
   } else if (host) {
     title = host.replace(/^www\./, '');
     note = !onHere
@@ -197,17 +179,14 @@ function App() {
           </h1>
           <p class="note">{note}</p>
         </div>
-        {paused ? (
-          <Button variant="primary" size="sm" onClick={resume}>
-            Resume
-          </Button>
-        ) : host && sitePause && onHere ? (
-          <Button variant="primary" size="sm" onClick={() => resumeHere(host)}>
-            Resume
-          </Button>
-        ) : host ? (
-          <Switch label={`Check writing on ${host}`} checked={onHere} onChange={(on) => toggleSite(host, on)} />
-        ) : null}
+        {(host || paused || site?.kind === 'own') && (
+          <button type="button" class="power" aria-pressed={powerOn} aria-label={powerLabel} title={powerOn ? 'Turn off' : 'Turn on'} onClick={power}>
+            <Power />
+          </button>
+        )}
+        <Button variant="ghost" size="sm" icon class="settings" aria-label="Settings" title="Settings" onClick={() => openSettings()}>
+          <Gear />
+        </Button>
       </section>
 
       <div class="rows">
@@ -292,46 +271,7 @@ function App() {
 
       {statsStore && <MiniChart store={statsStore} />}
 
-      {keys?.open && (
-        <p class="note shortcut-line">
-          <span><kbd>{keys.open}</kbd> assistant · right-click any field to check</span>
-        </p>
-      )}
-
-      {pausing && !paused && (
-        <div class="pause-menu" id="pause-menu" role="group" aria-label="Pause">
-          {host && onHere && !sitePause && (
-            <div class="pause-group">
-              <p class="note">On {host.replace(/^www\./, '')}</p>
-              <Button variant="quiet" size="sm" onClick={() => pauseHere(host, 'hour')}>1 hour</Button>
-              <Button variant="quiet" size="sm" onClick={() => pauseHere(host, 'tomorrow')}>Until tomorrow</Button>
-            </div>
-          )}
-          <div class="pause-group">
-            <p class="note">Everywhere</p>
-            <Button variant="quiet" size="sm" onClick={() => pauseAll('hour')}>1 hour</Button>
-            <Button variant="quiet" size="sm" onClick={() => pauseAll('tomorrow')}>Until tomorrow</Button>
-            <Button variant="quiet" size="sm" onClick={() => pauseAll('resume')}>Until resumed</Button>
-          </div>
-        </div>
-      )}
-
       <UpdateBanner compact />
-
-      <footer class="actions">
-        {!paused && (
-          <Button variant="ghost" size="sm" aria-expanded={pausing} aria-controls="pause-menu" onClick={() => setPausing(!pausing)}>
-            {pausing ? 'Cancel' : 'Pause…'}
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" onClick={() => openSettings('stats')}>
-          Stats
-        </Button>
-        <Button variant="ghost" size="sm" class="settings" onClick={() => openSettings()}>
-          <Gear />
-          Settings
-        </Button>
-      </footer>
     </main>
   );
 }
