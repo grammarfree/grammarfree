@@ -762,3 +762,152 @@ async function syncGithubReleases(container) {
   container.replaceChildren(frag);
   if (syncNote) syncNote.textContent = `Live from GitHub · ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}`;
 }
+
+// Clips: small looping pictures of grammarfree at work. Each has a pause button, stops while
+// off screen, and holds one still frame for people who ask for less motion.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CLIP_ICONS = {
+  pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>',
+};
+const clipSight = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        entry.target.toggleAttribute('data-offscreen', !entry.isIntersecting);
+        entry.target.dispatchEvent(new Event('clipstate'));
+      }
+    })
+  : null;
+for (const clip of document.querySelectorAll('[data-clip]')) {
+  clipSight?.observe(clip);
+  const toggle = clip.querySelector('[data-clip-toggle]');
+  if (!toggle || reduceMotion) continue;
+  const sync = () => {
+    const paused = clip.hasAttribute('data-paused');
+    toggle.innerHTML = paused ? CLIP_ICONS.play : CLIP_ICONS.pause;
+    toggle.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
+  };
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    clip.toggleAttribute('data-paused');
+    sync();
+    clip.dispatchEvent(new Event('clipstate'));
+  });
+  sync();
+}
+
+// Runs a clip's steps in a loop: each is [milliseconds to hold, what to change]. With reduced
+// motion it draws `still` once instead.
+function playClip(clip, steps, still) {
+  if (reduceMotion) return still();
+  let index = 0, timer = 0, left = 0, since = 0;
+  const running = () => !clip.hasAttribute('data-paused') && !clip.hasAttribute('data-offscreen');
+  const schedule = () => { since = performance.now(); timer = setTimeout(advance, left); };
+  function advance() {
+    timer = 0;
+    const [ms, change] = steps[index];
+    change();
+    index = (index + 1) % steps.length;
+    left = ms;
+    if (running()) schedule();
+  }
+  clip.addEventListener('clipstate', () => {
+    if (running() && !timer) schedule();
+    else if (!running() && timer) {
+      clearTimeout(timer);
+      timer = 0;
+      left = Math.max(0, left - (performance.now() - since));
+    }
+  });
+  if (running()) schedule();
+}
+
+const setMood = (clip, mood) => clip.querySelector('[data-demo-buddy]')?.setAttribute('data-mood', mood);
+
+// /docs/suggestions: a word is typed wrong, squiggled, opened and fixed.
+for (const clip of document.querySelectorAll('[data-clip-review]')) {
+  const word = clip.querySelector('[data-clip-word]');
+  const rest = clip.querySelector('[data-clip-rest]');
+  const accept = clip.querySelector('[data-clip-accept]');
+  const pointer = clip.querySelector('[data-clip-pointer]');
+  const stage = clip.querySelector('.clip-window');
+  const TYPO = word.textContent, FIX = 'Their', REST = rest.textContent;
+  const sentence = TYPO + REST;
+  const pointAt = (el, dx = 0.5, dy = 0.75) => {
+    const box = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    pointer.style.setProperty('--px', `${r.left - box.left + r.width * dx}px`);
+    pointer.style.setProperty('--py', `${r.top - box.top + r.height * dy}px`);
+  };
+  const type = (n) => {
+    word.textContent = sentence.slice(0, Math.min(n, TYPO.length));
+    rest.textContent = sentence.slice(TYPO.length, Math.max(n, TYPO.length));
+  };
+  const steps = [[500, () => {
+    type(0);
+    clip.removeAttribute('data-flag');
+    clip.removeAttribute('data-pointer');
+    clip.dataset.step = 'type';
+    word.removeAttribute('data-active');
+    setMood(clip, 'clear');
+    pointer.style.removeProperty('--px');
+    pointer.style.removeProperty('--py');
+  }]];
+  for (let n = 1; n <= sentence.length; n++) steps.push([n === sentence.length ? 700 : 45, () => type(n)]);
+  steps.push(
+    [1100, () => { clip.setAttribute('data-flag', ''); setMood(clip, 'surprised'); }],
+    [900, () => { clip.setAttribute('data-pointer', ''); pointAt(word); }],
+    [1500, () => { word.setAttribute('data-active', ''); clip.dataset.step = 'card'; }],
+    [700, () => pointAt(accept)],
+    [250, () => accept.setAttribute('data-press', '')],
+    [2600, () => {
+      accept.removeAttribute('data-press');
+      word.removeAttribute('data-active');
+      word.textContent = FIX;
+      clip.removeAttribute('data-flag');
+      clip.removeAttribute('data-pointer');
+      clip.dataset.step = 'done';
+      setMood(clip, 'clear');
+    }],
+  );
+  playClip(clip, steps, () => {
+    clip.setAttribute('data-flag', '');
+    word.setAttribute('data-active', '');
+    clip.dataset.step = 'card';
+    setMood(clip, 'surprised');
+  });
+}
+
+// /docs/buddy: the buddy runs through its moods, each named underneath.
+for (const clip of document.querySelectorAll('[data-clip-moods]')) {
+  const name = clip.querySelector('[data-mood-name]');
+  const says = clip.querySelector('[data-mood-says]');
+  const MOOD_STEPS = [
+    ['clear', 'Content', 'The field is clear.'],
+    ['checking', 'Focused', 'Checking what you wrote.'],
+    ['curious', 'Curious', 'It has style or clarity ideas.'],
+    ['surprised', 'Surprised', 'It found a correctness issue.'],
+    ['asleep', 'Asleep', 'Checking is paused.'],
+    ['error', 'Worried', 'The AI check failed.'],
+    ['done', 'Happy', 'A rewrite landed.'],
+  ];
+  const show = ([mood, title, line]) => { setMood(clip, mood); name.textContent = title; says.textContent = line; };
+  playClip(clip, MOOD_STEPS.map((m) => [2800, () => show(m)]), () => show(MOOD_STEPS[3]));
+}
+
+// /docs/providers: the primary is rate limited, so the backup answers.
+for (const clip of document.querySelectorAll('[data-clip-failover]')) {
+  const row = (id) => clip.querySelector(`[data-fo="${id}"]`);
+  const set = (id, state, text) => {
+    const li = row(id);
+    if (state) li.dataset.state = state; else li.removeAttribute('data-state');
+    li.querySelector('[data-fo-status]').textContent = text;
+  };
+  const steps = [
+    [700, () => { set('chatgpt', '', 'Waiting'); set('gemini', '', 'Waiting'); }],
+    [1400, () => set('chatgpt', 'asking', 'Asking…')],
+    [1000, () => set('chatgpt', 'limited', 'Rate limited')],
+    [1300, () => set('gemini', 'asking', 'Asking…')],
+    [2800, () => set('gemini', 'answered', 'Answered')],
+  ];
+  playClip(clip, steps, () => { set('chatgpt', 'limited', 'Rate limited'); set('gemini', 'answered', 'Answered'); });
+}
