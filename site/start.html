@@ -1,155 +1,183 @@
 <!doctype html>
 <html lang="en">
 <head>
-<title>Get started with grammarfree</title>
-<meta name="description" content="Install grammarfree, continue with ChatGPT or connect another AI, and start writing.">
+<title>Get started: grammarfree</title>
+<meta name="description" content="Install grammarfree from the Chrome Web Store or GitHub Releases, connect an optional AI, and start writing.">
 <!--gf:head-->
 </head>
 <body>
 <!--gf:header-->
 
-<main id="main">
-  <div class="page-head">
-    <div class="wrap">
-      <h1>Get started</h1>
-      <p class="lede">Install the extension and start with on-device checks. Connect an AI when you want more help.</p>
-    </div>
-  </div>
+<main id="main" class="wrap docs-layout"><!--gf:docs-nav-->
+<article class="doc-article">
+  <header class="doc-head">
+    <h1>Get started</h1>
+    <p class="lede">Install the extension and start with on-device checks. Connect an AI whenever you want more help.</p>
+  </header>
 
-  <div class="wrap guide">
-    <nav class="toc" aria-labelledby="toc-title">
-      <p><a href="/docs/">All documentation</a></p><h2 id="toc-title">On this page</h2>
-      <ul>
-        <li><a href="#install">Install</a></li>
-        <li><a href="#chatgpt">Continue with ChatGPT</a></li>
-        <li><a href="#gemini">Or connect Gemini</a></li>
-        <li><a href="#pin">Pin it</a></li>
-        <li><a href="#writing">Start writing</a></li>
-        <li><a href="#other-providers">Other AI providers</a></li>
-        <li><a href="#turn-off">Turn it off on a site</a></li>
-        <li><a href="#limits">Provider limits</a></li>
-      </ul>
-    </nav>
+  <nav class="toc doc-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ul>
+      <li><a href="#install">Install grammarfree</a></li>
+      <li><a href="#chatgpt">Continue with ChatGPT</a></li>
+      <li><a href="#gemini">Or connect Gemini</a></li>
+      <li><a href="#pin">Pin it to the toolbar</a></li>
+      <li><a href="#writing">Start writing</a></li>
+      <li><a href="#other-providers">Other AI providers</a></li>
+      <li><a href="#turn-off">Turn it off on a site</a></li>
+      <li><a href="#limits">Provider limits</a></li>
+    </ul>
+  </nav>
 
-    <div class="prose"><aside class="callout callout-tip" aria-label="Try local checks first"><span class="callout-icon" aria-hidden="true">✓</span><div><strong>Try local checks first</strong><p>Harper works without a provider connection. You can add AI later for rewrites and broader suggestions.</p></div></aside>
-      <ol class="steps">
-        <li>
-          <h2 id="install">Install grammarfree</h2>
-          <div class="store-note" data-store="pending">
-            <p><strong>grammarfree is in review on the Chrome Web Store.</strong> Once approved, Chrome will install and auto-update it from there.</p>
-            <p>Until then, install directly from <a href="https://github.com/grammarfree/grammarfree/releases/latest">GitHub Releases</a> below.</p>
-          </div>
-          <p data-store="live" hidden><a class="btn btn-primary" href="/start#install" data-install>Add grammarfree from the Chrome Web Store</a></p>
+  <div class="prose">
+    <aside class="callout callout-tip" aria-label="Try local checks first">
+      <span class="callout-icon" aria-hidden="true">✓</span>
+      <div><strong>Try local checks first</strong><p>Harper works offline right after install — no account or API key required. Add an AI provider later for rewrites and tone tips.</p></div>
+    </aside>
 
-          <h3 id="github-release">Install from GitHub Releases</h3>
-          <ol>
-            <li>Download the latest <code>grammarfree-*-chrome.zip</code> from <a href="https://github.com/grammarfree/grammarfree/releases/latest">github.com/grammarfree/grammarfree/releases</a> and unzip it to a folder you keep.</li>
-            <li>Open <code>chrome://extensions</code> in Chrome and turn on <strong>Developer mode</strong>.</li>
-            <li>Choose <strong>Load unpacked</strong> and select the unzipped folder.</li>
-            <li>When a newer release ships, grammarfree shows a quiet notice in its toolbar menu and Settings with a link to download it. Replace the folder contents and click the reload button on grammarfree’s card in <code>chrome://extensions</code>.</li>
-          </ol>
-        </li>
+    <ol class="steps">
+      <li>
+        <h2 id="install">Install grammarfree</h2>
+        <div class="store-note" data-store="pending">
+          <p><strong>grammarfree is in review on the Chrome Web Store.</strong> Once approved, Chrome will install and update it automatically.</p>
+          <p>Until then, install the unpacked build from <a href="https://github.com/grammarfree/grammarfree/releases/latest">GitHub Releases</a> in under a minute:</p>
+        </div>
+        <p data-store="live" hidden><a class="btn btn-primary" href="/start#install" data-install>Add grammarfree from the Chrome Web Store</a></p>
 
-        <li>
-          <h2 id="chatgpt">Continue with ChatGPT</h2>
-          <p>The recommended way to connect, if you have a ChatGPT account. It uses your ChatGPT plan, so there is no API key.</p>
-          <ol>
-            <li>On the welcome page that opens after you install grammarfree, or in <strong>Settings</strong> under <strong>Connect an AI</strong>, choose <strong>Continue with ChatGPT</strong>.</li>
-            <li>A ChatGPT tab opens. Sign in if asked, then approve grammarfree. The tab closes by itself.</li>
-            <li>grammarfree shows the account it is signed in as and tests the connection. To disconnect, choose <strong>Sign out</strong>.</li>
-          </ol>
-          <p>Not every ChatGPT plan or workspace can be used this way. If OpenAI says it can’t, use an API key under <strong>Other ways to connect</strong>.</p>
-        </li>
+        <h3 id="github-release">Install from GitHub Releases (unpacked)</h3>
+        <ol>
+          <li>Download the latest <code>grammarfree-*-chrome.zip</code> from <a href="https://github.com/grammarfree/grammarfree/releases/latest">GitHub Releases</a> and unzip it into a folder you keep (don’t delete the folder after loading).</li>
+        </ol>
+        <figure class="doc-shot">
+          <div class="shot-frame"><img src="/images/install-download.png" alt="Download grammarfree-chrome.zip from GitHub Releases and unzip it to a folder containing manifest.json" width="920" height="300"></div>
+          <figcaption>Unzip the downloaded release once and keep the extracted folder somewhere tidy like Applications or Documents.</figcaption>
+        </figure>
 
-        <li>
-          <h2 id="gemini">Or connect Gemini</h2>
-          <p>Spelling and grammar work as soon as grammarfree is installed. Harper also offers some style suggestions. Connect an AI for broader suggestions, rewrites, synonyms and tone analysis. Check Google’s current availability, pricing and terms before choosing Gemini.</p>
-          <ol>
-            <li>Open <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> and sign in with your Google account.</li>
-            <li>Choose <strong>Create API key</strong>.</li>
-            <li>Copy the key. Keep it private: anyone with it can use your free allowance.</li>
-            <li>Paste it into grammarfree: on the welcome page that opens after you install it, or in <strong>Settings</strong> under <strong>Connect an AI</strong>. To open Settings, click the grammarfree button in Chrome’s toolbar, then the gear.</li>
-            <li>On the welcome page, grammarfree tests the key as soon as you paste it. In Settings, choose <strong>Test connection</strong>; if Chrome asks whether grammarfree may use <code>generativelanguage.googleapis.com</code>, Google’s address for Gemini, choose <strong>Allow</strong>. When the key works, grammarfree shows the suggestions it found in a sample sentence.</li>
-          </ol>
-          <p class="note">The key is stored in Chrome on this computer and is only sent to Google. Google may use text sent on the free tier to improve its products. For private writing, use a paid key or <a href="#other-providers">an AI on your own computer</a>.</p>
-        </li>
+        <ol start="2">
+          <li>Open <code>chrome://extensions</code> in Chrome and turn on <strong>Developer mode</strong> in the top right.</li>
+          <li>Click <strong>Load unpacked</strong> in the top left and select the unzipped <code>grammarfree-chrome</code> folder.</li>
+        </ol>
+        <figure class="doc-shot">
+          <div class="shot-frame"><img src="/images/install-extensions.png" alt="Chrome extensions page showing step 1 Developer mode toggle on in the top right and step 2 Load unpacked button in the top left with grammarfree loaded below" width="920" height="460" loading="lazy"></div>
+          <figcaption>Flip on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and choose the unzipped folder. grammarfree opens its welcome tab right away.</figcaption>
+        </figure>
 
-        <li>
-          <h2 id="pin">Pin it to the toolbar</h2>
-          <p>Click the puzzle-piece <strong>Extensions</strong> button to the right of the address bar, then the pin next to grammarfree.</p>
-          <p>The grammarfree button then stays in view. It opens a small menu with a switch for the site you’re on, the AI you’re using, today’s count of checks and fixes, and a gear for Settings.</p>
-        </li>
+        <p class="note"><strong>Updating later:</strong> When a new release ships, grammarfree shows a quiet notice in its toolbar menu and Settings. Replace the folder contents and click the reload arrow on grammarfree’s card in <code>chrome://extensions</code>.</p>
+      </li>
 
-        <li>
-          <h2 id="writing">Start writing</h2>
-          <p>Click into a text box on any site and type. Spelling and grammar are underlined straight away. The AI’s suggestions arrive a moment after you stop typing. The buddy, a small sticky note in the corner of the box, shows how many there are.</p>
-          <ul>
-            <li>Click or select an underlined word. Its card opens right under the word: choose the fix to put it in, or <strong>Dismiss</strong> to hide the suggestion. Pointing at a word only highlights it.</li>
-            <li>After a change, a small note offers <strong>Undo</strong> for a few seconds.</li>
-            <li>Click the buddy, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on a Mac), to open the assistant panel with Review, Rewrite and Insights. Review includes a collapsible Done list that keeps up to 50 recent changes on this page until reload (Undo is available while later edits have not changed the affected text), and Rewrite holds the page’s writing goals.</li>
-            <li>Select text to rewrite just that part, or select one word for synonyms.</li>
-            <li>To change the shortcut, open <code>chrome://extensions/shortcuts</code>.</li>
-          </ul>
-          <p>Practice on the sample email, document and forms on the <a href="/try">Try it</a> page.</p>
-        </li>
-      </ol>
+      <li>
+        <h2 id="chatgpt">Continue with ChatGPT</h2>
+        <p>The fastest way to add AI suggestions if you already have a ChatGPT account — uses your existing plan with no API key.</p>
+        <ol>
+          <li>On the welcome tab (or in <strong>Settings → Connect an AI</strong>), select <strong>ChatGPT</strong> and choose <strong>Continue with ChatGPT</strong>.</li>
+          <li>Sign in and approve grammarfree in the tab that opens. The tab closes automatically once connected.</li>
+        </ol>
+        <figure class="doc-shot">
+          <div class="shot-frame"><img src="/images/settings.png" alt="grammarfree Settings showing AI provider cards for ChatGPT, Google Gemini, Chrome built-in AI, and Claude" width="940" height="610" loading="lazy"></div>
+          <figcaption>Pick any AI provider in Settings — or skip AI completely and keep using offline Harper checks.</figcaption>
+        </figure>
+        <p class="note">Not every ChatGPT workspace supports browser sign-in. If OpenAI declines it, pick Gemini, Claude, or an API key under <strong>Other ways to connect</strong>.</p>
+      </li>
 
-      <div class="after-steps">
-        <h2 id="other-providers">Other AI providers</h2>
-        <p>Choose a different provider in Settings under <strong>Connect an AI</strong>, fill in what it asks for, and choose <strong>Test connection</strong>. grammarfree keeps each provider’s key and model, so you can switch back later.</p>
+      <li>
+        <h2 id="gemini">Or connect Gemini</h2>
+        <p>Want a free API key instead? Google AI Studio provides one in a minute with no card required.</p>
+        <ol>
+          <li>Open <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>, sign in with Google, and choose <strong>Create API key</strong>.</li>
+          <li>Copy the key and paste it into the <strong>Google Gemini</strong> card in grammarfree’s welcome tab or Settings.</li>
+          <li>Choose <strong>Test connection</strong> and click <strong>Allow</strong> if Chrome asks for permission to reach <code>generativelanguage.googleapis.com</code>.</li>
+        </ol>
+        <p class="note">Your key stays in Chrome on this computer and is sent only to Google. For fully private writing, use a paid key or <a href="#other-providers">an on-device AI</a>.</p>
+      </li>
 
-        <h3 id="chrome-ai">Chrome built-in AI</h3>
-        <p>Runs Gemini Nano inside Chrome, so your text never leaves your computer, and it needs no key. It only works in recent desktop versions of Chrome on computers that support it; <strong>Test connection</strong> tells you if yours doesn’t.</p>
+      <li>
+        <h2 id="pin">Pin it to the toolbar</h2>
+        <p>Click the puzzle-piece <strong>Extensions</strong> button to the right of Chrome’s address bar, then click the pin beside <strong>grammarfree</strong>.</p>
+        <figure class="doc-shot">
+          <div class="shot-frame"><img src="/images/install-pin.png" alt="Chrome toolbar showing step 1 clicking the Extensions puzzle icon and step 2 clicking the pin next to grammarfree" width="920" height="290" loading="lazy"></div>
+          <figcaption>Pinning keeps the grammarfree menu one click away for pausing a site, switching writing styles, or opening Settings.</figcaption>
+        </figure>
+      </li>
 
-        <h3 id="ollama">Ollama</h3>
-        <p>Runs open models on your computer. Install <a href="https://ollama.com/">Ollama</a>, download a model, and start Ollama so it accepts requests from Chrome extensions:</p>
-        <pre><code>ollama pull llama3.2
-OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre>
-        <p>If you use the Ollama app on a Mac, run this instead and then restart the app:</p>
-        <pre><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</code></pre>
-        <p>In grammarfree, choose Ollama. It uses <code>http://localhost:11434</code> and the <code>llama3.2</code> model unless you change them.</p>
-
-        <h3 id="lm-studio">LM Studio</h3>
-        <p>Load a model in <a href="https://lmstudio.ai/">LM Studio</a>, then turn on its local server and the CORS option in the server settings. In grammarfree, choose LM Studio, which uses <code>http://localhost:1234/v1</code>, and choose <strong>Refresh models</strong> to pick the model you loaded.</p>
-
-        <h3 id="openai-compatible">OpenAI and compatible services</h3>
-        <p>For OpenAI and other services with the same kind of API. This uses an API key, which is billed separately from a ChatGPT plan; for your plan, choose Continue with ChatGPT instead. Paste the service’s API key, set its base URL, and type a model name or choose <strong>Refresh models</strong>.</p>
+      <li>
+        <h2 id="writing">Start writing</h2>
+        <p>Click into any text box and type. Spelling and grammar underlines appear immediately; AI suggestions arrive a moment after you pause.</p>
+        <figure class="doc-shot">
+          <div class="shot-frame"><img src="/images/suggestion-card.png" alt="Inline grammarfree suggestion card showing a spelling fix over a short note with the buddy in the corner" width="560" height="390" loading="lazy"></div>
+          <figcaption>Click any underlined word for its diff card, accept with one click, or click the corner buddy to open the assistant panel.</figcaption>
+        </figure>
         <ul>
-          <li>OpenAI: <code>https://api.openai.com/v1</code>, the default</li>
-          <li>OpenRouter, which has free models: <code>https://openrouter.ai/api/v1</code></li>
-          <li>Groq: <code>https://api.groq.com/openai/v1</code></li>
-          <li>Together: <code>https://api.together.xyz/v1</code></li>
+          <li>Click an underlined phrase to inspect and accept the fix, or press <kbd>Esc</kbd> to dismiss.</li>
+          <li>Click the buddy — or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on Mac) — to open Review, Rewrite, and Insights.</li>
+          <li>Select any sentence to rewrite just that part, or double-click a single word for synonyms.</li>
+          <li>Customize the keyboard shortcut anytime at <code>chrome://extensions/shortcuts</code>.</li>
         </ul>
-        <p>The first time you test, Chrome asks whether grammarfree may use the service’s address. Choose <strong>Allow</strong>.</p>
+        <p>Try everything out on the sample email, post, and doc in <a href="/try">Try it</a>.</p>
+      </li>
+    </ol>
 
-        <h3 id="anthropic">Anthropic</h3>
-        <p>Create a key at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com/settings/keys</a> and paste it. Anthropic bills API use to your account.</p>
+    <div class="after-steps">
+      <h2 id="other-providers">Other AI providers</h2>
+      <p>Switch providers anytime in <strong>Settings → Connect an AI</strong>. grammarfree remembers each provider’s key and model separately.</p>
 
-        <h2 id="turn-off">Turn it off on a site</h2>
-        <p>On the site, click the grammarfree button in the toolbar and turn off <strong>Check writing on</strong> that site. It stays off there until you turn it back on.</p>
-        <p>To see every site where it’s off, or to turn it off everywhere, open Settings and go to <strong>Where it runs</strong>.</p>
-        <h3 id="site-owners">For site owners</h3>
-        <p>grammarfree skips any field inside an element marked <code>data-grammarfree="off"</code>. It also skips fields marked <code>spellcheck="false"</code> or <code>data-gramm="false"</code>, read-only and disabled fields, and password, email and number inputs.</p>
-        <pre><code>&lt;div data-grammarfree="off"&gt;
+      <h3 id="chrome-ai">Chrome built-in AI</h3>
+      <p>Runs Gemini Nano directly inside Chrome — no API key, and your writing never leaves your computer. Supported on recent desktop Chrome builds with compatible hardware.</p>
+
+      <h3 id="ollama">Ollama</h3>
+      <p>Run open models locally. Install <a href="https://ollama.com/">Ollama</a>, pull a model, and allow Chrome extension origins:</p>
+      <pre><code>ollama pull llama3.2
+OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre>
+      <p>If you use the Ollama desktop app on macOS, run this once and restart Ollama:</p>
+      <pre><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</code></pre>
+      <p>Then pick <strong>Ollama</strong> under <strong>Other ways to connect</strong> (defaults to <code>http://localhost:11434</code> and <code>llama3.2</code>).</p>
+
+      <h3 id="lm-studio">LM Studio</h3>
+      <p>Load a model in <a href="https://lmstudio.ai/">LM Studio</a>, enable its local server and CORS in server settings, pick <strong>LM Studio</strong> (<code>http://localhost:1234/v1</code>), and click <strong>Refresh models</strong>.</p>
+
+      <h3 id="openai-compatible">OpenAI and compatible services</h3>
+      <p>Works with OpenAI API keys as well as OpenRouter, Groq, and Together. Paste your API key, set the base URL, and pick a model:</p>
+      <ul>
+        <li>OpenAI: <code>https://api.openai.com/v1</code></li>
+        <li>OpenRouter: <code>https://openrouter.ai/api/v1</code></li>
+        <li>Groq: <code>https://api.groq.com/openai/v1</code></li>
+        <li>Together: <code>https://api.together.xyz/v1</code></li>
+      </ul>
+
+      <h3 id="anthropic">Anthropic (Claude)</h3>
+      <p>Create a key at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com/settings/keys</a> and paste it into the <strong>Claude</strong> card in Settings.</p>
+
+      <h2 id="turn-off">Turn it off on a site</h2>
+      <p>Click the grammarfree toolbar icon on any site and toggle off <strong>Check writing on</strong> that site. Manage every paused site in <strong>Settings → Where it runs</strong>.</p>
+      <h3 id="site-owners">For site owners</h3>
+      <p>grammarfree skips fields inside <code>data-grammarfree="off"</code>, as well as <code>spellcheck="false"</code>, <code>data-gramm="false"</code>, read-only, disabled, password, email, and search fields.</p>
+      <pre><code>&lt;div data-grammarfree="off"&gt;
   &lt;textarea name="code"&gt;&lt;/textarea&gt;
 &lt;/div&gt;</code></pre>
 
-        <h2 id="limits">Provider limits</h2>
-        <p>Provider limits vary by model and account. grammarfree reduces repeated requests:</p>
-        <ul>
-          <li>Checks send only the paragraphs that changed since the last check.</li>
-          <li>Several paragraphs go in one request.</li>
-          <li>Paragraphs it checked recently aren’t sent again.</li>
-          <li>Requests are spaced out so they don’t go over the limit.</li>
-        </ul>
-        <p>If your provider asks it to slow down anyway, the panel says “Rate limit reached” and how long until checking resumes. Spelling and grammar keep working the whole time, because they don’t use the AI.</p>
-        <p>Text sent on the free tier may be used by Google to improve its products. See <a href="/privacy#third-parties">the privacy policy</a> for what that means for your writing.</p>
-      </div>
-      <nav class="doc-pagination" aria-label="Guide pages"><a href="/docs/">Previous: Documentation</a><a href="/docs/providers">Next: Choose an AI provider</a></nav>
+      <h2 id="limits">Provider limits</h2>
+      <p>grammarfree batches paragraphs, caches recently checked text, and spaces requests so you stay well within provider limits. If a provider still rate-limits you, the assistant panel shows when AI resumes while offline Harper checks keep running uninterrupted. See <a href="/privacy#third-parties">the privacy policy</a> for third-party provider terms.</p>
     </div>
   </div>
-</main>
 
-<!--gf:footer-->
+  <nav class="doc-pagination" aria-label="Guide pages">
+    <a href="/docs/">Previous: Documentation</a>
+    <a href="/docs/providers">Next: Choose an AI provider</a>
+  </nav>
+</article>
+
+<nav class="toc doc-toc-right" aria-label="On this page">
+  <h2>On this page</h2>
+  <ul>
+    <li><a href="#install">Install grammarfree</a></li>
+    <li><a href="#chatgpt">Continue with ChatGPT</a></li>
+    <li><a href="#gemini">Or connect Gemini</a></li>
+    <li><a href="#pin">Pin it to the toolbar</a></li>
+    <li><a href="#writing">Start writing</a></li>
+    <li><a href="#other-providers">Other AI providers</a></li>
+    <li><a href="#turn-off">Turn it off on a site</a></li>
+    <li><a href="#limits">Provider limits</a></li>
+  </ul>
+</nav>
+</main><!--gf:footer-->
 </body>
 </html>

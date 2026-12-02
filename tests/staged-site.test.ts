@@ -52,7 +52,7 @@ describe('staged pages', () => {
     const current = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`);
     expect(current(at('/'))).toEqual(['/ page']);
     expect(current(at('/notes'))).toEqual(['/notes page']);
-    expect(current(at('/start'))).toEqual(['/start page']);
+    expect(current(at('/start'))).toEqual(['/docs/ true', '/start page', '/start page']);
     // In docs, the header's Docs link shows the section; the docs menu shows the page.
     expect(current(at('/docs/checks'))).toEqual(['/docs/ true', '/docs/checks page']);
     expect(current(at('/docs/'))).toEqual(['/docs/ page', '/docs/ page']);
