@@ -149,8 +149,9 @@ if (tryNotice) setUpTryInteractive(tryNotice);
 
 function setUpTryInteractive(notice) {
   const running = () => Boolean(document.querySelector('grammarfree-ui'));
-  const bars = [...document.querySelectorAll('[data-preview-for]')];
+  const triggers = [...document.querySelectorAll('[data-preview-trigger]')];
   const dismissed = new Set();
+  let openFieldId = null;
 
   const readVal = (el) => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerHTML);
   const writeVal = (el, v) => {
@@ -165,133 +166,149 @@ function setUpTryInteractive(notice) {
   };
 
   function closePopover() {
+    openFieldId = null;
     if (tryPopover) tryPopover.hidden = true;
   }
 
-  function openPopover(anchor, field, item, key) {
+  function activeFor(fieldId) {
+    const field = document.getElementById(fieldId);
+    const list = TRY_SAMPLES[fieldId] ?? [];
+    if (!field) return [];
+    const content = readVal(field);
+    return list.filter((it) => content.includes(it.original) && !dismissed.has(`${fieldId}:${it.original}`));
+  }
+
+  function openPopover(anchor, fieldId) {
     if (!tryPopover) return;
-    tryPopover.dataset.kind = item.kind;
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+    openFieldId = fieldId;
+    const items = activeFor(fieldId);
     tryPopover.replaceChildren();
 
-    const head = document.createElement('div');
-    head.className = 'card-top';
-    const mark = document.createElement('span');
-    mark.className = 'gf-mark';
-    mark.dataset.kind = item.kind;
-    const title = document.createElement('span');
-    title.className = 'card-kind';
-    title.textContent = item.title;
-    head.append(mark, title);
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'try-pop-empty';
+      empty.textContent = 'All clear here — nicely done!';
+      tryPopover.append(empty);
+    } else {
+      for (const item of items) {
+        const key = `${fieldId}:${item.original}`;
+        const row = document.createElement('div');
+        row.className = 'try-pop-item';
+        row.dataset.kind = item.kind;
 
-    const proof = document.createElement('p');
-    proof.className = 'gf-proof';
-    proof.dataset.kind = item.kind;
-    const del = document.createElement('del');
-    del.textContent = item.original;
-    const ins = document.createElement('ins');
-    ins.textContent = item.fix;
-    proof.append(del, ' ', ins);
+        const head = document.createElement('div');
+        head.className = 'card-top';
+        const mark = document.createElement('span');
+        mark.className = 'gf-mark';
+        mark.dataset.kind = item.kind;
+        const title = document.createElement('span');
+        title.className = 'card-kind';
+        title.textContent = item.title;
+        head.append(mark, title);
 
-    const reason = document.createElement('p');
-    reason.className = 'card-reason';
-    reason.textContent = item.reason;
+        const proof = document.createElement('p');
+        proof.className = 'gf-proof';
+        proof.dataset.kind = item.kind;
+        const del = document.createElement('del');
+        del.textContent = item.original;
+        const ins = document.createElement('ins');
+        ins.textContent = item.fix;
+        proof.append(del, ' ', ins);
 
-    const actions = document.createElement('div');
-    actions.className = 'card-actions';
-    const acceptBtn = document.createElement('button');
-    acceptBtn.type = 'button';
-    acceptBtn.className = 'btn btn-primary btn-sm';
-    acceptBtn.textContent = 'Accept';
-    acceptBtn.addEventListener('click', () => {
-      const before = readVal(field);
-      if (before.includes(item.original)) {
-        writeVal(field, before.replace(item.original, item.fix));
-        showUndoToast(`Changed to “${item.fix}”`, () => {
-          writeVal(field, before);
-          renderBars();
+        const reason = document.createElement('p');
+        reason.className = 'card-reason';
+        reason.textContent = item.reason;
+
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        const acceptBtn = document.createElement('button');
+        acceptBtn.type = 'button';
+        acceptBtn.className = 'btn btn-primary btn-sm';
+        acceptBtn.textContent = 'Accept';
+        acceptBtn.addEventListener('click', () => {
+          const before = readVal(field);
+          if (before.includes(item.original)) {
+            writeVal(field, before.replace(item.original, item.fix));
+            showUndoToast(`Changed to “${item.fix}”`, () => {
+              writeVal(field, before);
+              renderTriggers();
+            });
+          }
+          renderTriggers();
+          if (activeFor(fieldId).length) openPopover(anchor, fieldId);
+          else closePopover();
         });
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'btn btn-quiet btn-sm';
+        dismissBtn.textContent = 'Dismiss';
+        dismissBtn.addEventListener('click', () => {
+          dismissed.add(key);
+          renderTriggers();
+          if (activeFor(fieldId).length) openPopover(anchor, fieldId);
+          else closePopover();
+        });
+
+        actions.append(acceptBtn, dismissBtn);
+        row.append(head, proof, reason, actions);
+        tryPopover.append(row);
       }
-      closePopover();
-      renderBars();
-    });
+    }
 
-    const dismissBtn = document.createElement('button');
-    dismissBtn.type = 'button';
-    dismissBtn.className = 'btn btn-quiet btn-sm';
-    dismissBtn.textContent = 'Dismiss';
-    dismissBtn.addEventListener('click', () => {
-      dismissed.add(key);
-      closePopover();
-      renderBars();
-    });
-
-    actions.append(acceptBtn, dismissBtn);
-    tryPopover.append(head, proof, reason, actions);
     tryPopover.hidden = false;
-
     const r = anchor.getBoundingClientRect();
-    const w = tryPopover.offsetWidth || 320;
-    const h = tryPopover.offsetHeight || 160;
-    const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    const w = tryPopover.offsetWidth || 340;
+    const h = tryPopover.offsetHeight || 220;
+    const left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12));
     const top = r.bottom + 8 + h <= window.innerHeight - 12 ? r.bottom + 8 : Math.max(12, r.top - h - 8);
     tryPopover.style.left = `${left}px`;
     tryPopover.style.top = `${top}px`;
   }
 
-  function renderBars() {
+  function renderTriggers() {
     const extLive = running();
     notice.hidden = extLive;
-    for (const bar of bars) {
+    for (const btn of triggers) {
       if (extLive) {
-        bar.hidden = true;
+        btn.hidden = true;
         continue;
       }
-      const field = document.getElementById(bar.dataset.previewFor);
-      const list = TRY_SAMPLES[bar.dataset.previewFor] ?? [];
-      if (!field || !list.length) {
-        bar.hidden = true;
-        continue;
-      }
-      const content = readVal(field);
-      const active = list.filter((it) => content.includes(it.original) && !dismissed.has(`${field.id}:${it.original}`));
-      bar.replaceChildren();
+      const fieldId = btn.dataset.previewTrigger;
+      const items = activeFor(fieldId);
+      btn.replaceChildren();
+      const dot = document.createElement('span');
+      dot.className = 'preview-pill-dot';
       const label = document.createElement('span');
-      label.className = 'try-preview-label';
-      label.textContent = active.length ? `Preview suggestions (${active.length})` : 'All preview suggestions clear';
-      bar.append(label);
-      for (const item of active) {
-        const key = `${field.id}:${item.original}`;
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'try-issue-chip';
-        chip.dataset.kind = item.kind;
-        const m = document.createElement('span');
-        m.className = 'gf-mark';
-        m.dataset.kind = item.kind;
-        const t = document.createElement('span');
-        t.textContent = `${item.original} → ${item.fix}`;
-        chip.append(m, t);
-        chip.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openPopover(chip, field, item, key);
-        });
-        bar.append(chip);
-      }
-      bar.hidden = false;
+      label.textContent = items.length ? `${items.length} ${items.length === 1 ? 'tip' : 'tips'}` : 'All clear';
+      btn.append(dot, label);
+      btn.toggleAttribute('data-clear', items.length === 0);
+      btn.hidden = false;
     }
+  }
+
+  for (const btn of triggers) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const fieldId = btn.dataset.previewTrigger;
+      if (openFieldId === fieldId && tryPopover && !tryPopover.hidden) return closePopover();
+      openPopover(btn, fieldId);
+    });
   }
 
   refreshTryPreviews = () => {
     dismissed.clear();
     closePopover();
-    renderBars();
+    renderTriggers();
   };
 
   for (const id of Object.keys(TRY_SAMPLES)) {
     const field = document.getElementById(id);
     field?.addEventListener('input', () => {
       closePopover();
-      renderBars();
+      renderTriggers();
     });
   }
 
@@ -305,12 +322,12 @@ function setUpTryInteractive(notice) {
   const observer = new MutationObserver(() => {
     if (running()) {
       closePopover();
-      renderBars();
+      renderTriggers();
       observer.disconnect();
     }
   });
   observer.observe(document.documentElement, { childList: true });
-  renderBars();
+  renderTriggers();
 }
 
 // Home page: clickable "Four kinds" sample words.
