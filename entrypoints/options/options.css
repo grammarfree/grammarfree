@@ -197,3 +197,67 @@ h3 { font: 750 var(--gf-fs-md)/1.4 var(--gf-ui); letter-spacing: -0.01em; }
 @media (max-width: 600px) {
   .provider-grid, .writing-grid { grid-template-columns: 1fr; }
 }
+
+/* Stats & learning dashboard */
+.stats-dash { display: grid; gap: 20px; }
+.stats-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.stats-top .desc { flex: 1; min-width: 220px; margin: 0; }
+.stats-controls { flex: none; }
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi {
+  display: grid; gap: 4px; padding: 14px 16px;
+  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-wash);
+}
+.kpi-label { font: 500 var(--gf-fs-xs)/1.2 var(--gf-ui); color: var(--gf-graphite); }
+.kpi-value { font: 750 1.375rem/1.1 var(--gf-ui); letter-spacing: -0.02em; color: var(--gf-ink); font-variant-numeric: tabular-nums; }
+
+.chart-card {
+  padding: 18px 18px 14px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper);
+}
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.chart-head h3 { margin: 0; font-size: var(--gf-fs-md); }
+.chart-legend { display: inline-flex; gap: 14px; font-size: var(--gf-fs-xs); color: var(--gf-graphite); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.lg-checks { background: var(--gf-clarity); }
+.lg-fixes { background: var(--gf-engagement); }
+
+.bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bar-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.bar { width: 9px; max-width: 44%; border-radius: 4px 4px 1px 1px; transition: height 200ms var(--gf-ease); }
+.bar-checks { background: var(--gf-clarity); }
+.bar-fixes { background: var(--gf-engagement); }
+.bar[data-zero] { background: color-mix(in srgb, var(--gf-graphite) 18%, transparent); }
+.bar-tick { height: 12px; font: 500 10px/12px var(--gf-ui); color: var(--gf-faint); font-variant-numeric: tabular-nums; }
+
+.kind-bars { display: grid; gap: 12px; margin-top: 12px; }
+.kind-bar-row { display: grid; gap: 5px; }
+.kind-bar-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--gf-fs-sm); }
+.kind-bar-counts { font-size: var(--gf-fs-xs); color: var(--gf-graphite); font-variant-numeric: tabular-nums; }
+.kind-track { height: 6px; border-radius: 999px; background: var(--gf-wash); overflow: hidden; }
+.kind-fill { display: block; height: 100%; border-radius: 999px; background: var(--gf-ink); transition: width 220ms var(--gf-ease); }
+.kind-bar-row[data-kind='correctness'] .kind-fill { background: var(--gf-correctness); }
+.kind-bar-row[data-kind='clarity'] .kind-fill { background: var(--gf-clarity); }
+.kind-bar-row[data-kind='engagement'] .kind-fill { background: var(--gf-engagement); }
+.kind-bar-row[data-kind='delivery'] .kind-fill { background: var(--gf-delivery); }
+
+.learn-block { margin-top: 14px; }
+.learn-sub { font: 600 var(--gf-fs-xs)/1.2 var(--gf-ui); color: var(--gf-graphite); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 8px; }
+.learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.learn-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); background: var(--gf-wash);
+}
+.learn-text { display: grid; gap: 2px; }
+.learn-text strong { font-size: var(--gf-fs-sm); color: var(--gf-ink); }
+.learn-text .desc { margin: 0; font-size: var(--gf-fs-xs); }
+.learn-actions { display: flex; gap: 6px; }
+.learn-empty {
+  margin-top: 12px; padding: 14px 16px; border: 1px dashed var(--gf-rule); border-radius: var(--gf-r-control);
+  font-size: var(--gf-fs-sm); color: var(--gf-graphite);
+}
+.stats-foot { display: flex; justify-content: flex-end; }
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,5 +1,6 @@
+import { cleanStatsStore, ignoreLearnedWord, localDayKey, recordEvent, type StatsEvent } from './stats';
 import { cleanStoredStyles } from './styles';
-import type { FalsePositive, ProviderConfig, Settings, Stats, WritingStyle } from './types';
+import type { FalsePositive, ProviderConfig, Settings, Stats, StatsStore, WritingStyle } from './types';
 
 /**
  * Google's free Flash-Lite model. Google stopped serving gemini-2.5-flash-lite
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   writingHelpers: { factCheck: true, aiTells: true },
   selectionToolbar: true,
   suppressNativeSpellcheck: true,
+  cardDetail: 'compact',
   localChecks: true,
   aiChecks: true,
   dictionary: [],
@@ -90,6 +92,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     writingHelpers: { ...DEFAULT_SETTINGS.writingHelpers, ...(isRecord(s.writingHelpers) ? s.writingHelpers : {}) },
     selectionToolbar: typeof s.selectionToolbar === 'boolean' ? s.selectionToolbar : true,
     suppressNativeSpellcheck: typeof s.suppressNativeSpellcheck === 'boolean' ? s.suppressNativeSpellcheck : true,
+    cardDetail: s.cardDetail === 'minimal' || s.cardDetail === 'compact' || s.cardDetail === 'detailed' ? s.cardDetail : DEFAULT_SETTINGS.cardDetail,
     buddy: { ...DEFAULT_SETTINGS.buddy, ...(isRecord(s.buddy) ? s.buddy : {}) },
     disabledSites: strings(s.disabledSites ?? DEFAULT_SETTINGS.disabledSites),
     dictionary: strings(s.dictionary ?? DEFAULT_SETTINGS.dictionary),
@@ -197,9 +200,9 @@ export async function providerRevision(p: ProviderConfig, includeModel = true): 
 }
 
 export async function contentSettings(s: Settings, host: string) {
-  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
+  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
   return {
-    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
+    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
     goals: { audience: goals.audience, formality: goals.formality, domain: goals.domain, intent: goals.intent },
     categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
     writingHelpers: { factCheck: writingHelpers.factCheck, aiTells: writingHelpers.aiTells },
@@ -211,7 +214,30 @@ export async function contentSettings(s: Settings, host: string) {
   };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDayKey();
+
+export async function loadStatsStore(): Promise<StatsStore> {
+  const { statsStore, stats } = await chrome.storage.local.get(['statsStore', 'stats']);
+  const cleaned = cleanStatsStore(statsStore);
+  // Seed today from legacy `stats` if the new history store hasn't recorded today yet.
+  const legacy = stats as Stats | undefined;
+  if (legacy && legacy.day && !cleaned.history.some((d) => d.day === legacy.day) && legacy.checks + legacy.accepted > 0) {
+    cleaned.history.push({
+      day: legacy.day,
+      checks: legacy.checks,
+      accepted: legacy.accepted,
+      dismissed: 0,
+      byKind: {
+        correctness: { accepted: legacy.accepted, dismissed: 0 },
+        clarity: { accepted: 0, dismissed: 0 },
+        engagement: { accepted: 0, dismissed: 0 },
+        delivery: { accepted: 0, dismissed: 0 },
+      },
+    });
+    cleaned.history.sort((a, b) => a.day.localeCompare(b.day));
+  }
+  return cleaned;
+}
 
 export async function loadStats(): Promise<Stats> {
   const { stats } = await chrome.storage.local.get('stats');
@@ -219,13 +245,37 @@ export async function loadStats(): Promise<Stats> {
   return s && s.day === today() ? s : { day: today(), checks: 0, accepted: 0 };
 }
 
-export function bumpStats(field: 'checks' | 'accepted'): Promise<void> {
+export function recordStatsEvent(event: StatsEvent): Promise<void> {
   const write = async () => {
-    const s = await loadStats();
-    s[field]++;
-    await chrome.storage.local.set({ stats: s });
+    const store = await loadStatsStore();
+    const next = recordEvent(store, event);
+    const cur = await loadStats();
+    if (event.kind === 'check') cur.checks++;
+    else if (event.kind === 'accepted') cur.accepted++;
+    await chrome.storage.local.set({ stats: cur, statsStore: next });
   };
   return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:stats', write) : write();
+}
+
+export function dismissLearnedWord(word: string): Promise<StatsStore> {
+  const write = async () => {
+    const store = await loadStatsStore();
+    const next = ignoreLearnedWord(store, word);
+    await chrome.storage.local.set({ statsStore: next });
+    return next;
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:stats', write) : write();
+}
+
+export function clearStatsStore(): Promise<void> {
+  const write = async () => {
+    await chrome.storage.local.remove(['stats', 'statsStore']);
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:stats', write) : write();
+}
+
+export function bumpStats(field: 'checks' | 'accepted'): Promise<void> {
+  return recordStatsEvent({ kind: field === 'checks' ? 'check' : 'accepted' });
 }
 
 // ---- False-positive reports ---------------------------------------------------------

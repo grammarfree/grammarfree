@@ -36,7 +36,7 @@ export function change(
   if (!ok) return null;
   // Don't immediately re-run AI on text grammarfree just changed — avoids endless nitpick loops.
   session.markSettled();
-  void send({ type: 'accepted' });
+  void send({ type: 'accepted', category: shown.category });
   if (kind === 'rewrite') sent();
   return record(changeEntry(kind, session.historyField, old, session.text, shown));
 }
@@ -166,6 +166,7 @@ export function dismiss(id: string) {
   const anchor = leave(id);
   const key = dismissKey(s);
   store.dismissed.add(key);
+  void send({ type: 'dismissed', category: s.category, word: canLearn(s) ? s.original.trim() : undefined });
   const shown = { before: s.original, after: s.replacements[0] ?? s.original, category: s.category };
   const entry = record(declineEntry(session.historyField, shown, { dismissKey: key }));
   session.remerge();

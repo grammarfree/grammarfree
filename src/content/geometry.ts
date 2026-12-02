@@ -28,6 +28,13 @@ export function suppressSpellcheck(el: Field, suppress: boolean): void {
   }
 }
 
+/** Fields explicitly forced on by the user via right-click "Check with grammarfree". */
+const forcedFields = new WeakSet<AttrNode>();
+
+export function forceCheckable(el: Field): void {
+  forcedFields.add(el);
+}
+
 /**
  * Autocomplete tokens for personal identity, contact details, addresses, credentials
  * and payment fields — never prose, and often owned by 1Password / browser autofill.
@@ -35,11 +42,13 @@ export function suppressSpellcheck(el: Field, suppress: boolean): void {
 const SKIPPED_AUTOCOMPLETE = /^(?:name|honorific-prefix|given-name|additional-name|family-name|honorific-suffix|nickname|username|new-password|current-password|one-time-code|organization(?:-title)?|street-address|address-line[1-3]|address-level[1-4]|country(?:-name)?|postal-code|cc-[a-z-]+|bday(?:-(?:day|month|year))?|sex|tel(?:-[a-z-]+)?|url|email|impp|webauthn)$/i;
 
 /**
- * Non-prose single-line field names / ids / labels (person name, phone, address, zip,
- * username, login, credit card, coupon/OTP code, URL). Prose fields like subject,
- * message, comment, title, bio, or "How can we help?" stay checkable.
+ * Non-prose single-line field names / ids / labels: search/find/filter boxes, command palettes,
+ * usernames/logins, person names, addresses, phones, payment codes, URLs, slugs, tags, API keys.
+ * Prose fields like subject, message, comment, title, bio, or "How can we help?" stay checkable.
  */
-const SKIPPED_FIELD_HINT = /(?:^|[-_\s.])(?:first|last|full|middle|given|family|sur|user|nick|display|contact|your|support|author|company|org(?:anization)?)[-_\s.]?name\b|(?:^|[-_\s.])(?:username|login|userid|handle|email|e-mail|phone|tel(?:ephone)?|mobile|cell|fax|street|address|addr|city|town|state|province|region|zip(?:code)?|postal|postcode|country|ssn|tax[-_]?id|iban|routing|bic|swift|card[-_]?num|cc[-_]?num|cvv|cvc|expir(?:y|ation)|otp|totp|mfa|2fa|verification[-_]?code|passcode|pin|coupon|promo(?:code)?|voucher|website|homepage|url)(?:\b|[-_\s.]|$)/i;
+const SKIPPED_FIELD_HINT = /(?:^|[-_\s.])(?:first|last|full|middle|given|family|sur|user|nick|display|contact|your|support|author|company|org(?:anization)?|repo(?:sitory)?|file|branch)[-_\s.]?name\b|(?:^|[-_\s.])(?:search|find|filter|query|lookup|command|cmd|jump|goto|username|login|userid|user[-_]?id|account[-_]?id|handle|slug|email|e-mail|phone|tel(?:ephone)?|mobile|cell|fax|street|address|addr|city|town|state|province|region|zip(?:code)?|postal|postcode|country|ssn|tax[-_]?id|iban|routing|bic|swift|card[-_]?num|cc[-_]?num|cvv|cvc|expir(?:y|ation)|otp|totp|mfa|2fa|verification[-_]?code|passcode|pin|coupon|promo(?:code)?|voucher|website|homepage|url|domain|host(?:name)?|port|captcha|api[-_]?key|token|secret|sku|tags?|path|folder|branch|commit)(?:\b|[-_\s.]|$)/i;
+
+const SKIPPED_INPUTMODE = new Set(['numeric', 'decimal', 'tel', 'email', 'url', 'search']);
 
 const PASSWORD_MANAGER_ATTRS = [
   'data-1p-ignore',
@@ -52,20 +61,20 @@ const PASSWORD_MANAGER_ATTRS = [
   'data-np-autofill-field-type',
 ];
 
-/** The checkable field for an event target, or null. */
-export function fieldFor(target: EventTarget | null): Field | null {
+/** The checkable field for an event target, or null. With `force`, skips heuristic filters (right-click on demand). */
+export function fieldFor(target: EventTarget | null, opts?: { force?: boolean }): Field | null {
   if (!(target instanceof HTMLElement)) return null;
   let el: HTMLElement = target;
-  if (isTextControl(el) && (el.readOnly || el.disabled || (el instanceof HTMLInputElement && !INPUT_TYPES.has(el.type)))) return null;
+  if (isTextControl(el) && (el.readOnly || el.disabled || (el instanceof HTMLInputElement && !INPUT_TYPES.has(el.type) && !(opts?.force && el.type === 'search')))) return null;
   const site = adapterFor()?.field?.(el);
-  if (site === null) return null;
-  if (site) return checkable(site) ? site : null;
+  if (site === null && !opts?.force) return null;
+  if (site) return opts?.force || checkable(site) ? site : null;
   if (!isTextControl(el)) {
     if (!el.isContentEditable) return null;
     // The editing host is the outermost contenteditable ancestor.
     while (el.parentElement?.isContentEditable) el = el.parentElement;
   }
-  return checkable(el) ? el : null;
+  return opts?.force || checkable(el) ? el : null;
 }
 
 type AttrNode = { getAttribute(name: string): string | null; parentElement: AttrNode | null; tagName?: string };
@@ -79,7 +88,15 @@ export function ownerChoice(el: AttrNode): 'on' | 'off' | null {
   return null;
 }
 
-/** Whether a single-line input looks like an identity, address, phone, payment, or autofill field. */
+function insideSearchLandmark(el: AttrNode): boolean {
+  for (let n: AttrNode | null = el.parentElement; n; n = n.parentElement) {
+    if (n.getAttribute('role') === 'search') return true;
+    if (n.tagName?.toUpperCase() === 'SEARCH') return true;
+  }
+  return false;
+}
+
+/** Whether a single-line input looks like a search, command, identity, address, phone, payment, or autofill field. */
 export function isNonProseInput(el: AttrNode): boolean {
   const tag = el.tagName?.toUpperCase();
   const isInput = tag === 'INPUT' || (typeof HTMLInputElement !== 'undefined' && el instanceof HTMLInputElement);
@@ -92,25 +109,42 @@ export function isNonProseInput(el: AttrNode): boolean {
   for (const attr of PASSWORD_MANAGER_ATTRS) {
     if (el.getAttribute(attr) !== null) return true;
   }
-  if (!isInput) return false;
   const role = el.getAttribute('role');
   if (role === 'combobox' || role === 'searchbox' || role === 'spinbutton') return true;
-  const hints = [el.getAttribute('name'), el.getAttribute('id'), el.getAttribute('aria-label'), el.getAttribute('placeholder')]
-    .filter((v): v is string => !!v && v.trim().length > 0);
+  if (!isInput) return false;
+  if (insideSearchLandmark(el)) return true;
+  const ariaAuto = el.getAttribute('aria-autocomplete');
+  if (ariaAuto === 'list' || ariaAuto === 'both') return true;
+  const hasPopup = el.getAttribute('aria-haspopup');
+  if (hasPopup === 'listbox' || hasPopup === 'menu') return true;
+  const inputMode = el.getAttribute('inputmode')?.toLowerCase();
+  if (inputMode && SKIPPED_INPUTMODE.has(inputMode)) return true;
+  if (typeof HTMLInputElement !== 'undefined' && el instanceof HTMLInputElement) {
+    if (el.maxLength > 0 && el.maxLength <= 28) return true;
+    const width = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0;
+    if (width > 0 && width < 150) return true;
+  }
+  const hints = [
+    el.getAttribute('name'),
+    el.getAttribute('id'),
+    el.getAttribute('aria-label'),
+    el.getAttribute('placeholder'),
+    el.getAttribute('data-testid'),
+  ].filter((v): v is string => !!v && v.trim().length > 0);
   for (const h of hints) {
-    if (/^\s*name\s*$/i.test(h)) return true;
+    if (/^\s*(?:name|q)\s*$/i.test(h)) return true;
     if (SKIPPED_FIELD_HINT.test(h)) return true;
   }
   return false;
 }
 
 /**
- * Whether to check a field. data-grammarfree="on" forces checking even with
- * spellcheck="false" (the closest attribute wins); otherwise fields that opt out
- * of spellcheck, other writing assistants, or look like identity/autofill inputs
- * are left alone.
+ * Whether to check a field. Right-click forced fields and data-grammarfree="on" always pass;
+ * otherwise fields that opt out of spellcheck, other writing assistants, or look like
+ * search/command/identity/autofill inputs are left alone.
  */
 export function checkable(el: AttrNode): boolean {
+  if (forcedFields.has(el)) return true;
   const choice = ownerChoice(el);
   if (choice) return choice === 'on';
   if (el.getAttribute('spellcheck') === 'false' && !suppressedSpellcheck.has(el)) return false; // code editors and the like

@@ -25,8 +25,8 @@ export default defineConfig({
   manifest: {
     name: 'grammarfree',
     description: 'Grammar, clarity and tone suggestions from the AI you choose. No account, no server.',
-    // alarms: wake the toolbar button when a pause ends.
-    permissions: ['storage', 'activeTab', 'alarms'],
+    // alarms: wake the toolbar button when a pause ends; contextMenus: right-click "Check with grammarfree".
+    permissions: ['storage', 'activeTab', 'alarms', 'contextMenus'],
     // Providers are user-chosen, so endpoints cannot be listed ahead of time.
     // The options page requests access to the configured origin only.
     optional_host_permissions: ['https://*/*', 'http://*/*'],

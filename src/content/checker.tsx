@@ -10,7 +10,7 @@ import { closeCard, closePanel, closePill, focusFirstCard, openCard, openPanel }
 import { CaretCard, markAtCaret } from './caret';
 import contentCss from './content.css?inline';
 import {
-  deepActiveElement, fieldFor, fieldVisible, selectionIn, spanRects, suppressSpellcheck, textInk, visibleBox, type Field, type Ink,
+  deepActiveElement, fieldFor, fieldVisible, forceCheckable, selectionIn, spanRects, suppressSpellcheck, textInk, visibleBox, type Field, type Ink,
 } from './geometry';
 import {
   type Box, type BuddyKind, issueBadgeWidth, buddySpot, inkPad, intersects, MAX_PROBED_RECTS, MAX_PROBES, pointVisible, samplePoints, UNDERLINE_DROP,
@@ -35,6 +35,7 @@ const MAX_SELECTION = 4000;
 
 let host: HTMLElement | null = null;
 let listening: AbortController | null = null;
+let lastContextTarget: EventTarget | null = null;
 const sessions = new WeakMap<Field, FieldSession>();
 let stopWatching: (() => void) | undefined;
 
@@ -86,6 +87,22 @@ async function init() {
   // The keyboard shortcut reaches every frame; only the one with focus answers.
   chrome.runtime.onMessage.addListener((msg: { type?: string }) => {
     if (msg?.type === 'gf:settings-changed') { void reloadSettings(); return; }
+    if (msg?.type === 'gf:check-on-demand') {
+      if (!listening) return;
+      const target = fieldFor(lastContextTarget, { force: true }) ?? fieldFor(deepActiveElement(), { force: true });
+      lastContextTarget = null;
+      if (!target) return;
+      forceCheckable(target);
+      activate(target);
+      const session = store.session;
+      if (!session) return;
+      session.recheck();
+      if (!focusFirstCard()) {
+        store.panelFocus = true;
+        openPanel('review');
+      }
+      return;
+    }
     if (msg?.type !== 'gf:open-assistant' && msg?.type !== 'gf:check-page') return;
     if (!listening || !document.hasFocus() || document.activeElement instanceof HTMLIFrameElement) return;
     const field = fieldFor(deepActiveElement());
@@ -150,6 +167,7 @@ function start() {
   const capture = { capture: true, signal };
   document.addEventListener('focusin', onFocusIn, capture);
   document.addEventListener('focusout', onFocusOut, capture);
+  document.addEventListener('contextmenu', onContextMenu, capture);
   document.addEventListener('input', onInput, capture);
   document.addEventListener('mousemove', onMouseMove, { ...capture, passive: true });
   document.addEventListener('mousedown', onMouseDown, capture);
@@ -157,6 +175,8 @@ function start() {
   document.addEventListener('keydown', onKeyDown, capture);
   document.addEventListener('keyup', onKeyUp, capture);
   document.addEventListener('selectionchange', onSelectionChange, capture);
+  window.addEventListener('blur', onWindowBlur, { signal });
+  document.addEventListener('visibilitychange', onVisibilityChange, { signal });
   const field = fieldFor(deepActiveElement());
   if (field) activate(field);
 }
@@ -469,15 +489,37 @@ function textChanged() {
 
 // ---- Focus and typing ------------------------------------------------------------------
 
+function onContextMenu(e: MouseEvent) {
+  if (inOwnUi(e.target)) return;
+  lastContextTarget = e.composedPath()[0] ?? e.target;
+}
+
+function unfocusField() {
+  caretCard.cancel();
+  const changed = store.focused || !!store.card || !!store.toolbar || !!store.pill;
+  if (!changed) return;
+  store.focused = false;
+  store.card = null;
+  store.toolbar = null;
+  store.hover = null;
+  if (!store.panel.open) store.highlight = null;
+  closePill();
+  store.invalidateGeometry();
+}
+
 function refreshFocus() {
   if (document.activeElement && inOwnUi(document.activeElement)) return;
   const field = fieldFor(deepActiveElement());
   if (field) return activate(field);
-  if (!store.focused && !store.toolbar) return;
-  store.invalidateGeometry();
-  store.focused = false;
-  store.toolbar = null;
-  store.update();
+  unfocusField();
+}
+
+function onWindowBlur() {
+  unfocusField();
+}
+
+function onVisibilityChange() {
+  if (document.hidden) unfocusField();
 }
 
 function onFocusIn() {

@@ -5,7 +5,7 @@ import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
-import { activeOn, addReport, bumpStats, contentSettings, loadSettings, nextWake, updateSettings, withWord } from '../src/core/storage';
+import { activeOn, addReport, bumpStats, contentSettings, loadSettings, nextWake, recordStatsEvent, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
 import { BADGE_COLOR, BADGE_TEXT_COLOR, buttonState } from '../src/core/badge';
@@ -161,7 +161,7 @@ function startChatGptSignIn() {
 const access = {
   'get-content-settings': 'page', lint: 'page', check: 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
   compose: 'page', test: 'extension', 'chatgpt-status': 'extension', 'chatgpt-sign-in': 'extension',
-  'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', 'open-settings': 'page',
+  'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
   'add-word': 'page', 'turn-on-ai': 'page', 'site-style': 'page', 'quick-set': 'page', 'pause-site': 'page',
   report: 'page', 'update-status': 'extension', 'check-update': 'extension', 'dismiss-update': 'extension',
   'paint-button': 'page',
@@ -194,10 +194,17 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       if (!(await mayContact(req.provider))) throw notAllowed(req.provider);
       return listModels(req.provider);
     case 'accepted':
-      await bumpStats('accepted');
+      await recordStatsEvent({ kind: 'accepted', category: req.category });
+      return null;
+    case 'dismissed':
+      await recordStatsEvent({ kind: 'dismissed', category: req.category, word: req.word });
       return null;
     case 'open-settings':
-      await chrome.runtime.openOptionsPage();
+      if (req.section) {
+        await chrome.tabs.create({ url: chrome.runtime.getURL(`/options.html#${encodeURIComponent(req.section)}`) });
+      } else {
+        await chrome.runtime.openOptionsPage();
+      }
       return null;
     case 'add-word': {
       const word = req.word.trim();
@@ -274,6 +281,8 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
   }
 }
 
+const lastLocalCheckBump = new Map<string, number>();
+
 async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
   const s = await loadSettings();
   if (req.type === 'get-content-settings') return contentSettings(s, hostOf(sender.url ?? ''));
@@ -284,7 +293,16 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
       const dict = new Set(s.dictionary.map((w) => w.toLowerCase()));
       const field = req.fieldId === undefined ? undefined : JSON.stringify([sender.tab?.id, sender.documentId ?? sender.frameId, req.fieldId]);
       const out = await lintLocal(req.text, { dialect: s.dialect, dictionary: s.dictionary }, field, req.revision);
-      return out.filter((x) => !(x.category === 'correctness' && dict.has(x.original.trim().toLowerCase())));
+      const filtered = out.filter((x) => !(x.category === 'correctness' && dict.has(x.original.trim().toLowerCase())));
+      if (req.text.trim().length >= 12) {
+        const key = field ?? String(sender.tab?.id ?? 'page');
+        const now = Date.now();
+        if (now - (lastLocalCheckBump.get(key) ?? 0) > 20_000) {
+          lastLocalCheckBump.set(key, now);
+          void recordStatsEvent({ kind: 'check' });
+        }
+      }
+      return filtered;
     }
     case 'check': {
       if (!s.aiChecks) return [];
@@ -317,17 +335,36 @@ export default defineBackground(() => {
     void chrome.alarms.create(UPDATE_ALARM, { delayInMinutes: 1, periodInMinutes: 60 * 24 });
   };
 
+  const CHECK_MENU_ID = 'gf-check-field';
+  const ensureContextMenu = () => {
+    if (!chrome.contextMenus?.create) return;
+    chrome.contextMenus.removeAll(() => {
+      void chrome.runtime.lastError;
+      chrome.contextMenus.create(
+        { id: CHECK_MENU_ID, title: 'Check with grammarfree', contexts: ['editable'] },
+        () => void chrome.runtime.lastError,
+      );
+    });
+  };
+  chrome.contextMenus?.onClicked.addListener((info, tab) => {
+    if (info.menuItemId !== CHECK_MENU_ID || tab?.id === undefined) return;
+    const opts = typeof info.frameId === 'number' ? { frameId: info.frameId } : undefined;
+    chrome.tabs.sendMessage(tab.id, { type: 'gf:check-on-demand' }, opts ?? {}).catch(() => {});
+  });
+
   // A fresh install opens the setup page; updates and Chrome restarts stay quiet.
   chrome.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('/welcome.html') });
     void inTurn(repaint);
     scheduleUpdateCheck();
+    ensureContextMenu();
   });
 
   // Chrome forgets a painted button when it restarts, and the buddy changes with the settings.
   chrome.runtime.onStartup.addListener(() => {
     void inTurn(repaint);
     scheduleUpdateCheck();
+    ensureContextMenu();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) {

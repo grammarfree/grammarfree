@@ -45,6 +45,8 @@ export function Corner() {
   });
 
   if (!spot) return null;
+  // Keep unfocused pages quiet: hide the corner buddy once focus leaves the field, unless the user opened the card/panel or is hovering it.
+  if (!store.focused && !store.panel.open && !store.card && !open) return null;
 
   const counts = kindCounts(s.suggestions);
   const total = totalOf(counts);

@@ -3,7 +3,7 @@ import { inertIf } from '../../src/pages/hooks';
 import { Select, type SelectOption } from '../../src/pages/Select';
 import { CATEGORY_LABEL, CategoryName, Segmented, Switch } from '../../src/ui/components';
 import type { SettingsPatch } from '../../src/core/storage';
-import type { Category, CheckDelay, Dialect, Goals, Settings, Strictness } from '../../src/core/types';
+import type { CardDetail, Category, CheckDelay, Dialect, Goals, Settings, Strictness } from '../../src/core/types';
 import { Field } from './Section';
 
 type Tuning = Exclude<keyof Settings['categories'], never>;
@@ -50,6 +50,11 @@ const CHECK_DELAY: { value: CheckDelay; label: string; hint: string }[] = [
   { value: 'normal', label: 'Normal (1.5s)', hint: 'Waits for a natural breath between sentences.' },
   { value: 'relaxed', label: 'Relaxed (3s)', hint: 'Lets you finish a thought before AI suggestions appear.' },
 ];
+const CARD_DETAIL: { value: CardDetail; label: string; hint: string }[] = [
+  { value: 'minimal', label: 'Minimal', hint: 'Just the fix in one compact pill. Click the chevron to expand.' },
+  { value: 'compact', label: 'Compact', hint: 'Title and tight diff by default; expand anytime for full explanation.' },
+  { value: 'detailed', label: 'Detailed', hint: 'Always shows full sentence context and explanation.' },
+];
 
 const TUNING: { key: Tuning; desc: string }[] = [
   { key: 'clarity', desc: 'Shorter sentences, less clutter, and plainer wording.' },
@@ -86,6 +91,7 @@ export function Writing({ settings, update }: { settings: Settings; update: (p: 
   const helpers = settings.writingHelpers ?? { factCheck: true, aiTells: true };
   const strictness = settings.strictness ?? 'balanced';
   const delay = settings.checkDelay ?? 'normal';
+  const cardDetail = settings.cardDetail ?? 'compact';
 
   return (
     <>
@@ -194,6 +200,9 @@ export function Writing({ settings, update }: { settings: Settings; update: (p: 
             onChange={(v) => update({ suppressNativeSpellcheck: v })}
           />
         </div>
+        <Field label="Suggestion popup detail" hint={CARD_DETAIL.find((x) => x.value === cardDetail)?.hint}>
+          <Segmented label="Suggestion popup detail" value={cardDetail} options={CARD_DETAIL} onChange={(v) => update({ cardDetail: v })} />
+        </Field>
         <Field label="Pause before AI checks" hint={CHECK_DELAY.find((x) => x.value === delay)?.hint}>
           <Segmented label="Pause before AI checks" value={delay} options={CHECK_DELAY} onChange={(v) => update({ checkDelay: v })} />
         </Field>

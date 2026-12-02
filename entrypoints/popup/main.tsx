@@ -1,14 +1,14 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { PROVIDERS } from '../../src/core/providers';
-import { isConfigured, loadStats, pauseEnd, send, type SettingsPatch } from '../../src/core/storage';
+import { lastNDays, summarizeHistory } from '../../src/core/stats';
+import { isConfigured, loadStatsStore, pauseEnd, send, type SettingsPatch } from '../../src/core/storage';
 import { allStyles, findStyle } from '../../src/core/styles';
-import type { Dialect, Stats } from '../../src/core/types';
+import type { StatsStore } from '../../src/core/types';
 import { bootPage } from '../../src/pages/boot';
 import { CONN_LABEL, connState, loadLastTest, type LastTest } from '../../src/pages/connection';
 import { untilLabel, useNow } from '../../src/pages/pause';
 import { useSettings } from '../../src/pages/hooks';
-import { Select, type SelectOption } from '../../src/pages/Select';
 import { UpdateBanner } from '../../src/pages/UpdateBanner';
 import { Buddy } from '../../src/ui/Buddy';
 import { Button, Switch } from '../../src/ui/components';
@@ -17,19 +17,10 @@ import './popup.css';
 
 bootPage();
 
-const DIALECTS: SelectOption<Dialect>[] = [
-  { value: 'american', label: 'American', badge: 'US' },
-  { value: 'british', label: 'British', badge: 'UK' },
-  { value: 'canadian', label: 'Canadian', badge: 'CA' },
-  { value: 'australian', label: 'Australian', badge: 'AU' },
-  { value: 'indian', label: 'Indian', badge: 'IN' },
-];
-
 type Site = { kind: 'site'; host: string } | { kind: 'own' } | { kind: 'unsupported' };
 
 function siteOf(url?: string): Site {
   if (!url) return { kind: 'unsupported' };
-  // The welcome and settings pages check their own fields; no site switch applies.
   if (url.startsWith(chrome.runtime.getURL(''))) return { kind: 'own' };
   try {
     const u = new URL(url);
@@ -46,30 +37,69 @@ const openTab = (url: string) => {
   window.close();
 };
 
-const openSettings = () => {
-  void chrome.runtime.openOptionsPage();
-  window.close();
+const openSettings = (section?: string) => {
+  if (section) openTab(chrome.runtime.getURL(`/options.html#${section}`));
+  else {
+    void chrome.runtime.openOptionsPage();
+    window.close();
+  }
 };
 
 function Gear() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
     </svg>
   );
 }
 
-/*
-  The popup answers "is grammarfree on here?" first: a well holding the buddy,
-  the site and its switch. The buddy falls asleep and fades where grammarfree is
-  off, as the toolbar button does. Below it sit the checks, the English variety,
-  the assistant's shortcut, and the way out to pausing or settings.
-*/
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function MiniChart({ store }: { store: StatsStore }) {
+  const days = lastNDays(store.history, 7);
+  const sum = summarizeHistory(days);
+  const max = Math.max(1, ...days.map((d) => Math.max(d.checks, d.accepted)));
+
+  return (
+    <button
+      type="button"
+      class="mini-stats"
+      onClick={() => openSettings('stats')}
+      title="Open Stats & learning dashboard"
+    >
+      <div class="mini-stats-head">
+        <span class="mini-stats-title">Last 7 days</span>
+        <span class="mini-stats-nums">
+          <span class="mini-key"><i class="dot-checks" /><b>{sum.checks}</b> checks</span>
+          <span class="mini-key"><i class="dot-fixes" /><b>{sum.accepted}</b> fixes</span>
+        </span>
+      </div>
+      <div class="mini-bars" aria-hidden="true">
+        {days.map((d) => {
+          const dt = new Date(`${d.day}T12:00:00`);
+          const label = WEEKDAYS[dt.getDay()] ?? '';
+          const checkPct = d.checks > 0 ? Math.max(14, Math.round((d.checks / max) * 100)) : 6;
+          const fixPct = d.accepted > 0 ? Math.max(14, Math.round((d.accepted / max) * 100)) : 6;
+          return (
+            <div class="mini-col" key={d.day}>
+              <div class="mini-pair">
+                <span class="mini-bar bar-checks" data-zero={d.checks === 0 || undefined} style={{ height: `${checkPct}%` }} />
+                <span class="mini-bar bar-fixes" data-zero={d.accepted === 0 || undefined} style={{ height: `${fixPct}%` }} />
+              </div>
+              <span class="mini-day">{label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </button>
+  );
+}
+
 function App() {
   const { settings, update } = useSettings();
   const [site, setSite] = useState<Site | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [statsStore, setStatsStore] = useState<StatsStore | null>(null);
   const [keys, setKeys] = useState<{ open: string; check: string } | null>(null);
   const [last, setLast] = useState<LastTest | null>(null);
   const [pausing, setPausing] = useState(false);
@@ -79,11 +109,9 @@ function App() {
     void chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
       const here = siteOf(t?.url);
       setSite(here);
-      // A page open since before an update can't report in; bring its button up to date,
-      // and have the worker keep it so while the popup changes settings.
       if (here.kind === 'site' && t?.id !== undefined && t.url) void send({ type: 'paint-button', tabId: t.id, url: t.url });
     });
-    void loadStats().then(setStats);
+    void loadStatsStore().then(setStatsStore);
     void loadLastTest().then(setLast);
     void chrome.commands.getAll().then((cmds) => {
       const key = (name: string) => cmds.find((c) => c.name === name)?.shortcut ?? '';
@@ -103,7 +131,6 @@ function App() {
   const checking = settings.localChecks || (configured && settings.aiChecks);
   const info = PROVIDERS[settings.provider.kind];
 
-  // The worker repaints the toolbar button for this tab when settings change.
   const change = (patch: SettingsPatch) => void update(patch);
   const resume = () => change({ enabled: true, pausedUntil: null });
   const pauseAll = (span: 'hour' | 'tomorrow' | 'resume') => {
@@ -118,11 +145,13 @@ function App() {
     change((s) => ({ sitePauses: Object.fromEntries(Object.entries(s.sitePauses).filter(([k]) => k !== h)) }));
   const conn = configured ? connState(settings.provider, last) : null;
   const fallback = findStyle(settings, settings.activeStyle);
-  const styleOptions = [
-    ...(host ? [{ value: '', label: fallback ? `Default (${fallback.name})` : 'Default (none)' }] : [{ value: '', label: 'None' }]),
+  const styleStops = [
+    { value: '', label: host ? (fallback ? `Default (${fallback.name})` : 'Default') : 'Off' },
     ...allStyles(settings).map((x) => ({ value: x.id, label: x.name })),
   ];
   const styleValue = host ? (findStyle(settings, settings.siteStyles[host]) ? settings.siteStyles[host]! : '') : (settings.activeStyle ?? '');
+  const styleIdx = Math.max(0, styleStops.findIndex((s) => s.value === styleValue));
+  const currentStyle = styleStops[styleIdx] ?? styleStops[0]!;
   const pickStyle = (id: string) =>
     host
       ? change((s) => {
@@ -140,28 +169,28 @@ function App() {
   let note = '';
   if (paused) {
     title = 'Paused everywhere';
-    note = pausedFor ? `Nothing is checked ${untilLabel(pausedFor, now)}.` : 'Nothing is checked until you resume.';
+    note = pausedFor ? `Paused ${untilLabel(pausedFor, now)}.` : 'Paused until you resume.';
   } else if (host) {
     title = host.replace(/^www\./, '');
     note = !onHere
-      ? 'Off on this site. Still on everywhere else.'
+      ? 'Off on this site.'
       : sitePause
         ? `Paused here ${untilLabel(sitePause, now)}.`
         : checking
           ? 'Checking as you type.'
-          : 'Every check is off. Turn one on below.';
+          : 'All checks are off.';
   } else if (site?.kind === 'own') {
     title = 'grammarfree';
     note = 'Ready on every site you write on.';
   } else if (site) {
     title = 'Not on this page';
-    note = "Chrome doesn't let extensions check this page.";
+    note = 'Chrome restricts extensions here.';
   }
 
   return (
     <main class="popup">
       <section class="here" data-off={off ? '' : undefined} aria-label="This page">
-        <Buddy mood={off ? 'asleep' : 'clear'} size={44} react />
+        <Buddy mood={off ? 'asleep' : 'clear'} size={42} react />
         <div class="here-text" aria-live="polite">
           <h1 class="where" title={host ?? undefined}>
             {title}
@@ -169,11 +198,11 @@ function App() {
           <p class="note">{note}</p>
         </div>
         {paused ? (
-          <Button variant="primary" onClick={resume}>
+          <Button variant="primary" size="sm" onClick={resume}>
             Resume
           </Button>
         ) : host && sitePause && onHere ? (
-          <Button variant="primary" onClick={() => resumeHere(host)}>
+          <Button variant="primary" size="sm" onClick={() => resumeHere(host)}>
             Resume
           </Button>
         ) : host ? (
@@ -184,10 +213,10 @@ function App() {
       <div class="rows">
         <div class="row">
           <div class="grow">
-            <p>Spelling and grammar</p>
-            <p class="note">On your device, free and offline.</p>
+            <p>Offline spelling &amp; grammar</p>
+            <p class="note">On-device with Harper.</p>
           </div>
-          <Switch label="Spelling and grammar" checked={settings.localChecks} onChange={(on) => change({ localChecks: on })} />
+          <Switch label="Offline spelling and grammar" checked={settings.localChecks} onChange={(on) => change({ localChecks: on })} />
         </div>
 
         <div class="row">
@@ -204,11 +233,11 @@ function App() {
                   </span>
                 )}
                 {conn === 'error' && (
-                  <button type="button" class="link" onClick={openSettings}>Fix</button>
+                  <button type="button" class="link" onClick={() => openSettings('connection')}>Fix</button>
                 )}
               </p>
             ) : (
-              <p class="note">Connect an AI for clarity, tone and rewrites.</p>
+              <p class="note">Optional clarity, tone &amp; rewrites.</p>
             )}
           </div>
           {configured ? (
@@ -220,69 +249,69 @@ function App() {
           )}
         </div>
 
-        <div class="row">
-          <label class="grow" for="popup-dialect">
-            English variety
-          </label>
-          <Select id="popup-dialect" compact align="right" value={settings.dialect} options={DIALECTS} onChange={(dialect) => change({ dialect })} />
-        </div>
-
-        <div class="row">
-          <label class="grow" for="popup-style">
-            {host ? 'Writing style here' : 'Writing style'}
-            <span class="note block">For rewrites and drafts.</span>
-          </label>
-          <Select id="popup-style" compact align="right" value={styleValue} options={styleOptions} onChange={pickStyle} />
-        </div>
-
-        <div class="row">
-          <div class="grow">
-            <p>Buddy in text fields</p>
+        <div class="row row-slider">
+          <div class="slider-head">
+            <label for="popup-style-slider">{host ? 'Writing style here' : 'Writing style'}</label>
+            <span class="slider-val">{currentStyle.label}</span>
           </div>
+          <input
+            id="popup-style-slider"
+            class="style-slider"
+            type="range"
+            min={0}
+            max={styleStops.length - 1}
+            step={1}
+            value={styleIdx}
+            aria-valuetext={currentStyle.label}
+            onInput={(e) => {
+              const i = Number((e.currentTarget as HTMLInputElement).value);
+              const stop = styleStops[i];
+              if (stop) pickStyle(stop.value);
+            }}
+          />
+          <div class="slider-ticks" aria-hidden="true">
+            {styleStops.map((s, i) => (
+              <button
+                key={s.value || 'none'}
+                type="button"
+                tabIndex={-1}
+                class="slider-dot"
+                data-active={i === styleIdx || undefined}
+                title={s.label}
+                onClick={() => pickStyle(s.value)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div class="row row-compact">
+          <p class="grow">Buddy in text fields</p>
           <Switch label="Buddy in text fields" checked={settings.showBuddy} onChange={(on) => change({ showBuddy: on })} />
         </div>
       </div>
 
-      <div class="notes">
-        {stats && stats.checks + stats.accepted > 0 && (
-          <p class="note">
-            <b>{stats.checks}</b> {stats.checks === 1 ? 'check' : 'checks'} and <b>{stats.accepted}</b> {stats.accepted === 1 ? 'fix' : 'fixes'} today.
-          </p>
-        )}
-        {keys && (
-          <p class="note keys">
-            {keys.open ? (
-              <span>
-                <kbd>{keys.open}</kbd> open the assistant
-              </span>
-            ) : null}
-            {keys.check ? (
-              <span>
-                <kbd>{keys.check}</kbd> check the field
-              </span>
-            ) : null}
-            {!keys.open && !keys.check && 'No keyboard shortcuts are set. '}
-            <button type="button" class="link" onClick={() => openTab('chrome://extensions/shortcuts')}>
-              {keys.open || keys.check ? 'Change shortcuts' : 'Set them'}
-            </button>
-          </p>
-        )}
-      </div>
+      {statsStore && <MiniChart store={statsStore} />}
+
+      {keys?.open && (
+        <p class="note shortcut-line">
+          <span><kbd>{keys.open}</kbd> assistant · right-click any field to check</span>
+        </p>
+      )}
 
       {pausing && !paused && (
         <div class="pause-menu" id="pause-menu" role="group" aria-label="Pause">
           {host && onHere && !sitePause && (
             <div class="pause-group">
               <p class="note">On {host.replace(/^www\./, '')}</p>
-              <Button variant="quiet" size="sm" onClick={() => pauseHere(host, 'hour')}>For 1 hour</Button>
+              <Button variant="quiet" size="sm" onClick={() => pauseHere(host, 'hour')}>1 hour</Button>
               <Button variant="quiet" size="sm" onClick={() => pauseHere(host, 'tomorrow')}>Until tomorrow</Button>
             </div>
           )}
           <div class="pause-group">
             <p class="note">Everywhere</p>
-            <Button variant="quiet" size="sm" onClick={() => pauseAll('hour')}>For 1 hour</Button>
+            <Button variant="quiet" size="sm" onClick={() => pauseAll('hour')}>1 hour</Button>
             <Button variant="quiet" size="sm" onClick={() => pauseAll('tomorrow')}>Until tomorrow</Button>
-            <Button variant="quiet" size="sm" onClick={() => pauseAll('resume')}>Until I resume</Button>
+            <Button variant="quiet" size="sm" onClick={() => pauseAll('resume')}>Until resumed</Button>
           </div>
         </div>
       )}
@@ -291,11 +320,14 @@ function App() {
 
       <footer class="actions">
         {!paused && (
-          <Button variant="ghost" aria-expanded={pausing} aria-controls="pause-menu" onClick={() => setPausing(!pausing)}>
-            {pausing ? 'Not now' : 'Pause…'}
+          <Button variant="ghost" size="sm" aria-expanded={pausing} aria-controls="pause-menu" onClick={() => setPausing(!pausing)}>
+            {pausing ? 'Cancel' : 'Pause…'}
           </Button>
         )}
-        <Button variant="ghost" class="settings" onClick={openSettings}>
+        <Button variant="ghost" size="sm" onClick={() => openSettings('stats')}>
+          Stats
+        </Button>
+        <Button variant="ghost" size="sm" class="settings" onClick={() => openSettings()}>
           <Gear />
           Settings
         </Button>

@@ -8,9 +8,10 @@ import { isUnknownWord, labelForKind } from '../../core/local/map';
 import { placeAtWord } from '../layout';
 import { isConfigured, send } from '../../core/storage';
 import { store } from '../store';
-import { CheckIcon, MoreIcon } from './icons';
+import { CheckIcon, ChevronIcon, Close, MoreIcon } from './icons';
 
-export const CARD_WIDTH = 336;
+export const CARD_WIDTH = 312;
+const MINIMAL_WIDTH = 264;
 const MAX_ALTS = 3;
 /** Explanations up to this long are shown whole; longer ones start with their first sentence. */
 const SHORT_REASON = 160;
@@ -66,7 +67,9 @@ export function Card({ id }: { id: string }) {
   const session = store.session!;
   // A card can re-render on its own state after it was closed or replaced; it then shows nothing.
   const current = store.card?.id === id;
-  const [ref, size] = useSize({ w: CARD_WIDTH, h: 160 });
+  const detail = store.settings.cardDetail ?? 'compact';
+  const [expanded, setExpanded] = useState(detail === 'detailed');
+  const [ref, size] = useSize({ w: CARD_WIDTH, h: 120 });
   const [more, setMore] = useState(false);
   const [menu, setMenu] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
@@ -75,6 +78,12 @@ export function Card({ id }: { id: string }) {
   const rects = store.rects.get(id);
   const r = rects?.[0];
   const rLast = rects?.[rects.length - 1];
+
+  useEffect(() => {
+    setExpanded(detail === 'detailed');
+    setMore(false);
+    setMenu(false);
+  }, [id, detail]);
 
   // Opened from the keyboard: take focus, on the main button.
   useEffect(() => {
@@ -127,8 +136,11 @@ export function Card({ id }: { id: string }) {
     }
   };
 
-  const p = placeAtWord(r, { w: CARD_WIDTH, h: size.h }, { w: innerWidth, h: innerHeight }, undefined, undefined, rLast, store.box ?? undefined);
   const [primary, ...alts] = s.replacements;
+  const isMinimal = detail === 'minimal' && !expanded && primary !== undefined;
+  const showFull = expanded || detail === 'detailed' || primary === undefined;
+  const cardWidth = isMinimal ? MINIMAL_WIDTH : CARD_WIDTH;
+  const p = placeAtWord(r, { w: cardWidth, h: size.h }, { w: innerWidth, h: innerHeight }, undefined, undefined, rLast, store.box ?? undefined);
   const explanation = s.explanation.trim();
   const opening = firstSentence(explanation);
   const long = explanation.length > SHORT_REASON && opening.length < explanation.length;
@@ -152,136 +164,220 @@ export function Card({ id }: { id: string }) {
   const inlineLearn = learnable && (!!s.name || !!s.repeats || isUnknownWord(s));
   const word = s.original.trim();
   const learnLead = s.name ? 'A name?' : s.repeats ? `Used ${s.repeats} times.` : 'Not a typo?';
+  const shownFix = preview ?? primary;
+  const canToggleDetail = detail !== 'detailed' && primary !== undefined;
+
+  const menuEl = menu && (
+    <div class="menu" role="menu" aria-label="More actions">
+      {learnable && (!inlineLearn || !showFull) && (
+        <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => void addToDictionary(id))}>
+          Add “{word}” to dictionary
+        </button>
+      )}
+      <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => openInAssistant(id))}>
+        Open in assistant
+      </button>
+      {similar > 1 && (
+        <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => dismissAllLike(id))}>
+          Dismiss all {similar} like this
+        </button>
+      )}
+      <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => hideKind(s.category))}>
+        Hide {label.toLowerCase()} suggestions on this page
+      </button>
+      <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => reportFalsePositive(id))}>
+        Report as wrong
+      </button>
+    </div>
+  );
 
   return (
     <div
       ref={ref}
       class="card"
+      data-density={isMinimal ? 'minimal' : showFull ? 'detailed' : 'compact'}
       role="dialog"
       aria-label={`${label}: ${s.title}`}
       aria-keyshortcuts="Enter Delete Tab Escape"
       data-side={p.side}
-      style={{ left: `${p.left}px`, top: `${p.top}px`, width: `${CARD_WIDTH}px`, transformOrigin: `${p.originX}px ${p.side === 'below' ? '0' : '100%'}` }}
+      style={{
+        left: `${p.left}px`,
+        top: `${p.top}px`,
+        width: isMinimal ? 'auto' : `${CARD_WIDTH}px`,
+        maxWidth: `${CARD_WIDTH}px`,
+        transformOrigin: `${p.originX}px ${p.side === 'below' ? '0' : '100%'}`,
+      }}
       onKeyDown={onKey}
       onFocusIn={() => setKeys(true)}
       onFocusOut={(e) => {
         if (!ref.current?.contains(e.relatedTarget as Node | null)) setKeys(false);
       }}
     >
-      <div class="card-head">
-        <CategoryMark category={s.category} />
-        <h3 class="card-title">{s.title}</h3>
-        {s.lint && <span class="card-lint">{labelForKind(s.lint)}</span>}
-        <button
-          type="button"
-          class="icon-btn"
-          aria-label="More actions"
-          aria-haspopup="menu"
-          aria-expanded={menu}
-          onMouseDown={keepFocus}
-          onClick={() => setMenu(!menu)}
-        >
-          <MoreIcon />
-        </button>
-        {menu && (
-          <div class="menu" role="menu" aria-label="More actions">
-            {learnable && !inlineLearn && (
-              <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => void addToDictionary(id))}>
-                Add to dictionary
-              </button>
-            )}
-            <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => openInAssistant(id))}>
-              Open in assistant
-            </button>
-            {similar > 1 && (
-              <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => dismissAllLike(id))}>
-                Dismiss all {similar} like this
-              </button>
-            )}
-            <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => hideKind(s.category))}>
-              Hide {label.toLowerCase()} suggestions on this page
-            </button>
-            <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => reportFalsePositive(id))}>
-              Report as wrong
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div class="card-proof">
-        <Proof text={session.text} start={s.start} end={s.end} replacement={preview ?? primary} category={s.category} />
-      </div>
-
-      <div class="card-actions">
-        {primary === undefined ? (
-          <>
-            {needsProvider && (
-              <Button variant="primary" size="sm" onClick={() => void send({ type: 'open-settings' })}>Connect an AI</Button>
-            )}
-            <Button variant={needsProvider ? 'ghost' : 'primary'} size="sm" class="dismiss" onClick={() => dismiss(id)}>
-              Dismiss
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              variant="primary"
-              class="accept"
-              aria-label={primary ? `Accept: replace with ${primary}` : `Accept: remove ${word}`}
-              onClick={() => accept(id)}
-              // The sentence shows what Accept will do, even with an alternative still focused.
-              onMouseEnter={() => setPreview(null)}
-              onFocus={() => setPreview(null)}
-            >
-              <CheckIcon size={14} />
-              {primary ? 'Accept' : 'Remove'}
-            </Button>
-            {alts.slice(0, MAX_ALTS).map((a) => (
-              <Button
-                key={a}
-                variant="quiet"
-                class="chip"
-                title={a || undefined}
-                aria-label={a ? `Replace with ${a}` : `Remove ${word}`}
-                onClick={() => accept(id, a)}
-                {...previewing(a)}
-              >
-                {a || 'Remove it'}
-              </Button>
-            ))}
-            <Button variant="ghost" size="sm" class="dismiss" onClick={() => dismiss(id)}>Dismiss</Button>
-          </>
-        )}
-      </div>
-
-      {inlineLearn && (
-        <p class="card-word">
-          {learnLead}{' '}
-          <button type="button" class="more" onMouseDown={keepFocus} onClick={() => void addToDictionary(id)}>
-            Add “{word}” to your dictionary
+      {isMinimal ? (
+        <div class="card-mini">
+          <CategoryMark category={s.category} />
+          <Button
+            variant="primary"
+            size="sm"
+            class="accept mini-fix"
+            aria-label={primary ? `Accept: replace with ${primary}` : `Accept: remove ${word}`}
+            onClick={() => accept(id)}
+          >
+            <CheckIcon size={13} />
+            <span>{primary || `Remove “${word}”`}</span>
+          </Button>
+          <button
+            type="button"
+            class="icon-btn dismiss"
+            aria-label="Dismiss"
+            title="Dismiss"
+            onMouseDown={keepFocus}
+            onClick={() => dismiss(id)}
+          >
+            <Close size={14} />
           </button>
-        </p>
-      )}
-
-      {explanation && (
-        <p class="reason">
-          {long && !more ? opening : explanation}
-          {long && (
-            <>
-              {' '}
-              <button type="button" class="more" aria-expanded={more} onMouseDown={keepFocus} onClick={() => setMore(!more)}>
-                {more ? 'Less' : 'More'}
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Show details"
+            title="Show details"
+            aria-expanded={false}
+            onMouseDown={keepFocus}
+            onClick={() => setExpanded(true)}
+          >
+            <ChevronIcon />
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="More actions"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onMouseDown={keepFocus}
+            onClick={() => setMenu(!menu)}
+          >
+            <MoreIcon />
+          </button>
+          {menuEl}
+        </div>
+      ) : (
+        <>
+          <div class="card-head">
+            <CategoryMark category={s.category} />
+            <h3 class="card-title">{s.title}</h3>
+            {showFull && s.lint && <span class="card-lint">{labelForKind(s.lint)}</span>}
+            {canToggleDetail && (
+              <button
+                type="button"
+                class="icon-btn"
+                aria-label={expanded ? 'Show less' : 'Show details'}
+                title={expanded ? 'Show less' : 'Show details'}
+                aria-expanded={expanded}
+                onMouseDown={keepFocus}
+                onClick={() => setExpanded(!expanded)}
+              >
+                <ChevronIcon up={expanded} />
               </button>
-            </>
-          )}
-        </p>
-      )}
+            )}
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="More actions"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              onMouseDown={keepFocus}
+              onClick={() => setMenu(!menu)}
+            >
+              <MoreIcon />
+            </button>
+            {menuEl}
+          </div>
 
-      {/* Shown once the keyboard is in the card; aria-keyshortcuts on the dialog says the same to a screen reader. */}
-      {keys && (
-        <p class="card-keys" aria-hidden="true">
-          <kbd>Enter</kbd> accept <kbd>Del</kbd> dismiss <kbd>Tab</kbd> next <kbd>Esc</kbd> close
-        </p>
+          {showFull ? (
+            <div class="card-proof">
+              <Proof text={session.text} start={s.start} end={s.end} replacement={shownFix} category={s.category} />
+            </div>
+          ) : (
+            <p class="card-diff-mini" data-kind={s.category}>
+              <del>{s.original}</del>
+              <span class="card-arrow" aria-hidden="true">→</span>
+              {shownFix ? <ins>{shownFix}</ins> : <span class="card-remove-tag">remove</span>}
+            </p>
+          )}
+
+          <div class="card-actions">
+            {primary === undefined ? (
+              <>
+                {needsProvider && (
+                  <Button variant="primary" size="sm" onClick={() => void send({ type: 'open-settings' })}>Connect an AI</Button>
+                )}
+                <Button variant={needsProvider ? 'ghost' : 'primary'} size="sm" class="dismiss" onClick={() => dismiss(id)}>
+                  Dismiss
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  class="accept"
+                  aria-label={primary ? `Accept: replace with ${primary}` : `Accept: remove ${word}`}
+                  onClick={() => accept(id)}
+                  onMouseEnter={() => setPreview(null)}
+                  onFocus={() => setPreview(null)}
+                >
+                  <CheckIcon size={14} />
+                  {primary ? 'Accept' : 'Remove'}
+                </Button>
+                {alts.slice(0, showFull ? MAX_ALTS : 2).map((a) => (
+                  <Button
+                    key={a}
+                    variant="quiet"
+                    size="sm"
+                    class="chip"
+                    title={a || undefined}
+                    aria-label={a ? `Replace with ${a}` : `Remove ${word}`}
+                    onClick={() => accept(id, a)}
+                    {...previewing(a)}
+                  >
+                    {a || 'Remove it'}
+                  </Button>
+                ))}
+                <Button variant="ghost" size="sm" class="dismiss" onClick={() => dismiss(id)}>Dismiss</Button>
+              </>
+            )}
+          </div>
+
+          {showFull && inlineLearn && (
+            <p class="card-word">
+              {learnLead}{' '}
+              <button type="button" class="more" onMouseDown={keepFocus} onClick={() => void addToDictionary(id)}>
+                Add “{word}” to your dictionary
+              </button>
+            </p>
+          )}
+
+          {showFull && explanation && (
+            <p class="reason">
+              {long && !more ? opening : explanation}
+              {long && (
+                <>
+                  {' '}
+                  <button type="button" class="more" aria-expanded={more} onMouseDown={keepFocus} onClick={() => setMore(!more)}>
+                    {more ? 'Less' : 'More'}
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+
+          {/* Shown once the keyboard is in the card; aria-keyshortcuts on the dialog says the same to a screen reader. */}
+          {keys && (
+            <p class="card-keys" aria-hidden="true">
+              <kbd>Enter</kbd> accept <kbd>Del</kbd> dismiss <kbd>Tab</kbd> next <kbd>Esc</kbd> close
+            </p>
+          )}
+        </>
       )}
     </div>
   );

@@ -112,6 +112,7 @@ export interface FalsePositive {
 
 export type Strictness = 'light' | 'balanced' | 'thorough';
 export type CheckDelay = 'fast' | 'normal' | 'relaxed';
+export type CardDetail = 'minimal' | 'compact' | 'detailed';
 
 export interface WritingHelpers {
   factCheck: boolean;
@@ -138,6 +139,8 @@ export interface Settings {
   selectionToolbar: boolean;
   /** Hide the browser's built-in red spellcheck line while grammarfree is checking a field. */
   suppressNativeSpellcheck: boolean;
+  /** How much information the inline suggestion card shows before expanding. */
+  cardDetail: CardDetail;
   /** On-device Harper checks: instant, free, offline. */
   localChecks: boolean;
   /** AI checks through the configured provider. */
@@ -171,6 +174,24 @@ export interface Stats {
   accepted: number;
 }
 
+export interface DayStats {
+  day: string; // YYYY-MM-DD
+  checks: number;
+  accepted: number;
+  dismissed: number;
+  byKind: Record<Category, { accepted: number; dismissed: number }>;
+}
+
+export interface LearningData {
+  dismissedWords: Record<string, number>;
+  ignoredWords: string[];
+}
+
+export interface StatsStore {
+  history: DayStats[];
+  learning: LearningData;
+}
+
 export type RewriteMode =
   | 'improve' | 'shorten' | 'expand' | 'simplify' | 'formal' | 'friendly' | 'confident' | 'fix' | 'custom' | 'restyle';
 
@@ -196,8 +217,9 @@ export type Request =
   | { type: 'chatgpt-sign-in' }
   | { type: 'chatgpt-sign-out' }
   | { type: 'models'; provider: ProviderConfig }
-  | { type: 'accepted' }
-  | { type: 'open-settings' }
+  | { type: 'accepted'; category?: Category }
+  | { type: 'dismissed'; category?: Category; word?: string }
+  | { type: 'open-settings'; section?: string }
   // Settings changes from content scripts, which write through the worker (see updateSettings).
   | { type: 'add-word'; word: string }
   | { type: 'turn-on-ai' }
@@ -230,6 +252,7 @@ export interface ResponseMap {
   'chatgpt-sign-out': { revoked: boolean };
   models: string[];
   accepted: null;
+  dismissed: null;
   'open-settings': null;
   'add-word': null;
   'turn-on-ai': null;

@@ -9,6 +9,7 @@ import { Dictionary } from './Dictionary';
 import { Privacy } from './Privacy';
 import { Section } from './Section';
 import { Sites } from './Sites';
+import { Stats } from './Stats';
 import { Styles } from './Styles';
 import { Writing } from './Writing';
 
@@ -17,6 +18,7 @@ const NAV = [
   { id: 'connection', title: 'Connect an AI' },
   { id: 'writing', title: 'How you write' },
   { id: 'styles', title: 'Writing styles' },
+  { id: 'stats', title: 'Stats & learning' },
   { id: 'dictionary', title: 'Your dictionary' },
   { id: 'sites', title: 'Where it runs' },
   { id: 'buddy', title: 'Your buddy' },
@@ -104,6 +106,9 @@ export function App() {
         </Section>
         <Section id="styles" title={title('styles')} saved={on('styles')}>
           <Styles settings={settings} update={saver('styles')} />
+        </Section>
+        <Section id="stats" title={title('stats')} saved={on('stats')}>
+          <Stats settings={settings} update={saver('stats')} />
         </Section>
         <Section id="dictionary" title={title('dictionary')} saved={on('dictionary')}>
           <Dictionary settings={settings} update={saver('dictionary')} />

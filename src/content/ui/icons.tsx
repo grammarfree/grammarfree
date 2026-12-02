@@ -29,6 +29,14 @@ export function Close({ size }: { size?: number }) {
   );
 }
 
+export function ChevronIcon({ up, size = 15 }: { up?: boolean; size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d={up ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'} />
+    </Icon>
+  );
+}
+
 export function MoreIcon() {
   return (
     <Icon>
