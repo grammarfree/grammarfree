@@ -16,6 +16,7 @@
     "site:destroy": "alchemy destroy",
     "typecheck:alchemy": "tsc -p tsconfig.alchemy.json --noEmit",
     "zip": "wxt zip",
+    "beta": "node scripts/beta.mjs",
     "submit": "wxt submit --chrome-api-version v2 --chrome-zip .output/grammarfree-$npm_package_version-chrome.zip",
     "submit:dry-run": "wxt zip && DRY_RUN=true pnpm run submit",
     "submit:status": "wxt submit status --chrome-api-version v2",

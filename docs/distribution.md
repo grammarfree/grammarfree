@@ -49,6 +49,30 @@ Both are fine for your own machine while developing. Neither is a beta channel.
 
 Until the secrets exist, the release workflow still builds and creates the GitHub Release. It skips the store step and says so in the run summary.
 
+## Betas
+
+Until the store item exists, testers install betas by hand from GitHub. Every beta has a number, `X.Y.Z-beta.N`, and its own GitHub pre-release that never changes after it is published. X.Y.Z is the stable version it leads up to, the one in `package.json` on main.
+
+Cut one when main has something worth testing:
+
+```sh
+pnpm beta --dry-run   # prints the tag it would make, e.g. v0.1.0-beta.3 ← 1a2b3c4 feat: …
+pnpm beta             # tags origin/main with it and pushes only the tag
+```
+
+`scripts/beta.mjs` reads the version from `origin/main`, counts the beta tags already on GitHub and tags the next number. It commits nothing and never touches your branch. It refuses when main already carries a beta tag, and when `vX.Y.Z` is already released.
+
+The tag starts `.github/workflows/beta-release.yml`, which:
+
+1. Checks the tag is `vX.Y.Z-beta.N`, matches `package.json` and is on main.
+2. Runs typecheck and tests, then `pnpm zip` with `GF_VERSION_NAME=X.Y.Z-beta.N`. `wxt.config.ts` puts that in the manifest's `version_name`, which Chrome shows on the extensions page; `version` stays `X.Y.Z`.
+3. Publishes the pre-release `vX.Y.Z-beta.N` with `grammarfree-X.Y.Z-beta.N-chrome.zip`. The first beta of a version opens its notes with CHANGELOG.md's Unreleased section; every beta lists the pull requests merged since the previous one.
+4. Moves the `beta` tag and its release to the newest published beta and uploads that zip again as `grammarfree-beta-chrome.zip`. It never moves the link to an older beta, and a re-run leaves a published beta's zip and notes as they were. That fixed link, `releases/download/beta/grammarfree-beta-chrome.zip`, is the download button on /start.
+
+A beta install checks GitHub once a day (`src/core/updates.ts`) and shows a quiet banner when a newer beta or a stable release is out. A stable install only hears about stable releases.
+
+After a stable `vX.Y.Z` ships, raise `package.json` (`pnpm version minor --no-git-tag-version`, or patch) in a pull request before the next beta. `pnpm beta` refuses until you do, because a beta of a version that is already out would sort below it.
+
 ## Releasing
 
 ```sh
@@ -100,6 +124,6 @@ All three read `CHROME_EXTENSION_ID`, `CHROME_PUBLISHER_ID`, `CHROME_SERVICE_ACC
 
 - Never commit or paste the service account key, the `.env.submit` file or any of the four secrets into a repository, issue, pull request or chat. `.gitignore` blocks `.env.submit`, `.env`, `.env.*` and `service-account*.json`. If a key leaks, delete it in Google Cloud under the service account's keys, create a new one and update the secrets.
 - Never switch the item to Public to make testing easier. Add the tester to the trusted list or to the Google Group.
-- Never move or reuse a tag after a version has gone to the store. Bump the version and tag again.
+- Never move or reuse a tag after a version has gone to the store. Bump the version and tag again. The same goes for a numbered beta: cut the next number instead of moving one. Only the workflow moves the `beta` tag.
 - Never add a permission, a new network destination, remote code or analytics without first updating the privacy tab and the policy. Mismatches get items rejected or taken down. A new permission also disables the extension for existing users until they accept it.
 - Never upload a zip built on your own machine for a release. Build from the tag so the GitHub Release matches what shipped.

@@ -9,3 +9,4 @@ One file per decision: `NNNN-slug.md`. A reversal adds a new record and marks th
 | 0003 | [Host the public site with Alchemy](0003-site-on-alchemy.md) | accepted |
 | 0004 | [Version the stored settings and migrate on read](0004-versioned-settings.md) | accepted |
 | 0005 | [Sign in with ChatGPT is the recommended connection](0005-sign-in-with-chatgpt.md) | accepted |
+| 0006 | [Number every beta and cut it with a tag](0006-numbered-betas.md) | accepted |

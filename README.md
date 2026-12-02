@@ -10,7 +10,7 @@ A friendly, privacy-first Chrome extension that checks spelling, grammar, clarit
 
 [![CI](https://github.com/grammarfree/grammarfree/actions/workflows/ci.yml/badge.svg)](https://github.com/grammarfree/grammarfree/actions/workflows/ci.yml)
 [![Extension E2E](https://github.com/grammarfree/grammarfree/actions/workflows/ext-e2e.yml/badge.svg)](https://github.com/grammarfree/grammarfree/actions/workflows/ext-e2e.yml)
-[![Latest Release](https://img.shields.io/github/v/release/grammarfree/grammarfree?label=release&color=2b2a22)](https://github.com/grammarfree/grammarfree/releases/latest)
+[![Latest beta](https://img.shields.io/github/v/release/grammarfree/grammarfree?include_prereleases&sort=semver&filter=v*&label=beta&color=2b2a22)](https://github.com/grammarfree/grammarfree/releases)
 [![License: MIT](https://img.shields.io/github/license/grammarfree/grammarfree?color=2b2a22)](LICENSE)
 [![Website](https://img.shields.io/badge/website-grammarfree.co-ffe15a?labelColor=2b2a22)](https://grammarfree.co)
 
@@ -56,11 +56,11 @@ grammarfree is currently in Chrome Web Store review. Once approved, Chrome will 
 
 ### 📦 Install from GitHub Releases (available now)
 
-1. Download the latest `grammarfree-*-chrome.zip` from [**GitHub Releases**](https://github.com/grammarfree/grammarfree/releases/latest) and unzip it to a folder you keep.
+1. Download [**the latest beta**](https://github.com/grammarfree/grammarfree/releases/download/beta/grammarfree-beta-chrome.zip) and unzip it to a folder you keep. Every beta is numbered (`0.1.0-beta.3`) and listed on [GitHub Releases](https://github.com/grammarfree/grammarfree/releases).
 2. Open `chrome://extensions` in Chrome and toggle **Developer mode** on.
 3. Click **Load unpacked** and pick the unzipped folder.
 
-🔔 **Automatic update notices:** Manual GitHub Release installs check GitHub's public `releases/latest` endpoint at most once a day (sending no writing, settings, or identifier) and show a quiet banner in the popup and Settings when a newer release ships. Chrome Web Store installs never make this request.
+🔔 **Automatic update notices:** Manual GitHub Release installs check GitHub's public releases API at most once a day (sending no writing, settings, or identifier) and show a quiet banner in the popup and Settings when a newer release ships. A beta hears about newer betas and stable releases; a stable install only about stable releases. Chrome Web Store installs never make this request.
 
 ## 🤖 Supported AI providers
 

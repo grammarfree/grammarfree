@@ -11,7 +11,7 @@ name: Release
 # Missing store credentials fail the run, dry or not, rather than skipping the submit.
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v*.*.*', '!v*.*.*-*']
   workflow_dispatch:
     inputs:
       dry_run:

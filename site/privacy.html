@@ -67,7 +67,7 @@
         <li><strong>Model list</strong>, when you set up a provider in Settings: a request for the models it offers.</li>
       </ul>
       <p>Requests to a provider that needs a key include your API key, as the provider requires. grammarfree only sends your key to that provider’s usual address, to your own computer, or to an address you’ve allowed in Chrome.</p>
-      <p class="note">Chrome itself checks for Chrome Web Store extension updates. If you install grammarfree manually from GitHub Releases instead of the Store, it checks <code>api.github.com/repos/grammarfree/grammarfree/releases/latest</code> at most once a day (sending no writing, settings or identifier) to tell you when a newer release is available. Store installs never make that request.</p>
+      <p class="note">Chrome itself checks for Chrome Web Store extension updates. If you install grammarfree manually from GitHub Releases instead of the Store, it checks <code>api.github.com/repos/grammarfree/grammarfree/releases</code> at most once a day (sending no writing, settings or identifier) to tell you when a newer release is available. Store installs never make that request.</p>
 
       <h2 id="stored">What it stores</h2>
       <p>grammarfree keeps what’s listed here in Chrome’s local extension storage, on your computer, restricted to trusted extension pages and its background worker so web-page content scripts never read your keys or sign-in tokens directly. It doesn’t use Chrome sync, so none of it follows your Google account to other devices, and none of it is uploaded anywhere. To move your setup to another computer, use the export buttons in Settings (below). Each item stays until you change or delete it, or remove the extension, unless it says otherwise.</p>

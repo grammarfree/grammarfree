@@ -100,12 +100,17 @@ function renderChangelogReleases() {
     if (!hm) continue;
     const tag = hm[1].trim();
     const date = hm[2]?.trim() ?? '';
-    const isBeta = tag.toLowerCase() === 'beta';
-    const ghTag = isBeta ? 'beta' : `v${tag.replace(/^v/i, '')}`;
-    const zipUrl = isBeta
-      ? 'https://github.com/grammarfree/grammarfree/releases/download/beta/grammarfree-beta-chrome.zip'
-      : `https://github.com/grammarfree/grammarfree/releases/download/${ghTag}/grammarfree-${tag.replace(/^v/i, '')}-chrome.zip`;
-    const relUrl = `https://github.com/grammarfree/grammarfree/releases/tag/${ghTag}`;
+    // [Unreleased] is what main has that no beta has yet; numbered sections are tags.
+    const unreleased = tag.toLowerCase() === 'unreleased';
+    const version = tag.replace(/^v/i, '');
+    const isBeta = unreleased || /-beta\.\d+$/.test(version);
+    const ghTag = unreleased ? 'unreleased' : `v${version}`;
+    const zipUrl = unreleased
+      ? null
+      : `https://github.com/grammarfree/grammarfree/releases/download/${ghTag}/grammarfree-${version}-chrome.zip`;
+    const relUrl = unreleased
+      ? 'https://github.com/grammarfree/grammarfree/commits/main'
+      : `https://github.com/grammarfree/grammarfree/releases/tag/${ghTag}`;
 
     const blocks = [];
     let list = [];
@@ -129,18 +134,19 @@ function renderChangelogReleases() {
     }
     flushList();
 
-    const label = isBeta ? 'Beta (latest from main)' : `v${tag.replace(/^v/i, '')}`;
+    const label = unreleased ? 'Coming in the next beta' : `grammarfree ${version}`;
+    const badge = unreleased ? 'Unreleased' : isBeta ? 'Pre-release' : 'Release';
     cards.push(
       `<article class="release-card" id="release-${escHtml(ghTag)}">` +
         `<header class="release-head">` +
           `<div class="release-id">` +
-            `<span class="release-badge" data-kind="${isBeta ? 'beta' : 'stable'}">${isBeta ? 'Pre-release' : 'Release'}</span>` +
+            `<span class="release-badge" data-kind="${isBeta ? 'beta' : 'stable'}">${badge}</span>` +
             `<h2>${escHtml(label)}</h2>` +
             (date ? `<time datetime="${escHtml(date)}">${escHtml(date)}</time>` : '') +
           `</div>` +
           `<div class="release-links">` +
-            `<a class="btn btn-quiet btn-sm" href="${zipUrl}">Download zip</a>` +
-            `<a class="btn btn-ghost btn-sm" href="${relUrl}">GitHub</a>` +
+            (zipUrl ? `<a class="btn btn-quiet btn-sm" href="${zipUrl}">Download zip</a>` : '') +
+            `<a class="btn btn-ghost btn-sm" href="${relUrl}">${unreleased ? 'Commits on main' : 'GitHub'}</a>` +
           `</div>` +
         `</header>` +
         `<div class="release-body">${blocks.join('')}</div>` +

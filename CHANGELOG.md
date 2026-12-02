@@ -4,12 +4,19 @@ All notable changes to **grammarfree** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [beta] - 2026-12-01
+Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [GitHub pre-release](https://github.com/grammarfree/grammarfree/releases) with its own notes. When a version leaves beta, its notes move from Unreleased into a numbered section here.
 
-Rolling public beta with a calmer inline card, smarter field filtering, and local writing stats.
+## [Unreleased]
 
 ### Added
 
+- **On-device grammar & spelling checks** powered by [Harper](https://writewithharper.com) (`harper.js`), working offline with no API key required.
+- **Bring-your-own-AI checks, rewrites, synonyms, drafting, and tone reading** supporting ChatGPT (`Continue with ChatGPT` OAuth), Google Gemini, Chrome built-in AI (Gemini Nano), Ollama, LM Studio, Anthropic, and OpenAI-compatible endpoints.
+- **In-page underlines & cards** for four suggestion kinds (Correctness, Clarity, Engagement, Delivery), with diff previews, keyboard navigation (`Alt+Shift+K`), Undo toasts, dictionary additions, and local-only issue reporting.
+- **Three-tab assistant panel (`Alt+Shift+G` / `Option+Shift+G`)**: Review with Fix all and Done history, Rewrite with styles and page goals, and Insights with local statistics and AI tone analysis.
+- **Paper buddy companion** with seven paper colours, three motion levels (Lively, Calm, Still), expressive origami folds, and hover summary pill.
+- **Privacy & security defaults**: `TRUSTED_CONTEXTS`-only credential storage, hostname-only badge state, automatic skipping of sensitive fields, and one-click local data erasure.
+- **Public documentation website & local Notes studio** at [grammarfree.co](https://grammarfree.co).
 - **Automatic multi-provider failover**: Configure ordered backup AI providers in Settings so rate limits or outages automatically fall back to your next ready provider without interrupting your writing.
 - **Clearer AI provider cards**: Live **Active**, **Backup #1**, and **Ready** status badges make it obvious which provider is primary and which backups are configured.
 - **Right-click check on demand**: Right-click any text field and choose **Check with grammarfree** to check it immediately, even in fields skipped by default.
@@ -24,19 +31,4 @@ Rolling public beta with a calmer inline card, smarter field filtering, and loca
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
 
-## [0.1.0] - 2026-12-01
-
-Initial public release of grammarfree.
-
-### Added
-
-- **On-device grammar & spelling checks** powered by [Harper](https://writewithharper.com) (`harper.js`), working offline with no API key required.
-- **Bring-your-own-AI checks, rewrites, synonyms, drafting, and tone reading** supporting ChatGPT (`Continue with ChatGPT` OAuth), Google Gemini, Chrome built-in AI (Gemini Nano), Ollama, LM Studio, Anthropic, and OpenAI-compatible endpoints.
-- **In-page underlines & cards** for four suggestion kinds (Correctness, Clarity, Engagement, Delivery), with diff previews, keyboard navigation (`Alt+Shift+K`), Undo toasts, dictionary additions, and local-only issue reporting.
-- **Three-tab assistant panel (`Alt+Shift+G` / `Option+Shift+G`)**: Review with Fix all and Done history, Rewrite with styles and page goals, and Insights with local statistics and AI tone analysis.
-- **Paper buddy companion** with seven paper colours, three motion levels (Lively, Calm, Still), expressive origami folds, and hover summary pill.
-- **Privacy & security defaults**: `TRUSTED_CONTEXTS`-only credential storage, hostname-only badge state, automatic skipping of sensitive fields, and one-click local data erasure.
-- **Public documentation website & local Notes studio** at [grammarfree.co](https://grammarfree.co).
-
-[beta]: https://github.com/grammarfree/grammarfree/releases/tag/beta
-[0.1.0]: https://github.com/grammarfree/grammarfree/releases/tag/v0.1.0
+[Unreleased]: https://github.com/grammarfree/grammarfree/commits/main
