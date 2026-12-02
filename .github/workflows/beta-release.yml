@@ -1,0 +1,67 @@
+name: Beta release
+
+# Automatically builds and updates the rolling `beta` pre-release zip whenever
+# extension source changes on main — runs ONLY on public repos ($0 Actions cost).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'entrypoints/**'
+      - 'src/**'
+      - 'public/**'
+      - 'wxt.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta-release
+  cancel-in-progress: true
+
+jobs:
+  beta:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm zip
+      - name: Publish rolling beta zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          short_sha=$(git rev-parse --short HEAD)
+          src_zip=".output/grammarfree-${version}-chrome.zip"
+          beta_zip=".output/grammarfree-beta-chrome.zip"
+          cp "$src_zip" "$beta_zip"
+          printf '%s\n' \
+            "Rolling beta build from \`main\` (\`${short_sha}\`, manifest \`v${version}\`)." \
+            "" \
+            "### Install unpacked in Chrome" \
+            "1. Download \`grammarfree-beta-chrome.zip\` below and unzip it." \
+            "2. Open \`chrome://extensions\` and turn on **Developer mode** (top right)." \
+            "3. Click **Load unpacked** (top left) and select the unzipped folder." \
+            "" \
+            "Full visual guide: https://grammarfree.co/start#github-release" > /tmp/beta-notes.md
+
+          git tag -f beta HEAD
+          git push origin refs/tags/beta --force
+          if gh release view beta > /dev/null 2>&1; then
+            gh release edit beta --title "Beta (latest from main)" --notes-file /tmp/beta-notes.md --prerelease
+            gh release upload beta "$beta_zip" "$src_zip" --clobber
+          else
+            gh release create beta "$beta_zip" "$src_zip" --title "Beta (latest from main)" --notes-file /tmp/beta-notes.md --prerelease
+          fi

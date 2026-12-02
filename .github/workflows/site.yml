@@ -5,8 +5,31 @@ name: Site
 on:
   push:
     branches: [main]
+    paths:
+      - 'site/**'
+      - 'public/fonts/**'
+      - 'src/ui/tokens.css'
+      - 'src/ui/buddy/**'
+      - 'scripts/stage-site.mjs'
+      - 'site.vite.config.ts'
+      - 'alchemy.run.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/site.yml'
   pull_request:
     types: [opened, reopened, synchronize, closed]
+    paths:
+      - 'site/**'
+      - 'public/fonts/**'
+      - 'src/ui/tokens.css'
+      - 'src/ui/buddy/**'
+      - 'scripts/stage-site.mjs'
+      - 'site.vite.config.ts'
+      - 'alchemy.run.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
 
 # Deploy and destroy of one stage must not overlap. A merged pull request's
 # closed event runs on refs/heads/main, so key by pull request number rather
@@ -60,8 +83,16 @@ jobs:
       - uses: jdx/mise-action@v5
         if: steps.creds.outputs.ready == 'true'
 
+      - name: Cache pnpm store
+        if: steps.creds.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
       - if: steps.creds.outputs.ready == 'true'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Check deploy credentials with Alchemy
         if: steps.creds.outputs.ready == 'true'
@@ -127,8 +158,16 @@ jobs:
       - uses: jdx/mise-action@v5
         if: steps.creds.outputs.ready == 'true'
 
+      - name: Cache pnpm store
+        if: steps.creds.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
       - if: steps.creds.outputs.ready == 'true'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Destroy preview
         if: steps.creds.outputs.ready == 'true'

@@ -11,12 +11,12 @@
 <main id="main">
   <div class="page-head try-head">
     <div class="wrap">
-      <p class="eyebrow">Interactive playground</p>
+      <p class="eyebrow">Playground</p>
       <h1>Try it on real writing.</h1>
-      <p class="lede">An email, a social post, a team doc, and a support form — each with everyday slips. Edit freely; nothing leaves your browser unless you connect an AI.</p>
+      <p class="lede">Edit freely. Checks stay on your device unless you connect an AI.</p>
       <div class="try-status" id="needs-extension" data-try-notice role="status">
         <span class="try-status-dot" aria-hidden="true"></span>
-        <span><strong>Preview mode</strong> — click any tips pill below to test fixes right here. <span data-store="pending"><a href="/start#github-release">Install grammarfree</a> for live checks everywhere.</span><span data-store="live" hidden><a href="/start#install" data-install>Add to Chrome</a> for live checks everywhere.</span></span>
+        <span><strong>Preview mode</strong> — click a tips pill to try fixes here, or <span data-store="pending"><a href="/start#github-release">install the beta</a> for live checks everywhere.</span><span data-store="live" hidden><a href="/start#install" data-install>add to Chrome</a> for live checks everywhere.</span></span>
       </div>
     </div>
   </div>
@@ -42,7 +42,7 @@
         </div>
         <div class="mail-row">
           <label for="mail-to">To</label>
-          <span class="avatar av-teal" aria-hidden="true">SO</span>
+          <img class="avatar-img" src="/images/avatar-sam.jpg" alt="" width="24" height="24">
           <input class="field flush" id="mail-to" type="email" value="sam.okafor@example.com">
         </div>
         <div class="mail-row">
@@ -72,9 +72,7 @@ Priya</textarea>
       </div>
       <div class="surface-body surface-social">
         <div class="post-from">
-          <span class="avatar av-sage" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-9"/><path d="M12 13C12 8 16 4 21 4c0 5-4 9-9 9Z"/><path d="M12 15c0-4-3.5-7-8-7 0 4 3 7 8 7Z"/></svg>
-          </span>
+          <img class="avatar-img" src="/images/avatar-garden.jpg" alt="" width="32" height="32">
           <div>
             <strong>Riverside Gardeners</strong>
             <span class="post-handle">@riversidegardeners · Just now</span>
@@ -112,8 +110,8 @@ Priya</textarea>
         <div class="doc-chrome">
           <span class="doc-crumb">Team Wiki / Support</span>
           <span class="doc-editors" aria-label="Edited by Priya and Sam">
-            <span class="avatar av-amber" aria-hidden="true">PK</span>
-            <span class="avatar av-teal" aria-hidden="true">SO</span>
+            <img class="avatar-img" src="/images/avatar-priya.jpg" alt="" width="26" height="26">
+            <img class="avatar-img" src="/images/avatar-sam.jpg" alt="" width="26" height="26">
           </span>
         </div>
         <!-- No whitespace between the tags, as in real editors: it would end up in the text being checked. -->
@@ -132,10 +130,10 @@ Priya</textarea>
       </div>
       <div class="surface-body">
         <div class="support-banner">
-          <span class="avatar av-plum" aria-hidden="true">JL</span>
+          <img class="avatar-img" src="/images/avatar-jamie.jpg" alt="" width="32" height="32">
           <div>
             <strong>Order #4821 · Linen Shirt (×2)</strong>
-            <span class="post-handle">Name &amp; email fields stay untouched for autofill and password managers</span>
+            <span class="post-handle">Name &amp; email stay skipped for autofill</span>
           </div>
         </div>
         <div class="form-grid">

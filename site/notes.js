@@ -82,11 +82,14 @@ import { describeSave, fileNameFor, KEPT, labelOf, nextSave, parseNoteText, rece
 
   function updateCount() {
     const words = (editor.body.value.match(/\S+/g) || []).length;
-    editor.count.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
+    const mins = words ? Math.max(1, Math.round(words / 220)) : 0;
+    editor.count.textContent = words ? `${words} ${words === 1 ? 'word' : 'words'} · ${mins} min read` : '0 words';
   }
 
   // Sidebar list
+  const totalEl = $('[data-notes-total]');
   function renderList() {
+    if (totalEl) totalEl.textContent = String(notes.length);
     const q = sidebar.search.value.trim().toLowerCase();
     const shown = notes
       .filter(n => !q || (n.title + ' ' + n.body).toLowerCase().includes(q))
@@ -432,6 +435,27 @@ import { describeSave, fileNameFor, KEPT, labelOf, nextSave, parseNoteText, rece
       renderList();
     }
   });
+
+  // Sidebar focus toggle & typeface switcher
+  const railToggle = $('[data-toggle-side]');
+  railToggle?.addEventListener('click', () => {
+    const closed = app.dataset.sidebar === 'closed';
+    if (closed) delete app.dataset.sidebar;
+    else app.dataset.sidebar = 'closed';
+    railToggle.setAttribute('aria-pressed', String(!closed));
+  });
+
+  const fontBtns = [...app.querySelectorAll('[data-set-font]')];
+  function applyFont(font) {
+    app.dataset.font = font;
+    for (const b of fontBtns) b.setAttribute('aria-pressed', String(b.dataset.setFont === font));
+    try { localStorage.setItem(STORAGE_KEY + ':font', font); } catch {}
+  }
+  for (const b of fontBtns) b.addEventListener('click', () => applyFont(b.dataset.setFont));
+  try {
+    const savedFont = localStorage.getItem(STORAGE_KEY + ':font');
+    if (savedFont && ['sans', 'serif', 'mono'].includes(savedFont)) applyFont(savedFont);
+  } catch {}
 
   // Init
   for (const el of app.querySelectorAll('[data-shortcut]')) {

@@ -3,8 +3,16 @@ name: ci
 # The pull request title is checked in pr-title.yml, which also runs when the title is edited.
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'assets/**'
+      - 'store/**'
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'assets/**'
+      - 'store/**'
 
 permissions:
   contents: read
@@ -16,13 +24,19 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # mise.toml pins node, pnpm and gitleaks for CI and local runs alike.
       - uses: jdx/mise-action@v5
-      - run: pnpm install --frozen-lockfile
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile --prefer-offline
       - run: mise run check
       - run: gitleaks git --redact --verbose

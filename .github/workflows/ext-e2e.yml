@@ -1,9 +1,18 @@
-# Browser smoke for the unpacked extension. Local agent machines can block browser downloads,
-# so this gives them a red/green signal. It never publishes and reads no store secrets.
+# Browser smoke for the unpacked extension. Runs only when extension code changes
+# so docs/site PRs don't spend minutes downloading Chromium.
 name: ext-e2e
 
 on:
   pull_request:
+    paths:
+      - 'entrypoints/**'
+      - 'src/**'
+      - 'public/**'
+      - 'wxt.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'scripts/ext-e2e*'
+      - '.github/workflows/ext-e2e.yml'
 
 permissions:
   contents: read
@@ -15,11 +24,17 @@ concurrency:
 jobs:
   test-ext:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
-      - run: pnpm install --frozen-lockfile
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile --prefer-offline
       # playwright-core ships the install CLI; test:ext finds the Chromium it installs.
       - run: pnpm exec playwright-core install --with-deps chromium
       # Build the site once; both runs serve it.

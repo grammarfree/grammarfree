@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <title>Notes: grammarfree</title>
-<meta name="description" content="Private drafts that stay on this device. Write, and let grammarfree check as you type.">
+<meta name="description" content="A calm, private writing space saved only in your browser. Write freely with grammarfree.">
 <!--gf:head no-buddy-->
 <link rel="stylesheet" href="/notes.css">
 <script src="/notes.js" type="module"></script>
@@ -11,56 +11,101 @@
 <!--gf:header-->
 
 <main id="main" class="notes-main">
-  <div class="notes-app" data-notes hidden>
+  <div class="notes-app" data-notes data-font="sans" hidden>
     <aside class="notes-side" aria-label="Your drafts">
       <div class="notes-side-head">
-        <h1>Notes</h1>
-        <button type="button" class="btn btn-primary btn-sm" data-new>New</button>
+        <div class="notes-side-title">
+          <h1>Notes</h1>
+          <span class="notes-total" data-notes-total>0</span>
+        </div>
+        <button type="button" class="notes-new-btn" data-new aria-label="New note" title="New note">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New</span>
+        </button>
       </div>
-      <label class="visually-hidden" for="notes-search">Search notes</label>
-      <input class="field notes-search" id="notes-search" type="search" placeholder="Search" autocomplete="off">
+
+      <div class="notes-search-wrap">
+        <svg class="notes-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <label class="visually-hidden" for="notes-search">Search notes</label>
+        <input class="notes-search" id="notes-search" type="search" placeholder="Search drafts…" autocomplete="off">
+      </div>
+
       <ul class="notes-list" data-list></ul>
-      <p class="notes-empty" data-none hidden>No notes match.</p>
-      <p class="notes-privacy">Saved in this browser only.<br>Nothing is sent anywhere.</p>
+      <p class="notes-empty" data-none hidden>No matching notes.</p>
+
+      <div class="notes-privacy">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Local only · Stored in this browser</span>
+      </div>
     </aside>
+
     <section class="notes-editor" aria-label="Editor">
-      <div class="notes-bar">
-        <button type="button" class="btn btn-quiet btn-sm notes-back" data-back>All notes</button>
-        <div class="notes-menu">
-          <button type="button" class="notes-menu-btn" data-file-menu id="notes-file-btn" aria-expanded="false" aria-haspopup="menu" aria-controls="notes-file-menu">File</button>
-          <div class="notes-dropdown" data-file-dropdown id="notes-file-menu" role="menu" aria-labelledby="notes-file-btn" hidden>
-            <button type="button" role="menuitem" data-file-new>New <span data-shortcut="N">⌘N</span></button>
-            <button type="button" role="menuitem" data-file-open>Open… <span data-shortcut="O">⌘O</span></button>
-            <hr role="separator">
-            <button type="button" role="menuitem" data-file-save>Save <span data-shortcut="S">⌘S</span></button>
-            <button type="button" role="menuitem" data-file-saveas>Save as… <span data-shortcut="S" data-shift>⇧⌘S</span></button>
-            <div class="notes-recent-section" role="group" aria-label="Recent drafts" hidden>
+      <header class="notes-bar">
+        <div class="notes-bar-left">
+          <button type="button" class="notes-icon-btn notes-back" data-back aria-label="All notes">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Notes</span>
+          </button>
+          <button type="button" class="notes-icon-btn notes-rail-toggle" data-toggle-side aria-label="Toggle drafts sidebar" aria-pressed="false" title="Toggle sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+          </button>
+
+          <div class="notes-menu">
+            <button type="button" class="notes-menu-btn" data-file-menu id="notes-file-btn" aria-expanded="false" aria-haspopup="menu" aria-controls="notes-file-menu">File</button>
+            <div class="notes-dropdown" data-file-dropdown id="notes-file-menu" role="menu" aria-labelledby="notes-file-btn" hidden>
+              <button type="button" role="menuitem" data-file-new>New note <span data-shortcut="N">⌘N</span></button>
+              <button type="button" role="menuitem" data-file-open>Open file… <span data-shortcut="O">⌘O</span></button>
               <hr role="separator">
-              <div class="notes-recent-label">Recent drafts</div>
-              <div class="notes-recent-list"></div>
+              <button type="button" role="menuitem" data-file-save>Save <span data-shortcut="S">⌘S</span></button>
+              <button type="button" role="menuitem" data-file-saveas>Save as… <span data-shortcut="S" data-shift>⇧⌘S</span></button>
+              <div class="notes-recent-section" role="group" aria-label="Recent drafts" hidden>
+                <hr role="separator">
+                <div class="notes-recent-label">Recent drafts</div>
+                <div class="notes-recent-list"></div>
+              </div>
             </div>
+            <input type="file" data-file-input accept=".txt,.md,text/plain,text/markdown" hidden>
           </div>
-          <input type="file" data-file-input accept=".txt,.md,text/plain,text/markdown" hidden>
+
+          <div class="notes-status" data-status data-tone="saved" role="status" aria-live="polite">
+            <span class="notes-status-dot" aria-hidden="true"></span>
+            <span data-status-text>Saved</span>
+          </div>
         </div>
-        <div class="notes-bar-sep"></div>
-        <div class="notes-status" data-status data-tone="saved" role="status" aria-live="polite">
-          <span class="notes-status-dot" aria-hidden="true"></span>
-          <span data-status-text>Saved in browser</span>
+
+        <div class="notes-bar-right">
+          <div class="notes-fonts" role="group" aria-label="Typeface">
+            <button type="button" data-set-font="sans" aria-pressed="true">Sans</button>
+            <button type="button" data-set-font="serif" aria-pressed="false">Serif</button>
+            <button type="button" data-set-font="mono" aria-pressed="false">Mono</button>
+          </div>
+          <div class="notes-bar-sep" aria-hidden="true"></div>
+          <button type="button" class="notes-icon-btn" data-copy title="Copy note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+          <button type="button" class="notes-icon-btn notes-danger" data-delete title="Delete note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span class="visually-hidden">Delete</span>
+          </button>
         </div>
-        <span class="notes-count" data-count></span>
-        <div class="notes-bar-group">
-          <button type="button" class="btn btn-quiet btn-sm" data-copy>Copy</button>
-          <button type="button" class="btn btn-quiet btn-sm" data-delete>Delete</button>
-        </div>
-      </div>
-      <div class="notes-title-row">
-        <label class="visually-hidden" for="note-title">Title</label>
-        <input class="notes-title" id="note-title" type="text" placeholder="Untitled" autocomplete="off" spellcheck="true">
-      </div>
+      </header>
+
       <div class="notes-scroll">
-        <label class="visually-hidden" for="note-body">Note</label>
-        <textarea class="notes-body" id="note-body" placeholder="Start writing…" spellcheck="true"></textarea>
+        <div class="notes-sheet">
+          <div class="notes-title-row">
+            <label class="visually-hidden" for="note-title">Title</label>
+            <input class="notes-title" id="note-title" type="text" placeholder="Untitled" autocomplete="off" spellcheck="true">
+          </div>
+          <label class="visually-hidden" for="note-body">Note</label>
+          <textarea class="notes-body" id="note-body" placeholder="Start writing — grammarfree checks as you type…" spellcheck="true"></textarea>
+        </div>
       </div>
+
+      <footer class="notes-foot">
+        <span class="notes-count" data-count>0 words</span>
+        <span class="notes-hint">⌘S save · ⌘N new · ⌘K search</span>
+      </footer>
     </section>
   </div>
   <noscript><div class="wrap"><p class="lede">Notes needs JavaScript to save drafts in your browser.</p></div></noscript>
