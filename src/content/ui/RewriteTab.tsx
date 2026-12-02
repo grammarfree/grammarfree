@@ -75,7 +75,7 @@ export function RewriteTab() {
   if (!isConfigured(store.settings)) {
     return (
       <div class="note">
-        <p>Rewrites and drafts come from the AI you connect. Continue with ChatGPT to sign in with your account, or connect any other AI in settings.</p>
+        <p>Rewrites and drafts come from an AI you connect, such as your ChatGPT account.</p>
         <Button variant="primary" size="sm" onClick={openSettings}>Connect an AI</Button>
       </div>
     );

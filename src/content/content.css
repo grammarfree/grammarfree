@@ -379,6 +379,8 @@ h3 { margin: 0 0 var(--gf-space-2); font: 600 var(--gf-fs-sm)/1.3 var(--gf-ui); 
 .row-detail { padding: 0 0 16px 28px; }
 .why-text { margin: 0 0 12px; font: 400 var(--gf-fs-sm)/1.5 var(--gf-ui); color: var(--gf-graphite); }
 .row-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.row-do .row-dismiss { margin-left: auto; }
+.why-text .more { font-weight: 500; }
 .fix-all { margin-top: 12px; }
 .row-detail .gf-btn.chip { height: 28px; line-height: 26px; font-size: var(--gf-fs-md); }
 

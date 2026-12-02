@@ -115,7 +115,7 @@ export function Panel() {
           <InsightsTab />
         )}
       </div>
-      {session && <Status />}
+      {session && <Status tab={tab} />}
     </aside>
   );
 }
@@ -289,7 +289,19 @@ function Row(props: { s: Suggestion; open: boolean; tabbable: boolean; text: str
       </div>
       {open && (
         <div class="row-detail">
-          {why && <p class="why-text">{why}</p>}
+          {(why || canLearn(s)) && (
+            <p class="why-text">
+              {why}
+              {canLearn(s) && (
+                <>
+                  {why && ' '}
+                  <button type="button" class="more" onMouseDown={keepFocus} onClick={() => void addToDictionary(s.id)}>
+                    Add to dictionary
+                  </button>
+                </>
+              )}
+            </p>
+          )}
           <div class="row-do">
             {fixes && (
               <Button variant="primary" size="sm" aria-label={primary ? `Accept: replace with ${primary}` : 'Accept: remove it'} onClick={() => accept(s.id)}>
@@ -302,10 +314,7 @@ function Row(props: { s: Suggestion; open: boolean; tabbable: boolean; text: str
                 {a || 'Remove it'}
               </Button>
             ))}
-            <Button variant="ghost" size="sm" onClick={() => dismiss(s.id)}>Dismiss</Button>
-            {canLearn(s) && (
-              <Button variant="ghost" size="sm" onClick={() => void addToDictionary(s.id)}>Add to dictionary</Button>
-            )}
+            <Button variant="ghost" size="sm" class="row-dismiss" onClick={() => dismiss(s.id)}>Dismiss</Button>
           </div>
         </div>
       )}
@@ -314,18 +323,20 @@ function Row(props: { s: Suggestion; open: boolean; tabbable: boolean; text: str
 }
 
 /** The footer speaks up only when the AI check needs something: turning on, connecting, or a retry. */
-function Status() {
+function Status({ tab }: { tab: Shown }) {
   const session = store.session!;
   const ai = session.ai;
   let text: string;
   let action: ComponentChildren = null;
   switch (ai.state) {
     case 'off':
-      text = 'Spelling and grammar are checked on this device. Turn on AI for clarity and tone.';
+      text = 'Turn on AI for wording and tone tips.';
       action = <Button variant="ghost" size="sm" onClick={turnOnAi}>Turn on</Button>;
       break;
     case 'unconfigured':
-      text = 'Want clearer wording and tone tips? Connect an AI provider in settings.';
+      // Rewrite asks for an AI in its own body; saying it twice is noise.
+      if (tab === 'rewrite') return null;
+      text = 'Wording and tone tips need an AI.';
       action = <Button variant="ghost" size="sm" onClick={openSettings}>Connect AI</Button>;
       break;
     case 'error':

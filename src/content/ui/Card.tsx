@@ -329,7 +329,7 @@ export function Card({ id }: { id: string }) {
                   <CheckIcon size={14} />
                   {primary ? 'Accept' : 'Remove'}
                 </Button>
-                {alts.slice(0, showFull ? MAX_ALTS : 2).map((a) => (
+                {alts.slice(0, showFull ? MAX_ALTS : 1).map((a) => (
                   <Button
                     key={a}
                     variant="quiet"

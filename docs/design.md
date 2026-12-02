@@ -241,16 +241,18 @@ until one is, rather than cover a word.
   Insights. The header says how many suggestions there are, and nothing else.
   Review is a plain list: each row is the kind's mark and the change in
   place, with Accept and Dismiss showing on hover or focus. Opening a row adds
-  why, then Accept, the other fixes, Dismiss and Add to dictionary. Enter
+  why (with an Add to dictionary link for a word it can learn), then Accept,
+  the other fixes and Dismiss. Enter
   accepts and Delete dismisses the focused row. "Fix N spelling and grammar
   mistakes" sits under the list when two or more have one clear fix. The
   footer appears only when the AI check needs something (turning on,
-  connecting, a retry). The score lives in Insights. A Done fold at its foot lists
+  connecting, a retry), and not on Rewrite, which asks for an AI itself. The score lives in Insights. A Done fold at its foot lists
   every change made on the page (fixes, rewrites, synonyms, dismissals) with
   Undo or Restore. A failed check says why and offers Try again. Rewrite has a
   style picker and one primary button that rewrites in that style, and a fold
   with this page's goals; the goals for every page are in settings, one link
-  away. Insights shows how the piece reads.
+  away. Insights shows the score, length, reading and speaking time, and
+  readability; tone joins them once an AI is connected.
 - **Hiding the buddy** (settings or popup) removes it from every field.
   Underlines, cards and the shortcuts still work.
 
