@@ -7,6 +7,8 @@
 //   <!--gf:header-->      the skip link and the header, with the current link marked.
 //   <!--gf:footer-->      the footer.
 //   <!--gf:docs-nav-->    the docs menu, with the current page marked.
+//   <!--gf:logo name-->   a provider's logo from src/ui/logos/<name>.svg (the extension draws the
+//                          same files), as a decorative inline SVG.
 // site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
 // fonts come from public/fonts (the copy the extension ships), and every buddy picture is redrawn
 // from the engine. The bundles (buddy.js, buddy-lab.js) are added afterwards by
@@ -37,6 +39,19 @@ const { redrawStillBuddies } = await createJiti(import.meta.url).import('../src/
 
 const partial = (name) => readFileSync(join(source, '_partials', `${name}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\n/, '');
 const PARTS = { header: partial('header'), footer: partial('footer'), docsNav: partial('docs-nav') };
+
+/** Provider logos, shared with the extension (src/ui/ProviderIcons.tsx). Gradient ids get a counter so each copy is its own. */
+const LOGOS = join(root, 'src/ui/logos');
+let logoCount = 0;
+function logo(name) {
+  const file = join(LOGOS, `${name}.svg`);
+  if (!existsSync(file)) throw new Error(`stage-site: no logo src/ui/logos/${name}.svg`);
+  const id = `l${++logoCount}`;
+  return readFileSync(file, 'utf8')
+    .trim()
+    .replace(/__ID__/g, id)
+    .replace('<svg ', `<svg class="logo" data-logo="${name}" aria-hidden="true" focusable="false" `);
+}
 
 /** The address a page is served at: docs/checks.html is /docs/checks, docs/index.html is /docs/. */
 function routeOf(page) {
@@ -192,7 +207,8 @@ function stagePage(html, page) {
     .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
     .replace('<!--gf:footer-->', () => PARTS.footer.trimEnd())
     .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route))
-    .replace('<!--gf:releases-->', () => RELEASES_HTML);
+    .replace('<!--gf:releases-->', () => RELEASES_HTML)
+    .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
   return redrawStillBuddies(out);

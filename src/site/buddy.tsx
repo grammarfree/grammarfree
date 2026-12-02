@@ -20,14 +20,18 @@ function upgrade(svg: SVGSVGElement) {
   svg.replaceWith(host);
 
   const demo = svg.hasAttribute('data-demo-buddy');
-  const draw = (mood: Mood) => render(<Buddy mood={mood} react size={24} />, host);
+  // A buddy in one of the docs' clips holds still while its clip is paused.
+  const clip = host.closest('[data-clip]');
+  const draw = (mood: Mood) => render(<Buddy mood={mood} react size={24} still={!!clip?.hasAttribute('data-paused')} />, host);
   draw(moodOf(svg));
 
-  // The home page's example changes its buddy's mood by setting data-mood on it.
+  // The home page's example and the clips change its mood by setting data-mood on it.
   const live = host.firstElementChild;
   if (!demo || !live) return;
   live.setAttribute('data-demo-buddy', '');
-  new MutationObserver(() => draw(moodOf(live))).observe(live, { attributes: true, attributeFilter: ['data-mood'] });
+  const redraw = () => draw(moodOf(live));
+  new MutationObserver(redraw).observe(live, { attributes: true, attributeFilter: ['data-mood'] });
+  if (clip) new MutationObserver(redraw).observe(clip, { attributes: true, attributeFilter: ['data-paused'] });
 }
 
 for (const svg of document.querySelectorAll<SVGSVGElement>('svg.gf-buddy')) upgrade(svg);
