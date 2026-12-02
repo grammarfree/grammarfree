@@ -1,0 +1,54 @@
+import { PROVIDERS } from '../core/providers';
+import type { ProviderConfig } from '../core/types';
+
+/*
+  The connection's state at a glance, for the settings page and the popup. The
+  last Test connection result is kept in local storage under 'connection', tied
+  to the provider, address and model it ran with (never the key), and cleared
+  whenever any of them changes.
+*/
+
+export type ConnState = 'connected' | 'needs-signin' | 'needs-key' | 'needs-address' | 'error' | 'untested' | 'testing';
+
+export interface LastTest {
+  /** What the test ran with: see signature(). */
+  sig: string;
+  ok: boolean;
+  message?: string;
+  at: number;
+}
+
+const KEY = 'connection';
+
+/** The provider, address and model; whether a key is set, not the key. */
+export const signature = (p: ProviderConfig) => [p.kind, p.baseUrl ?? '', p.model ?? '', p.apiKey ? 'key' : '', p.account ? 'account' : ''].join('|');
+
+export const CONN_LABEL: Record<ConnState, string> = {
+  connected: 'Connected',
+  'needs-signin': 'Sign in needed',
+  'needs-key': 'Needs a key',
+  'needs-address': 'Needs an address',
+  error: 'Not connecting',
+  untested: 'Not tested yet',
+  testing: 'Testing',
+};
+
+/** Missing setup first, then the last test if it still applies. */
+export function connState(p: ProviderConfig, last: LastTest | null, testing = false): ConnState {
+  const info = PROVIDERS[p.kind];
+  if (info.needsSignIn && !p.account) return 'needs-signin';
+  if (info.needsKey && !p.apiKey?.trim()) return 'needs-key';
+  if (info.baseUrl && !info.needsKey && p.kind !== 'chrome-ai' && !p.baseUrl?.trim()) return 'needs-address';
+  if (testing) return 'testing';
+  if (!last || last.sig !== signature(p)) return 'untested';
+  return last.ok ? 'connected' : 'error';
+}
+
+export async function loadLastTest(): Promise<LastTest | null> {
+  const { [KEY]: raw } = await chrome.storage.local.get(KEY);
+  const t = raw as Partial<LastTest> | undefined;
+  return t && typeof t.sig === 'string' && typeof t.ok === 'boolean' && typeof t.at === 'number' ? (t as LastTest) : null;
+}
+
+export const saveLastTest = (t: LastTest) => chrome.storage.local.set({ [KEY]: t });
+export const clearLastTest = () => chrome.storage.local.remove(KEY);

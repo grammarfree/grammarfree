@@ -1,0 +1,32 @@
+# Browser smoke for the unpacked extension. Local agent machines can block browser downloads,
+# so this gives them a red/green signal. It never publishes and reads no store secrets.
+name: ext-e2e
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ext-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-ext:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      # playwright-core ships the install CLI; test:ext finds the Chromium it installs.
+      - run: pnpm exec playwright-core install --with-deps chromium
+      # Build the site once; both runs serve it.
+      - run: pnpm build:site
+      - run: pnpm test:ext:selftest
+        env:
+          GF_EXT_SKIP_SITE_BUILD: '1'
+      - run: pnpm test:ext
+        env:
+          GF_EXT_SKIP_SITE_BUILD: '1'

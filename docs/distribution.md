@@ -1,0 +1,105 @@
+# Distribution
+
+How grammarfree reaches testers and stays up to date. Written for the owner.
+
+## Recommendation
+
+Publish the private beta as a Private item on the Chrome Web Store, and release by pushing a git tag.
+
+- Testers get a normal install button. Chrome checks the store every few hours and installs each approved version without any action from them.
+- Who can install is a dashboard setting. Private means only the Google accounts you list, or members of a Google Group you manage. Moving to Unlisted or Public later changes that one setting; the extension ID, the testers' installs and the release flow stay the same.
+- A release is `git tag` plus `git push`. GitHub Actions tests, builds, attaches the zip to a GitHub Release and submits it to the store.
+
+Costs: a one-time developer registration fee, and a review of every version. Google says most reviews finish within a few days and some take weeks. New developers, new extensions and broad host access slow reviews, and grammarfree's content script runs on all sites. Plan on days, not minutes, between a tag and testers getting the version.
+
+## Why not host it yourself
+
+- Chrome on Windows and macOS refuses extensions installed from outside the Web Store. A self-hosted update URL only works on devices an administrator manages with a Chrome policy.
+- Load unpacked works on any machine, but it needs developer mode, shows a warning each time Chrome starts, and never updates. Every tester would download each build and press reload.
+
+Both are fine for your own machine while developing. Neither is a beta channel.
+
+## One-time setup
+
+1. Register at the [developer dashboard](https://chrome.google.com/webstore/devconsole). Use an email you will keep: Google does not let you change it later. Pay the one-time fee. Turn on 2-step verification for that Google account; the store requires it to publish.
+2. Host a privacy policy at a public URL. The dashboard requires one because the extension sends the user's text to a provider. Host the site and use its privacy page, [site/privacy.html](../site/privacy.html), after filling in the contact and effective date. The Site workflow deploys `site/` with Alchemy; once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set, the `prod` stage's URL is that public URL (AGENTS.md). The extension release does not deploy the site.
+3. Build the first zip with `pnpm zip`. It lands at `.output/grammarfree-<version>-chrome.zip`.
+4. In the dashboard, choose Add new item and upload the zip. Then fill the three tabs from [store/listing.md](../store/listing.md):
+   - Store listing: description, category, screenshots, icon.
+   - Privacy practices: purpose, permission justifications, data use, policy URL.
+   - Distribution: set Visibility to Private and Regions to all. Add testers under the account's trusted testers list, or add a Google Group you manage.
+5. Submit the first version by hand and wait for approval. Copy the extension ID from the item's address, and send testers the item's store link. They must open it signed in to a listed Google account.
+6. Create API access:
+   1. In Google Cloud, create or pick a project and enable the Chrome Web Store API.
+   2. Create a service account. It needs no roles.
+   3. Create a JSON key for it and download it.
+   4. In the dashboard, open Account and add the service account's email.
+   5. Read your publisher ID from Publisher, Settings in the dashboard.
+7. Create the GitHub repository, push the code, then add the four secrets. The first command prompts for the value, so nothing lands in shell history:
+
+   ```sh
+   gh secret set CHROME_EXTENSION_ID
+   gh secret set CHROME_PUBLISHER_ID
+   jq -r .client_email service-account.json | gh secret set CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL
+   jq -r .private_key service-account.json | gh secret set CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
+   ```
+
+   The private key needs real line breaks, which `jq -r` gives it. Keep the JSON key in your password manager and delete the file from disk.
+8. Check the credentials without uploading anything: in GitHub, open Actions, Release, Run workflow from `main`, and leave Dry run ticked. It calls the store's status endpoint and stops.
+
+Until the secrets exist, the release workflow still builds and creates the GitHub Release. It skips the store step and says so in the run summary.
+
+## Releasing
+
+```sh
+pnpm version patch -m "chore: release %s"   # or minor, or major
+git push --follow-tags
+```
+
+`pnpm version` raises the version in `package.json`, commits, and creates an annotated tag such as `v0.1.1`. The push triggers `.github/workflows/release.yml`, which:
+
+1. Fails if the tag differs from the `package.json` version, or if the version is not plain `x.y.z`. The store rejects pre-release suffixes.
+2. Installs from the lockfile, then runs typecheck and tests.
+3. Runs `pnpm zip`.
+4. Attaches `grammarfree-<version>-chrome.zip` to a GitHub Release for that tag.
+5. Submits the zip to the store with the credentials above.
+
+Chrome shows the new version to testers after review. Follow progress with `pnpm submit:status` or in the dashboard.
+
+Every version number must be higher than the last one uploaded. The store rejects a repeat.
+
+If something goes wrong:
+
+- A wrong tag that nothing has submitted yet: delete it locally and on GitHub (`git tag -d v0.1.1`, `git push origin :refs/tags/v0.1.1`), fix the version, and tag again.
+- The submit step failed after the release was created: fix the cause, open Actions, Release, Run workflow, pick the tag under "Use workflow from", untick Dry run. It replaces the zip on the release and submits again.
+- The store refuses the upload because a version is already in review: wait for the review, or cancel the submission in the dashboard, then run it again.
+- You want to approve the timing yourself: run the workflow from the tag with Publish type set to `STAGED_PUBLISH`. Chrome approves the version and holds it until you press Publish in the dashboard.
+
+## Promoting to a wider audience
+
+1. Finish the public parts of the listing: screenshots, the optional promo tiles, and a description without the beta notice. Add a homepage and a support URL.
+2. In the dashboard's Distribution tab, change Visibility to Unlisted (anyone with the link) or Public (searchable), save, and submit.
+3. Publish that submission by hand once. The API publishes with the item's current visibility, and it refuses until you have published manually with the new setting.
+4. Go back to pushing tags.
+
+The workflow cannot change visibility, so a tag can never make the beta public by accident.
+
+## Scripts
+
+`pnpm zip` was already there. These three are new, and each exists because the release flow uses it.
+
+| Script | What it does |
+| --- | --- |
+| `pnpm submit` | Uploads `.output/grammarfree-<version>-chrome.zip` and submits it for review, using Chrome Web Store API v2. The workflow runs this. It pins `--chrome-api-version v2` because the tool still defaults to the v1.1 API, which Google shut down on 15 October 2026. |
+| `pnpm submit:dry-run` | Builds the zip, then runs `pnpm submit` with `DRY_RUN=true`. It checks your credentials and the item, and uploads nothing. |
+| `pnpm submit:status` | Prints the published and in-review state of the item. |
+
+All three read `CHROME_EXTENSION_ID`, `CHROME_PUBLISHER_ID`, `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` from the environment. Locally they also read `.env.submit` in the repository root, which is gitignored. `pnpm exec wxt submit init` writes that file by asking for each value. Prefer releasing through a tag; run `pnpm submit` by hand only when the workflow cannot. The submit scripts use POSIX shell syntax, so on Windows run them from Git Bash or WSL.
+
+## What never to do
+
+- Never commit or paste the service account key, the `.env.submit` file or any of the four secrets into a repository, issue, pull request or chat. `.gitignore` blocks `.env.submit`, `.env`, `.env.*` and `service-account*.json`. If a key leaks, delete it in Google Cloud under the service account's keys, create a new one and update the secrets.
+- Never switch the item to Public to make testing easier. Add the tester to the trusted list or to the Google Group.
+- Never move or reuse a tag after a version has gone to the store. Bump the version and tag again.
+- Never add a permission, a new network destination, remote code or analytics without first updating the privacy tab and the policy. Mismatches get items rejected or taken down. A new permission also disables the extension for existing users until they accept it.
+- Never upload a zip built on your own machine for a release. Build from the tag so the GitHub Release matches what shipped.

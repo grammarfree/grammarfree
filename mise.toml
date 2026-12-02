@@ -1,0 +1,12 @@
+[tools]
+node = "24"
+pnpm = "10"
+gitleaks = "8"
+
+[tasks.check]
+description = "The check agents and CI run before handoff"
+run = ["pnpm typecheck", "pnpm typecheck:alchemy", "pnpm test", "pnpm build", "pnpm build:site"]
+
+[tasks.site]
+description = "Build and serve the public site (.output/site) with Portless. No Cloudflare credentials"
+run = "portless grammarfree-site sh -c 'pnpm build:site && node scripts/serve-site.mjs'"

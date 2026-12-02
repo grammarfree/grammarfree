@@ -1,0 +1,81 @@
+/* Page-level styles shared by the settings page, the popup and the welcome page. Colours come from tokens only. */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--gf-paper); color: var(--gf-ink);
+  font: 400 var(--gf-fs-md)/1.55 var(--gf-ui);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--gf-focus); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; color: var(--gf-ink); }
+
+/* The wordmark: the buddy beside the name. */
+.wordmark { display: inline-flex; align-items: center; gap: 8px; font: 750 var(--gf-fs-xl)/1 var(--gf-ui); letter-spacing: -0.02em; color: var(--gf-ink); white-space: nowrap; }
+
+/* A small pill such as "Recommended". */
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--gf-r-pill); background: var(--gf-wash); color: var(--gf-graphite); font: 600 var(--gf-fs-xs)/1 var(--gf-ui); letter-spacing: 0; }
+
+/* "Continue with ChatGPT": shared by the welcome step and settings. */
+.chatgpt-signin { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.chatgpt-signin .desc { max-width: 56ch; }
+.chatgpt-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chatgpt-who { font-size: var(--gf-fs-sm); font-weight: 600; }
+
+/* A button that reads as a link. */
+.link {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: var(--gf-focus); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
+}
+.link:hover { text-decoration-thickness: 2px; }
+
+/* Supporting copy, errors and a row of controls. */
+.intro { max-width: 64ch; }
+.desc { font-size: var(--gf-fs-sm); line-height: 1.5; color: var(--gf-graphite); max-width: 64ch; }
+.error { font-size: var(--gf-fs-sm); color: var(--gf-correctness); }
+.inline { display: flex; gap: 8px; align-items: center; max-width: 460px; }
+.step-title { font-size: var(--gf-fs-sm); font-weight: 600; line-height: 20px; }
+
+/* The connection's state as a dot. Amber means it needs something from you. */
+.conn-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gf-faint); }
+.conn-badge[data-state='connected'] .conn-dot { background: var(--gf-engagement); }
+.conn-badge[data-state='testing'] .conn-dot { background: var(--gf-clarity); animation: gf-pulse 1s ease-in-out infinite alternate; }
+.conn-badge[data-state='error'] .conn-dot { background: var(--gf-correctness); }
+.conn-badge[data-state='needs-signin'] .conn-dot,
+.conn-badge[data-state='needs-key'] .conn-dot,
+.conn-badge[data-state='needs-address'] .conn-dot { background: var(--gf-warn); }
+
+/* Numbered setup steps, each number in a small round well. */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 20px; width: 100%; }
+.steps li { counter-increment: step; position: relative; padding-left: 32px; display: grid; gap: 8px; justify-items: start; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 20px; height: 20px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--gf-wash); font: 750 var(--gf-fs-xs)/1 var(--gf-ui); color: var(--gf-ink); font-variant-numeric: tabular-nums;
+}
+.steps li > * { max-width: 100%; }
+.steps .inline { width: 100%; max-width: none; }
+
+/* What a test check found, one sample per row. */
+.samples { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+.samples li { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); }
+
+/* Quiet update notice for manual GitHub Release installs. */
+.update-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; margin: 0 0 20px; border: 1px solid var(--gf-rule);
+  border-radius: var(--gf-r-card); background: var(--gf-wash);
+}
+.update-banner.is-compact { margin: 10px 0 0; padding: 10px 12px; flex-direction: column; align-items: flex-start; gap: 8px; }
+.update-copy { display: grid; gap: 2px; }
+.update-title { font-size: var(--gf-fs-sm); font-weight: 600; color: var(--gf-ink); }
+.update-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+.version-box { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gf-rule); display: grid; gap: 4px; font-size: var(--gf-fs-xs); color: var(--gf-graphite); }
+
+@media (max-width: 600px) {
+  .inline { flex-wrap: wrap; }
+  .update-banner { flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conn-badge .conn-dot { animation: none; }
+}

@@ -1,0 +1,109 @@
+/*
+  grammarfree design tokens: "margin notes" (see docs/design.md).
+  Calm, neutral surfaces; warmth lives in the hand-drawn marks and the
+  sticky-note buddy. One family, Atkinson Hyperlegible Next, for everything.
+*/
+:host, :root {
+  --gf-paper: #ffffff;
+  --gf-wash: #f4f5f7;
+  --gf-rule: #e6e7eb;
+  --gf-ink: #24252b;
+  --gf-graphite: #6c6e78;
+  --gf-faint: #9a9da6;
+  --gf-sticky: #ffe15a;         /* the buddy; never text */
+  --gf-sticky-back: #e2b931;    /* the back of the paper, on the buddy's folded corner */
+  --gf-sticky-pad-a: #ffa6d2;   /* the pad behind is a few colours: these are the sheets under the note */
+  --gf-sticky-pad-b: #94d4ff;
+  --gf-sticky-flip: #8cc8f2;    /* the other face of a folded model */
+  --gf-sticky-blush: #ff9b7a;   /* the pencil cap */
+  --gf-sticky-ink: #2b2a22;     /* lines drawn on the buddy's paper, in both themes */
+  --gf-focus: #4c6fff;
+  --gf-tint: #eaeeff;           /* selected rows, soft focus wells */
+  --gf-warn: #b86e00;           /* a status that needs the person: no key yet, signed out */
+
+  /* Suggestion kinds: each has its own colour and its own stroke. */
+  --gf-correctness: #e5484d;
+  --gf-clarity: #3e6bef;
+  --gf-engagement: #1f9d63;
+  --gf-delivery: #8d4fd8;
+
+  --gf-ui: 'gf Atkinson', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The user's words use the same family; kept as its own token for proofs. */
+  --gf-text: var(--gf-ui);
+
+  /* Type scale. The user's words are 15px ink; the tool's words are 13px graphite. */
+  --gf-fs-xs: 11.5px;
+  --gf-fs-sm: 13px;
+  --gf-fs-md: 14px;
+  --gf-fs-words: 15px;
+  --gf-fs-lg: 16px;
+  --gf-fs-xl: 20px;
+  --gf-fs-2xl: 28px;
+
+  /* Spacing, on a 4px grid. */
+  --gf-space-1: 4px;
+  --gf-space-2: 8px;
+  --gf-space-3: 12px;
+  --gf-space-4: 16px;
+  --gf-space-5: 24px;
+  --gf-space-6: 32px;
+
+  /* Radii by role. */
+  --gf-r-pill: 999px;
+  --gf-r-tag: 4px;              /* small inline labels and keys */
+  --gf-r-control: 8px;
+  --gf-r-card: 12px;
+  --gf-r-panel: 16px;
+
+  /* Floating surfaces: hairline plus a soft layered shadow. Page surfaces use borders only. */
+  --gf-hairline: 0 0 0 1px rgb(36 37 43 / 0.08);
+  --gf-shadow: var(--gf-hairline), 0 1px 2px rgb(36 37 43 / 0.06), 0 6px 16px -4px rgb(36 37 43 / 0.12), 0 18px 40px -16px rgb(36 37 43 / 0.22);
+
+  --gf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --gf-dur: 120ms;
+
+  /*
+    Hand-drawn strokes, tiled and used as masks so the colour comes from CSS.
+    Use each with its tile size: mask: var(--gf-stroke-x) repeat-x 0 50% / var(--gf-tile-x).
+  */
+  --gf-stroke-correctness: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M0 3.5Q2.5 .9 5 3.5T10 3.5' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --gf-tile-correctness: 10px 7px;
+  --gf-stroke-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --gf-tile-clarity: 32px 7px;
+  --gf-stroke-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%23000'/%3E%3C/svg%3E");
+  --gf-tile-engagement: 7px 7px;
+  --gf-stroke-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --gf-tile-delivery: 12px 7px;
+  /* The plain pencil line, for UI accents such as the active tab. */
+  --gf-stroke: var(--gf-stroke-clarity);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :host, :root {
+    --gf-paper: #1e1f24;
+    --gf-wash: #2a2b31;
+    --gf-rule: #363840;
+    --gf-ink: #ecedf0;
+    --gf-graphite: #a2a5ae;
+    --gf-faint: #7b7e88;
+    --gf-sticky: #f2cf3d;
+    --gf-sticky-back: #c9a226;
+    --gf-sticky-pad-a: #e98fbd;
+    --gf-sticky-pad-b: #7cbde9;
+    --gf-sticky-flip: #75b1db;
+    --gf-sticky-blush: #ec8a6b;
+    --gf-sticky-ink: #2b2a22;
+    --gf-focus: #7d97ff;
+    --gf-tint: #2a3156;
+    --gf-warn: #f0ad45;
+    --gf-correctness: #ff7b7b;
+    --gf-clarity: #7c9bff;
+    --gf-engagement: #4cc38a;
+    --gf-delivery: #b78cf5;
+    --gf-hairline: 0 0 0 1px rgb(255 255 255 / 0.09);
+    --gf-shadow: var(--gf-hairline), 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -12px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}

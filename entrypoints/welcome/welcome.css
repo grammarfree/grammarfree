@@ -1,0 +1,172 @@
+/* The guide: one screen at a time, the buddy leading. Surfaces use borders, not shadows. */
+.welcome { max-width: 680px; min-height: 100dvh; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; }
+
+/* Progress */
+.dots { display: flex; justify-content: center; gap: 8px; padding: 8px 0 20px; }
+.dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: var(--gf-r-pill); background: var(--gf-rule); cursor: pointer;
+  transition: width 240ms var(--gf-ease), background-color 240ms var(--gf-ease); }
+.dot:hover { background: var(--gf-faint); }
+.dot[data-state='past'] { background: var(--gf-graphite); }
+.dot[data-state='now'] { width: 24px; background: var(--gf-ink); }
+.dot:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: 3px; }
+
+/* The buddy and what it says */
+.guide { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.guide .gf-buddy { flex: none; transition: width 320ms var(--gf-ease), height 320ms var(--gf-ease); }
+.bubble {
+  position: relative; max-width: 46ch; padding: 10px 16px; border-radius: var(--gf-r-card);
+  background: var(--gf-wash); font-size: var(--gf-fs-words); line-height: 1.45;
+  animation: pop 320ms var(--gf-ease) both;
+}
+.bubble::before {
+  content: ''; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 2px; background: var(--gf-wash); transform: rotate(45deg);
+}
+
+/* Each screen glides in from the side it was reached from. */
+.screen { flex: 1; margin-top: 32px; animation: glide 380ms var(--gf-ease) both; }
+[data-dir='back'] .screen { --from: -28px; }
+h1 { font: 750 var(--gf-fs-2xl)/1.15 var(--gf-ui); letter-spacing: -0.02em; text-align: center; }
+/* Headings take focus only to mark the reader's place after a move. */
+h1:focus { outline: none; }
+h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 var(--gf-fs-words)/1.4 var(--gf-ui); }
+.lede { margin: 12px auto 0; max-width: 54ch; text-align: center; font-size: var(--gf-fs-lg); color: var(--gf-graphite); }
+.intro { margin-top: 16px; }
+a.gf-btn { text-decoration: none; }
+.linkish { padding: 0; border: 0; background: none; font: inherit; font-size: var(--gf-fs-sm); color: var(--gf-ink); text-decoration: underline; cursor: pointer; }
+
+.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 40px; }
+
+/* The four kinds, each name drawn over its own stroke. */
+.kinds { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--gf-fs-sm); font-weight: 600; }
+
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 10px 10px 10px 14px; border-radius: var(--gf-r-control); background: var(--gf-wash); }
+
+/* What's left to fix, ticked as the note changes. */
+.chips { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip, .recap li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-pill);
+  font: 600 var(--gf-fs-sm)/1 var(--gf-ui); color: var(--gf-graphite); transition: color 200ms var(--gf-ease), border-color 200ms var(--gf-ease), background-color 200ms var(--gf-ease); }
+.chip[data-done='true'], .recap li[data-done='true'] { color: var(--gf-ink); border-color: var(--gf-ink); }
+.chip-mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--gf-rule); color: var(--gf-paper);
+  transition: background-color 200ms var(--gf-ease), border-color 200ms var(--gf-ease), transform 320ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+[data-done='true'] > .chip-mark { background: var(--gf-ink); border-color: var(--gf-ink); animation: tick 360ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+
+/* The practice note holds the user's words. Room at the foot keeps the buddy off the text. */
+.sheet-wrap { position: relative; margin-top: 16px; }
+.sheet {
+  display: block; width: 100%;
+  min-height: calc(5 * 1.7em + 72px); field-sizing: content; resize: none;
+  padding: 18px 20px 54px;
+  font: 400 var(--gf-fs-lg)/1.7 var(--gf-text);
+  color: var(--gf-ink); background: var(--gf-paper);
+  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card);
+  transition: border-color var(--gf-dur) var(--gf-ease), box-shadow var(--gf-dur) var(--gf-ease);
+}
+.sheet:hover { border-color: var(--gf-faint); }
+.sheet:focus { outline: 2px solid transparent; border-color: var(--gf-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-focus) 24%, transparent); }
+.sheet-wrap[data-clean='true'] .sheet { border-color: var(--gf-engagement); }
+.under-sheet { min-height: 26px; margin-top: 6px; }
+.under-sheet .gf-btn { margin-left: -10px; }
+
+/* Tips: each drawn with a small likeness of the real thing. */
+.tips { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 20px; }
+.how { margin-top: 28px; }
+.tip { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; align-items: start; }
+.tip p { margin-top: 2px; max-width: 60ch; }
+.tip-action { margin: 6px 0 0 -10px; }
+.glyph { display: grid; place-items: center; width: 40px; height: 28px; color: var(--gf-graphite); }
+.sel { padding: 3px 5px; border-radius: var(--gf-r-tag); font: 600 var(--gf-fs-words)/1 var(--gf-text); color: var(--gf-ink); background: var(--gf-tint); }
+.mini-switch { position: relative; width: 34px; height: 20px; border-radius: var(--gf-r-pill); background: var(--gf-ink); transition: background-color 200ms var(--gf-ease); }
+.mini-switch::after { content: ''; position: absolute; top: 2px; left: 16px; width: 16px; height: 16px; border-radius: 50%; background: var(--gf-paper); transition: left 200ms var(--gf-ease); }
+.mini-switch[data-off='true'] { background: var(--gf-rule); }
+.mini-switch[data-off='true']::after { left: 2px; }
+
+/* A toy toolbar to rehearse pinning on. */
+.toolbar { position: relative; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 12px; padding: 6px 8px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); background: var(--gf-wash); }
+.toolbar-url { flex: 1; min-width: 80px; padding: 5px 12px; border-radius: var(--gf-r-pill); background: var(--gf-paper); font-size: var(--gf-fs-sm); color: var(--gf-graphite); }
+.toolbar-btn, .toolbar-pinbtn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--gf-r-control); background: transparent; color: var(--gf-graphite); cursor: pointer; }
+.toolbar-btn:hover, .toolbar-pinbtn:hover { background: var(--gf-paper); color: var(--gf-ink); }
+.toolbar-btn:focus-visible, .toolbar-pinbtn:focus-visible { outline: 2px solid var(--gf-focus); }
+.toolbar[data-state='idle'] .toolbar-btn { animation: nudge 1.6s ease-in-out infinite; }
+.toolbar-pin { display: grid; place-items: center; width: 30px; height: 30px; animation: drop 520ms cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+.toolbar-menu { position: absolute; right: 8px; top: calc(100% + 6px); z-index: 2; display: flex; align-items: center; gap: 16px; padding: 6px 6px 6px 12px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control);
+  background: var(--gf-paper); animation: pop 200ms var(--gf-ease) both; }
+.toolbar-row { display: inline-flex; align-items: center; gap: 8px; font-size: var(--gf-fs-sm); font-weight: 600; }
+.toolbar-hint { flex-basis: 100%; margin: 4px 4px 0; font-size: var(--gf-fs-sm); color: var(--gf-graphite); }
+.toolbar-menu ~ .toolbar-hint { margin-top: 52px; }
+
+/* Selecting text */
+.select-demo { margin-top: 12px; }
+.select-text { padding: 12px 14px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); font: 400 var(--gf-fs-lg)/1.5 var(--gf-text); cursor: text; }
+.select-text::selection { background: var(--gf-tint); }
+.select-menu { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px; margin-top: 8px; opacity: 0; transform: translateY(-4px); transition: opacity 160ms var(--gf-ease), transform 160ms var(--gf-ease); }
+.select-menu[data-shown='true'] { opacity: 1; transform: none; }
+.pill { padding: 5px 11px; border-radius: var(--gf-r-pill); background: var(--gf-ink); color: var(--gf-paper); font: 600 var(--gf-fs-sm)/1 var(--gf-ui); animation: pop 220ms var(--gf-ease) both; }
+
+/* The finish */
+.finale { position: relative; height: 0; }
+.finale .confetti { top: 40px; }
+.recap { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.finish { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
+
+/* Confetti: pieces fly out from the middle and fall away. */
+.confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.confetti span { position: absolute; width: 7px; height: 11px; margin: -5px 0 0 -3px; border-radius: 1.5px; opacity: 0; animation: burst 1100ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--d) both; }
+
+@keyframes glide { from { opacity: 0; transform: translateX(var(--from, 28px)); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92); } }
+@keyframes tick { from { transform: scale(0.4); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(0.6); } }
+@keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-3px); } 90% { transform: translateY(1px); } }
+@keyframes burst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 90px)) rotate(calc(var(--r) * 2)); }
+}
+
+/* AI choices */
+.ok { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.tick { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--gf-ink); color: var(--gf-paper); }
+.intro + .ok { margin-top: 16px; }
+.options { margin-top: 20px; display: grid; gap: 12px; }
+.option { display: grid; gap: 8px; justify-items: start; padding: 20px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); }
+.option > * { max-width: 100%; }
+/* The recommended way stands out by its ink border and a pencil stroke under its heading, not a shadow. */
+.option.primary { border-color: var(--gf-ink); padding: 24px; }
+.option.primary > h3 { position: relative; padding-bottom: 6px; }
+.option.primary > h3::after {
+  content: ''; position: absolute; left: 0; bottom: -2px; width: min(160px, 60%); height: 7px; pointer-events: none;
+  background: var(--gf-ink); -webkit-mask: var(--gf-stroke) repeat-x 0 50% / var(--gf-tile-clarity); mask: var(--gf-stroke) repeat-x 0 50% / var(--gf-tile-clarity);
+}
+.more { margin-top: 4px; }
+.more > summary { cursor: pointer; padding: 12px 4px; font-size: var(--gf-fs-sm); font-weight: 600; color: var(--gf-graphite); }
+.more[open] > summary { margin-bottom: 8px; }
+.more > .option { margin-bottom: 12px; }
+/* Setup steps (base.css), set a little tighter inside an option. */
+.option .steps { margin-top: 8px; gap: 16px; }
+.option .steps li > div { width: 100%; }
+.result { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.result .samples { margin-top: 4px; }
+progress { width: 100%; max-width: 320px; height: 6px; appearance: none; border: 0; border-radius: var(--gf-r-pill); overflow: hidden; background: var(--gf-wash); }
+progress::-webkit-progress-bar { background: var(--gf-wash); }
+progress::-webkit-progress-value { background: var(--gf-ink); border-radius: var(--gf-r-pill); transition: width 200ms; }
+.others { margin-top: 16px; }
+.next { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.next .gf-btn[data-variant='ghost'] { margin-left: -8px; }
+
+@media (max-width: 600px) {
+  .welcome { padding: 16px 16px 32px; }
+  h1 { font-size: var(--gf-fs-xl); }
+  .lede { font-size: var(--gf-fs-words); }
+  .sheet { padding: 14px 16px 50px; }
+  .option { padding: 16px; }
+  .notice { flex-direction: column; align-items: flex-start; }
+  .tip { gap: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen, .bubble, .pill, .toolbar-menu, .toolbar-pin, .toolbar[data-state='idle'] .toolbar-btn, [data-done='true'] > .chip-mark { animation: none; }
+  .confetti { display: none; }
+  .dot, .guide .gf-buddy, .sheet, .chip, .chip-mark, .mini-switch, .mini-switch::after, .select-menu { transition: none; }
+  progress::-webkit-progress-value { transition: none; }
+}

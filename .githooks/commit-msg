@@ -1,0 +1,12 @@
+#!/bin/sh
+# Conventional Commits check on the subject line. Enable with:
+#   git config core.hooksPath .githooks
+subject=$(grep -v '^#' "$1" | sed -n '/[^[:space:]]/{p;q;}')
+case "$subject" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+esac
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9._/-]+\))?!?: [^ ].{0,71}$'; then
+  echo "commit-msg: the subject must look like 'type(scope): summary' (Conventional Commits, summary up to 72 characters)." >&2
+  echo "  got: $subject" >&2
+  exit 1
+fi

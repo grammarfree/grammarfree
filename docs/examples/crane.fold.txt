@@ -1,0 +1,19 @@
+step "Fold the square corner to corner"
+  fold A:C -180 move B',Mab',Mbc',N1',N3',K2',H2',Hs1',K4'
+  view pre=-45 orbit=true
+step "Fold the edges in to the middle to narrow the legs"
+  fold A:N1 -180 move Mab,Hs1 below neckRoot,neckMid,head
+  fold C:N3 -180 move Mbc below tailRoot,tailTip
+  fold A:N1' -180 move Mab',Hs1' above neckRoot',neckMid',head'
+  fold C:N3' -180 move Mbc' above tailRoot',tailTip'
+step "Reverse-fold the neck and the tail up"
+  fold X1:K2 +180 move H1,H2,H2',A,Hs1,Hs1'
+  fold X3:K4 +180 move C
+  view rx=-6 ry=14 y=1.2
+step "Reverse-fold the head down"
+  fold H1:H2 +180 move A
+  view rx=-12 ry=28 y=2.2
+step "Pull the wings down" pop
+  fold N1:N3 +50 move B
+  fold N1':N3' -50 move B'
+  view rx=-22 ry=55 y=5.6 s=1.3

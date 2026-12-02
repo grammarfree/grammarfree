@@ -1,0 +1,228 @@
+import { detectAiTells } from '../core/aitells';
+import { isConfigured, send } from '../core/storage';
+import type { Suggestion } from '../core/types';
+import { CATEGORIES } from '../core/types';
+import { fieldFor, readField, type Field } from './geometry';
+import { HistoryField, rebaseEntries } from './history';
+import { countWords } from './insights';
+import { isRateLimited } from './mood';
+import { store } from './store';
+import { mergeSuggestions, rebase, type TextModel } from './text';
+
+export type AiStatus =
+  | { state: 'off' }
+  | { state: 'unconfigured' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'done' }
+  | { state: 'error'; message: string; code?: string };
+
+/** What AI results depend on besides the text. */
+const aiInputs = () => {
+  const s = store.settings;
+  return JSON.stringify([s.aiChecks, s.providerRevision, s.configured, s.provider.kind, s.provider.model, s.dialect, s.categories, store.goals()]);
+};
+
+const LOCAL_DELAY = 300;
+const AI_DELAY = 1500;
+
+let nextId = 0;
+
+/**
+ * One text field being checked. Instant local checks run shortly after typing
+ * stops; AI checks wait a little longer. Results that arrive after further edits
+ * are carried across them rather than thrown away.
+ */
+export class FieldSession {
+  readonly id = ++nextId;
+  readonly historyField = new HistoryField<FieldSession>(this);
+  text = '';
+  model: TextModel | null = null;
+  suggestions: Suggestion[] = [];
+  linting = false;
+  ai: AiStatus = { state: 'idle' };
+
+  private local: Suggestion[] = [];
+  private aiResults: Suggestion[] = [];
+  private seq = { local: 0, ai: 0 };
+  private applied = { local: 0, ai: 0 };
+  private timers: { local?: ReturnType<typeof setTimeout>; ai?: ReturnType<typeof setTimeout> } = {};
+  /** aiInputs() for the AI results held. */
+  private aiFor = '';
+  private disposed = false;
+  /** Called when the merged suggestions have been rebuilt, so a caret resting in a newly marked word can open its card. */
+  onMarks?: () => void;
+
+  constructor(readonly el: Field) {
+    this.sync(true);
+  }
+
+  /** Re-read the field. Returns true when the text changed. */
+  sync(force = false): boolean {
+    const { text, model } = readField(this.el);
+    this.model = model;
+    if (!force && text === this.text) return false;
+    const old = this.text;
+    if (old !== text && store.session === this) store.done = false;
+    this.text = text;
+    rebaseEntries(store.history, this.historyField, old, text);
+    this.local = rebase(this.local, old, text);
+    this.aiResults = rebase(this.aiResults, old, text);
+    store.invalidateGeometry();
+    this.remerge();
+    this.schedule();
+    return true;
+  }
+
+  /** A dictionary word was removed: check again, keeping current marks until the results arrive. */
+  refresh() {
+    this.remerge();
+    this.schedule(true);
+  }
+
+  /** Settings or goals changed: drop AI results, ignore any check in flight, and check again. */
+  recheck() {
+    this.invalidate('ai');
+    this.aiResults = [];
+    this.remerge();
+    this.schedule(true);
+  }
+
+  /** Stop checking while the field is not the active one; nothing is sent until resume(). */
+  pause() {
+    clearTimeout(this.timers.local);
+    clearTimeout(this.timers.ai);
+    this.timers = {};
+  }
+
+  /**
+   * Check again on return: settings, goals or the dictionary may have changed
+   * while another field was active, or the last check may have failed.
+   * Unchanged paragraphs come from the cache, so this costs no requests.
+   */
+  resume() {
+    // Results made for other settings or goals go, even if the new check fails.
+    if (this.aiFor !== aiInputs()) return this.recheck();
+    this.remerge();
+    this.schedule(true);
+  }
+
+  remerge() {
+    const hidden = store.hiddenKinds;
+    const all = mergeSuggestions(this.local, this.aiResults, store.dismissed, store.settings.dictionary);
+    const next = hidden.size ? all.filter((s) => !hidden.has(s.category)) : all;
+    const changed = next.length !== this.suggestions.length || next.some((s, i) => {
+      const previous = this.suggestions[i]!;
+      return s.id !== previous.id || s.start !== previous.start || s.end !== previous.end;
+    });
+    this.suggestions = next;
+    if (changed) store.invalidateGeometry();
+    else store.update();
+    this.onMarks?.();
+  }
+
+  get busy() {
+    return this.linting || this.ai.state === 'checking';
+  }
+
+  /**
+   * Nothing can check this field right now: on-device checks are off and the AI is
+   * off, not connected or rate-limited, or every kind is hidden on this page.
+   */
+  get paused() {
+    if (CATEGORIES.every((c) => store.hiddenKinds.has(c))) return true;
+    const s = store.settings;
+    if (s.localChecks) return false;
+    // From the settings, not this.ai, which stays 'idle' until the first AI pass.
+    if (!s.aiChecks || !isConfigured(s)) return true;
+    const ai = this.ai;
+    return ai.state === 'error' && isRateLimited(ai.message, ai.code);
+  }
+
+  private schedule(now = false) {
+    clearTimeout(this.timers.local);
+    clearTimeout(this.timers.ai);
+    this.timers.local = setTimeout(() => {
+      this.timers.local = undefined;
+      void this.runLocal();
+    }, now ? 0 : LOCAL_DELAY);
+    this.timers.ai = setTimeout(() => {
+      this.timers.ai = undefined;
+      void this.runAi();
+    }, now ? 0 : AI_DELAY);
+  }
+
+  /** Make any result still in flight arrive as stale, so it is ignored. */
+  private invalidate(kind: 'local' | 'ai') {
+    this.applied[kind] = ++this.seq[kind];
+  }
+
+  private async runLocal() {
+    if (!store.settings.localChecks || !this.text.trim() || fieldFor(this.el) !== this.el) {
+      this.invalidate('local');
+      this.linting = false;
+      this.local = [];
+      this.remerge();
+      return;
+    }
+    const text = this.text;
+    const seq = ++this.seq.local;
+    this.linting = true;
+    store.update();
+    const res = await send({ type: 'lint', text, fieldId: this.id, revision: seq });
+    if (this.disposed || seq < this.applied.local) return;
+    this.applied.local = seq;
+    if (seq === this.seq.local) this.linting = false;
+    if (res.ok) {
+      const tells = detectAiTells(text, isConfigured(store.settings) && store.settings.aiChecks);
+      this.local = rebase([...res.data, ...tells], text, this.text);
+    }
+    this.remerge();
+  }
+
+  private async runAi() {
+    const identity = this.aiFor = aiInputs();
+    const s = store.settings;
+    if (!s.aiChecks || !isConfigured(s)) {
+      this.invalidate('ai');
+      this.ai = { state: s.aiChecks ? 'unconfigured' : 'off' };
+      this.aiResults = [];
+      this.remerge();
+      return;
+    }
+    if (countWords(this.text) < 3 || fieldFor(this.el) !== this.el) {
+      this.invalidate('ai');
+      this.ai = { state: 'idle' };
+      this.aiResults = [];
+      this.remerge();
+      return;
+    }
+    const text = this.text;
+    const seq = ++this.seq.ai;
+    this.ai = { state: 'checking' };
+    store.update();
+    const res = await send({ type: 'check', text, goals: store.goals() });
+    if (this.disposed || seq < this.applied.ai || identity !== aiInputs()) return;
+    this.applied.ai = seq;
+    if (res.ok) {
+      this.aiResults = rebase(res.data, text, this.text);
+      if (seq === this.seq.ai) this.ai = { state: 'done' };
+    } else if (seq === this.seq.ai) {
+      this.ai = { state: 'error', message: res.error, code: res.code };
+    }
+    this.remerge();
+  }
+
+  /** Drop one suggestion before applying it, so a fix that only appends text cannot leave it behind. */
+  forget(s: Pick<Suggestion, 'start' | 'end' | 'original'>) {
+    const keep = (x: Suggestion) => !(x.start === s.start && x.end === s.end && x.original === s.original);
+    this.local = this.local.filter(keep);
+    this.aiResults = this.aiResults.filter(keep);
+  }
+
+  dispose() {
+    this.disposed = true;
+    clearTimeout(this.timers.local);
+    clearTimeout(this.timers.ai);
+  }
+}

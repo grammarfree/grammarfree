@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>grammarfree: writing suggestions from the AI you choose</title>
+<meta name="description" content="A Chrome extension that checks spelling, grammar, clarity and tone in any text box, with AI from your ChatGPT plan, a free Gemini key or your own computer. No grammarfree account and no grammarfree server.">
+<!--gf:head-->
+</head>
+<body>
+<!--gf:header-->
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero-copy"><p class="eyebrow">A writing companion for Chrome</p>
+      <h1 id="hero-title">Clear writing.<br>Still your voice.</h1>
+      <p class="lede">Catch the little mistakes. Find the right words. grammarfree checks your writing on your device, with optional AI from a provider you choose.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Get started</a>
+        <a class="btn btn-primary" href="#how-it-works" data-store="pending">See how it works</a>
+        <a class="btn btn-quiet" href="/try">Try the sample text</a>
+        <p class="actions-note"><span data-store="pending">Coming soon to the Chrome Web Store. </span>On-device checks. No grammarfree account.</p>
+      </div>
+
+      </div>
+      <div class="stage">
+        <div class="demo" data-demo>
+          <div class="demo-sheet">
+            <span class="demo-label" id="demo-label">A note to the team. Edit it if you like.</span>
+            <!-- No whitespace between the tags, as in real editors: it would end up in the text being checked. -->
+            <div class="demo-text" id="demo-text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="demo-label" aria-describedby="demo-hint"><p><mark class="mk" data-kind="correctness">Their</mark> is a change of plan for Thursday. <mark class="mk" data-kind="clarity">Due to the fact that</mark> the main hall is being painted, the workshop moves to the reading room upstairs. It’s <mark class="mk" data-kind="engagement">very nice</mark>, and <mark class="mk" data-kind="delivery">I just think maybe</mark> we should send everyone a reminder.</p><p>Bring your <mark class="mk demo-anchor" data-kind="correctness" data-active>libary</mark> card.</p></div>
+
+            <div class="gf-card demo-card" data-kind="correctness" data-demo-card role="img" aria-label="Pictured under “libary”: a spelling card showing the sentence with “libary” struck out and “library” in its place, an Accept button, “libretto” as another option, a Dismiss button, and the reason, “Looks like a typo for library.”">
+              <div class="card-top">
+                <span class="gf-mark"></span>
+                <span class="card-kind">Spelling</span>
+                <span class="card-more"><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></span>
+              </div>
+              <div class="card-proof"><p class="gf-proof"><span class="ctx">Bring your </span><del>libary</del><ins>library</ins><span class="ctx"> card.</span></p></div>
+              <div class="card-actions">
+                <span class="fake-btn primary"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Accept</span>
+                <span class="fake-btn quiet chip">libretto</span>
+                <span class="fake-btn ghost">Dismiss</span>
+              </div>
+              <p class="card-reason">Looks like a typo for “library”.</p>
+            </div>
+
+            <div class="field-buddy" aria-hidden="true">
+              <svg class="gf-buddy" data-mood="surprised" data-demo-buddy viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-1-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.18 -1.43 -1.28C-1.39 -1.38 -1.34 -1.41 -1.29 -1.45C-1.23 -1.48 -1.17 -1.47 -1.1 -1.49C-1.02 -1.5 -0.94 -1.52 -0.86 -1.54C-0.78 -1.55 -0.69 -1.57 -0.59 -1.59C-0.5 -1.61 -0.4 -1.63 -0.3 -1.66C-0.2 -1.68 -0.1 -1.7 0 -1.72C0.1 -1.74 0.2 -1.76 0.3 -1.78C0.4 -1.81 0.5 -1.83 0.59 -1.85C0.69 -1.87 0.78 -1.9 0.86 -1.9C0.94 -1.91 1.02 -1.91 1.1 -1.86C1.17 -1.81 1.23 -1.71 1.29 -1.62C1.34 -1.52 1.39 -1.41 1.43 -1.28C1.47 -1.15 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(8.79 10.44)" style="fill:#fff;stroke:none"/><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.15 -1.43 -1.28C-1.39 -1.41 -1.34 -1.52 -1.29 -1.62C-1.23 -1.71 -1.17 -1.81 -1.1 -1.86C-1.02 -1.91 -0.94 -1.91 -0.86 -1.9C-0.78 -1.9 -0.69 -1.87 -0.59 -1.85C-0.5 -1.83 -0.4 -1.81 -0.3 -1.78C-0.2 -1.76 -0.1 -1.74 0 -1.72C0.1 -1.7 0.2 -1.68 0.3 -1.66C0.4 -1.63 0.5 -1.61 0.59 -1.59C0.69 -1.57 0.78 -1.55 0.86 -1.54C0.94 -1.52 1.02 -1.5 1.1 -1.49C1.17 -1.47 1.23 -1.48 1.29 -1.45C1.34 -1.41 1.39 -1.38 1.43 -1.28C1.47 -1.18 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(14.65 10.44)" style="fill:#fff;stroke:none"/></g><path d="M-0.8 -0.15C-0.27 -0.13 0.27 -0.63 0.8 0.15C0.27 -0.27 -0.27 0.23 -0.8 -0.15Z" transform="translate(12 15.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-1-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(2.5 12 12) translate(12 20.5) scale(1 0.99) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7436 3.5037L9.8292 3.5264L11.879 3.5698L13.8929 3.6339L15.8711 3.7186L17.8135 3.824L19.72 3.95L19.9385 5.949L20.1211 7.9686L20.2679 10.0089L20.379 12.0698L20.4542 14.1514L20.4936 16.2537L20.5 18.375L20.5 20.5L18.375 20.4423L16.25 20.401L14.125 20.3763L12 20.368L9.875 20.3763L7.75 20.401L5.625 20.4423L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-1-face" transform="matrix(1 0.0005 0 0.9922 0 0.0217)" clip-path="url(#gfb-1-c0)"/></g></svg>
+              <span class="buddy-tag" data-kind="correctness" data-demo-tag>5</span>
+            </div>
+          </div>
+          <p class="demo-hint" id="demo-hint"><span class="when-picture">The underlines, card and buddy here are a picture of what grammarfree draws. Fix a word yourself and its underline disappears. With grammarfree installed, you get the real ones as soon as you click in.</span><span class="when-live">grammarfree is running on this page, so these are its own suggestions. Click or select an underlined word to see the fix.</span></p>
+        </div>
+
+        <aside class="margin" aria-label="Notes on the example">
+          <div>
+            <p class="note-title">Four kinds, four lines</p>
+            <ul class="legend">
+              <li data-kind="correctness"><span class="gf-mark" aria-hidden="true"></span>Correctness</li>
+              <li data-kind="clarity"><span class="gf-mark" aria-hidden="true"></span>Clarity</li>
+              <li data-kind="engagement"><span class="gf-mark" aria-hidden="true"></span>Engagement</li>
+              <li data-kind="delivery"><span class="gf-mark" aria-hidden="true"></span>Delivery</li>
+            </ul>
+          </div>
+          <p><span class="note-title">Click or select a word.</span> Its card opens right under it, so accepting or dismissing is a short move from where you’re reading.</p>
+          <div class="note-push">
+            <div class="gf-pill" data-demo-pill role="img" aria-label="2 correctness, 1 clarity, 1 engagement and 1 delivery">
+              <svg class="gf-buddy" data-mood="surprised" data-demo-buddy viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-2-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.18 -1.43 -1.28C-1.39 -1.38 -1.34 -1.41 -1.29 -1.45C-1.23 -1.48 -1.17 -1.47 -1.1 -1.49C-1.02 -1.5 -0.94 -1.52 -0.86 -1.54C-0.78 -1.55 -0.69 -1.57 -0.59 -1.59C-0.5 -1.61 -0.4 -1.63 -0.3 -1.66C-0.2 -1.68 -0.1 -1.7 0 -1.72C0.1 -1.74 0.2 -1.76 0.3 -1.78C0.4 -1.81 0.5 -1.83 0.59 -1.85C0.69 -1.87 0.78 -1.9 0.86 -1.9C0.94 -1.91 1.02 -1.91 1.1 -1.86C1.17 -1.81 1.23 -1.71 1.29 -1.62C1.34 -1.52 1.39 -1.41 1.43 -1.28C1.47 -1.15 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(8.79 10.44)" style="fill:#fff;stroke:none"/><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.15 -1.43 -1.28C-1.39 -1.41 -1.34 -1.52 -1.29 -1.62C-1.23 -1.71 -1.17 -1.81 -1.1 -1.86C-1.02 -1.91 -0.94 -1.91 -0.86 -1.9C-0.78 -1.9 -0.69 -1.87 -0.59 -1.85C-0.5 -1.83 -0.4 -1.81 -0.3 -1.78C-0.2 -1.76 -0.1 -1.74 0 -1.72C0.1 -1.7 0.2 -1.68 0.3 -1.66C0.4 -1.63 0.5 -1.61 0.59 -1.59C0.69 -1.57 0.78 -1.55 0.86 -1.54C0.94 -1.52 1.02 -1.5 1.1 -1.49C1.17 -1.47 1.23 -1.48 1.29 -1.45C1.34 -1.41 1.39 -1.38 1.43 -1.28C1.47 -1.18 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(14.65 10.44)" style="fill:#fff;stroke:none"/></g><path d="M-0.8 -0.15C-0.27 -0.13 0.27 -0.63 0.8 0.15C0.27 -0.27 -0.27 0.23 -0.8 -0.15Z" transform="translate(12 15.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-2-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(2.5 12 12) translate(12 20.5) scale(1 0.99) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7436 3.5037L9.8292 3.5264L11.879 3.5698L13.8929 3.6339L15.8711 3.7186L17.8135 3.824L19.72 3.95L19.9385 5.949L20.1211 7.9686L20.2679 10.0089L20.379 12.0698L20.4542 14.1514L20.4936 16.2537L20.5 18.375L20.5 20.5L18.375 20.4423L16.25 20.401L14.125 20.3763L12 20.368L9.875 20.3763L7.75 20.401L5.625 20.4423L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-2-face" transform="matrix(1 0.0005 0 0.9922 0 0.0217)" clip-path="url(#gfb-2-c0)"/></g></svg>
+              <span class="pill-count" data-kind="correctness" data-pill="correctness"><span class="gf-mark"></span><span data-n>2</span></span>
+              <span class="pill-count" data-kind="clarity" data-pill="clarity"><span class="gf-mark"></span><span data-n>1</span></span>
+              <span class="pill-count" data-kind="engagement" data-pill="engagement"><span class="gf-mark"></span><span data-n>1</span></span>
+              <span class="pill-count" data-kind="delivery" data-pill="delivery"><span class="gf-mark"></span><span data-n>1</span></span>
+              <span class="pill-clear" data-pill-clear hidden>Nothing to fix</span>
+            </div>
+            <p><span class="note-title">The buddy keeps count.</span> It sits in the corner of the text box. Point at it for each kind; click it to open the assistant.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works" aria-labelledby="how-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="how-title">Click a word, pick the fix</h2>
+      <p class="section-lede">Underlines stay quiet until you ask. Pointing at one only highlights the word. The fix opens where your eyes already are.</p></header>
+      <ol class="moves">
+        <li class="move">
+          <div class="move-art" aria-hidden="true">
+            <span class="art-words">your <mark class="mk" data-kind="correctness" data-active>libary</mark> card</span>
+            <svg class="art-cursor" viewBox="0 0 18 22"><path d="M1.5 1.5v15.2l3.9-3.6 2.6 6.2 2.7-1.1-2.6-6.1h5.4z"/></svg>
+          </div>
+          <h3>Click or select an underlined word</h3>
+          <p>A card opens right under the word with the fix and the reason. Select a word that isn’t underlined to get synonyms and rewrites instead.</p>
+        </li>
+        <li class="move">
+          <div class="move-art" aria-hidden="true">
+            <div class="art-stack">
+              <span class="art-words"><mark class="mk" data-kind="clarity" data-active>In order to</mark> save time</span>
+              <div class="gf-card" data-kind="clarity">
+                <div class="card-proof"><p class="gf-proof"><del>In order to</del><ins>To</ins><span class="ctx"> save time</span></p></div>
+                <div class="card-actions">
+                  <span class="fake-btn primary"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Accept</span>
+                  <span class="fake-btn ghost">Dismiss</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h3>Accept or dismiss right there</h3>
+          <p>The card shows the whole change in its sentence before you take it. Accept makes it; point at another option to see that one in place first. Dismiss hides the suggestion, and <kbd>Esc</kbd> closes the card. Your mouse barely moves.</p>
+        </li>
+        <li class="move">
+          <div class="move-art" aria-hidden="true">
+            <div class="art-stack">
+              <span class="art-words">your library card</span>
+              <span class="gf-toast"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Changed to <b>library</b><span class="toast-undo">Undo</span></span>
+            </div>
+          </div>
+          <h3>Change your mind any time</h3>
+          <p>After a change, a small note offers Undo for a few seconds. Every change also goes into the assistant’s History tab, where you can undo it later.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="kinds" aria-labelledby="kinds-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="kinds-title">Four kinds of suggestion, each with its own line</h2>
+      <p class="section-lede">Every kind has its own colour and its own stroke, in your text, on its card and in the assistant. You can tell them apart at a glance, even without the colour.</p></header>
+      <ul class="kinds">
+        <li class="kind" data-kind="correctness">
+          <span class="kind-stroke" aria-hidden="true"></span>
+          <h3>Correctness</h3>
+          <p class="kind-line">A tight red squiggle</p>
+          <p>Spelling, grammar, punctuation, agreement and capital letters. Checked on your computer as you type, then by the AI if you connect one.</p>
+          <p class="sample">We <mark class="mk" data-kind="correctness">recieved</mark> your order on Monday.</p>
+        </li>
+        <li class="kind" data-kind="clarity">
+          <span class="kind-stroke" aria-hidden="true"></span>
+          <h3>Clarity</h3>
+          <p class="kind-line">A single blue pencil line</p>
+          <p>Wordy phrases, tangled or run-on sentences, passive voice that hides who did what, and saying the same thing twice.</p>
+          <p class="sample"><mark class="mk" data-kind="clarity">In order to</mark> save time, we skipped the review.</p>
+        </li>
+        <li class="kind" data-kind="engagement">
+          <span class="kind-stroke" aria-hidden="true"></span>
+          <h3>Engagement</h3>
+          <p class="kind-line">A row of green dots</p>
+          <p>Bland or overused words, weak verbs, and the same word used again and again.</p>
+          <p class="sample">The results were <mark class="mk" data-kind="engagement">very good</mark>.</p>
+        </li>
+        <li class="kind" data-kind="delivery">
+          <span class="kind-stroke" aria-hidden="true"></span>
+          <h3>Delivery</h3>
+          <p class="kind-line">Purple dashes</p>
+          <p>Tone that misses what you’re going for: hedging, wording that comes across as rude, or too formal or too casual for the reader.</p>
+          <p class="sample"><mark class="mk" data-kind="delivery">I just think maybe</mark> we should wait.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="buddy" aria-labelledby="buddy-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="buddy-title">Meet the buddy</h2>
+      <p class="section-lede">A sticky note sits in the corner of the text box you’re writing in. Its face shows how the writing is going. The number on its corner says how many suggestions are waiting, in the colour of the most pressing kind.</p></header>
+      <ul class="moods">
+        <li class="mood">
+          <span class="mood-art"><svg class="gf-buddy" data-mood="clear" viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-3-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.4 -0.02C-1.4 -0.14 -1.39 -0.57 -1.37 -0.77C-1.36 -0.96 -1.33 -1.07 -1.29 -1.19C-1.26 -1.31 -1.21 -1.41 -1.16 -1.5C-1.11 -1.59 -1.05 -1.67 -0.99 -1.73C-0.93 -1.79 -0.85 -1.84 -0.78 -1.88C-0.7 -1.92 -0.62 -1.94 -0.54 -1.96C-0.45 -1.98 -0.36 -1.99 -0.27 -2C-0.18 -2 -0.09 -2 0 -2C0.09 -2 0.18 -2 0.27 -2C0.36 -1.99 0.45 -1.98 0.54 -1.96C0.62 -1.94 0.7 -1.92 0.78 -1.88C0.85 -1.84 0.93 -1.79 0.99 -1.73C1.05 -1.67 1.11 -1.59 1.16 -1.5C1.21 -1.41 1.26 -1.31 1.29 -1.19C1.33 -1.07 1.36 -0.96 1.37 -0.77C1.39 -0.57 1.4 -0.14 1.4 -0.02L1.4 0.02C1.4 0.14 1.39 0.57 1.37 0.77C1.36 0.96 1.33 1.07 1.29 1.19C1.26 1.31 1.21 1.41 1.16 1.5C1.11 1.59 1.05 1.67 0.99 1.73C0.93 1.79 0.85 1.84 0.78 1.88C0.7 1.92 0.62 1.94 0.54 1.96C0.45 1.98 0.36 1.99 0.27 2C0.18 2 0.09 2 0 2C-0.09 2 -0.18 2 -0.27 2C-0.36 1.99 -0.45 1.98 -0.54 1.96C-0.62 1.94 -0.7 1.92 -0.78 1.88C-0.85 1.84 -0.93 1.79 -0.99 1.73C-1.05 1.67 -1.11 1.59 -1.16 1.5C-1.21 1.41 -1.26 1.31 -1.29 1.19C-1.33 1.07 -1.36 0.96 -1.37 0.77C-1.39 0.57 -1.4 0.14 -1.4 0.02Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.42" transform="translate(8.84 10.44)" style="fill:#fff;stroke:none"/><path d="M-1.4 -0.02C-1.4 -0.14 -1.39 -0.57 -1.37 -0.77C-1.36 -0.96 -1.33 -1.07 -1.29 -1.19C-1.26 -1.31 -1.21 -1.41 -1.16 -1.5C-1.11 -1.59 -1.05 -1.67 -0.99 -1.73C-0.93 -1.79 -0.85 -1.84 -0.78 -1.88C-0.7 -1.92 -0.62 -1.94 -0.54 -1.96C-0.45 -1.98 -0.36 -1.99 -0.27 -2C-0.18 -2 -0.09 -2 0 -2C0.09 -2 0.18 -2 0.27 -2C0.36 -1.99 0.45 -1.98 0.54 -1.96C0.62 -1.94 0.7 -1.92 0.78 -1.88C0.85 -1.84 0.93 -1.79 0.99 -1.73C1.05 -1.67 1.11 -1.59 1.16 -1.5C1.21 -1.41 1.26 -1.31 1.29 -1.19C1.33 -1.07 1.36 -0.96 1.37 -0.77C1.39 -0.57 1.4 -0.14 1.4 -0.02L1.4 0.02C1.4 0.14 1.39 0.57 1.37 0.77C1.36 0.96 1.33 1.07 1.29 1.19C1.26 1.31 1.21 1.41 1.16 1.5C1.11 1.59 1.05 1.67 0.99 1.73C0.93 1.79 0.85 1.84 0.78 1.88C0.7 1.92 0.62 1.94 0.54 1.96C0.45 1.98 0.36 1.99 0.27 2C0.18 2 0.09 2 0 2C-0.09 2 -0.18 2 -0.27 2C-0.36 1.99 -0.45 1.98 -0.54 1.96C-0.62 1.94 -0.7 1.92 -0.78 1.88C-0.85 1.84 -0.93 1.79 -0.99 1.73C-1.05 1.67 -1.11 1.59 -1.16 1.5C-1.21 1.41 -1.26 1.31 -1.29 1.19C-1.33 1.07 -1.36 0.96 -1.37 0.77C-1.39 0.57 -1.4 0.14 -1.4 0.02Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.42" transform="translate(14.66 10.44)" style="fill:#fff;stroke:none"/></g><path d="M-1.15 0C-0.38 0.73 0.38 0.73 1.15 0C0.38 0.73 -0.38 0.73 -1.15 0Z" transform="translate(12 15.2)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-3-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(-2 12 12) translate(12 20.5) scale(1 1) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7489 3.5006L9.8674 3.5044L11.9798 3.5116L14.0863 3.5223L16.1869 3.5364L18.2814 3.554L20.37 3.575L20.4064 5.679L20.4369 7.7864L20.4613 9.8973L20.4798 12.0116L20.4924 14.1294L20.4989 16.2506L20.5 18.375L20.5 20.5L18.375 20.5578L16.25 20.599L14.125 20.6238L12 20.632L9.875 20.6238L7.75 20.599L5.625 20.5578L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-3-face" transform="matrix(1 -0.0005 0 1.0078 0 -0.0217)" clip-path="url(#gfb-3-c0)"/></g></svg></span>
+          <h3>Clear</h3>
+          <p>Nothing to fix.</p>
+        </li>
+        <li class="mood">
+          <span class="mood-art"><svg class="gf-buddy" data-mood="checking" viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-4-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.35 -0.02C-1.35 -0.14 -1.34 -0.54 -1.32 -0.73C-1.31 -0.91 -1.28 -1.02 -1.25 -1.13C-1.21 -1.25 -1.17 -1.35 -1.12 -1.43C-1.07 -1.51 -1.02 -1.57 -0.95 -1.6C-0.89 -1.62 -0.82 -1.6 -0.75 -1.6C-0.68 -1.6 -0.6 -1.6 -0.52 -1.6C-0.44 -1.6 -0.35 -1.6 -0.26 -1.6C-0.18 -1.6 -0.09 -1.6 0 -1.6C0.09 -1.6 0.18 -1.6 0.26 -1.6C0.35 -1.6 0.44 -1.6 0.52 -1.6C0.6 -1.6 0.68 -1.6 0.75 -1.6C0.82 -1.6 0.89 -1.62 0.95 -1.6C1.02 -1.57 1.07 -1.51 1.12 -1.43C1.17 -1.35 1.21 -1.25 1.25 -1.13C1.28 -1.02 1.31 -0.91 1.32 -0.73C1.34 -0.54 1.35 -0.14 1.35 -0.02L1.35 0.02C1.35 0.14 1.34 0.54 1.32 0.73C1.31 0.91 1.28 1.02 1.25 1.13C1.21 1.25 1.17 1.34 1.12 1.43C1.07 1.51 1.02 1.58 0.95 1.64C0.89 1.7 0.82 1.75 0.75 1.78C0.68 1.82 0.6 1.85 0.52 1.86C0.44 1.88 0.35 1.89 0.26 1.9C0.18 1.9 0.09 1.9 0 1.9C-0.09 1.9 -0.18 1.9 -0.26 1.9C-0.35 1.89 -0.44 1.88 -0.52 1.86C-0.6 1.85 -0.68 1.82 -0.75 1.78C-0.82 1.75 -0.89 1.7 -0.95 1.64C-1.02 1.58 -1.07 1.51 -1.12 1.43C-1.17 1.34 -1.21 1.25 -1.25 1.13C-1.28 1.02 -1.31 0.91 -1.32 0.73C-1.34 0.54 -1.35 0.14 -1.35 0.02Z" transform="translate(9.3 11.1)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.41" transform="translate(8.85 10.6)" style="fill:#fff;stroke:none"/><path d="M-1.35 -0.02C-1.35 -0.14 -1.34 -0.54 -1.32 -0.73C-1.31 -0.91 -1.28 -1.02 -1.25 -1.13C-1.21 -1.25 -1.17 -1.35 -1.12 -1.43C-1.07 -1.51 -1.02 -1.57 -0.95 -1.6C-0.89 -1.62 -0.82 -1.6 -0.75 -1.6C-0.68 -1.6 -0.6 -1.6 -0.52 -1.6C-0.44 -1.6 -0.35 -1.6 -0.26 -1.6C-0.18 -1.6 -0.09 -1.6 0 -1.6C0.09 -1.6 0.18 -1.6 0.26 -1.6C0.35 -1.6 0.44 -1.6 0.52 -1.6C0.6 -1.6 0.68 -1.6 0.75 -1.6C0.82 -1.6 0.89 -1.62 0.95 -1.6C1.02 -1.57 1.07 -1.51 1.12 -1.43C1.17 -1.35 1.21 -1.25 1.25 -1.13C1.28 -1.02 1.31 -0.91 1.32 -0.73C1.34 -0.54 1.35 -0.14 1.35 -0.02L1.35 0.02C1.35 0.14 1.34 0.54 1.32 0.73C1.31 0.91 1.28 1.02 1.25 1.13C1.21 1.25 1.17 1.34 1.12 1.43C1.07 1.51 1.02 1.58 0.95 1.64C0.89 1.7 0.82 1.75 0.75 1.78C0.68 1.82 0.6 1.85 0.52 1.86C0.44 1.88 0.35 1.89 0.26 1.9C0.18 1.9 0.09 1.9 0 1.9C-0.09 1.9 -0.18 1.9 -0.26 1.9C-0.35 1.89 -0.44 1.88 -0.52 1.86C-0.6 1.85 -0.68 1.82 -0.75 1.78C-0.82 1.75 -0.89 1.7 -0.95 1.64C-1.02 1.58 -1.07 1.51 -1.12 1.43C-1.17 1.34 -1.21 1.25 -1.25 1.13C-1.28 1.02 -1.31 0.91 -1.32 0.73C-1.34 0.54 -1.35 0.14 -1.35 0.02Z" transform="translate(14.7 11.1)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.41" transform="translate(14.66 10.6)" style="fill:#fff;stroke:none"/></g><path d="M-0.7 0C-0.23 0.2 0.23 0.2 0.7 0C0.23 0.2 -0.23 0.2 -0.7 0Z" transform="translate(12 15.3)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-4-c0"><path d="M3.5 3.5L20.5 3.5L20.5 15.74L15.74 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(1 12 12) translate(12 20.5) scale(1 1) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L20.5 3.5L20.5 15.74L15.74 20.5L3.5 20.5Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.14)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-4-face" transform="matrix(1 0 0 1 0 0)" clip-path="url(#gfb-4-c0)"/><path d="M20.5 15.74L16.9499 16.9499L15.74 20.5Z" style="fill:color-mix(in srgb, var(--gf-sticky-back) 80.8%, #000);stroke:rgb(0 0 0 / 0.14)" stroke-width="0.26" stroke-linejoin="round"/><g transform="translate(0 0)" opacity="1"><circle cx="16.6" cy="15.4" r="2" style="fill:none;stroke:var(--gf-sticky-ink);stroke-width:0.65"/><path d="M18.1 16.9L19.6 18.4" style="fill:none;stroke:var(--gf-sticky-ink);stroke-width:0.8;stroke-linecap:round"/><path d="M15.5 14.8Q15.8 14.2 16.4 14.2" style="fill:none;stroke:#fff;stroke-width:0.35;stroke-linecap:round;opacity:0.6"/></g></g></svg></span>
+          <h3>Checking</h3>
+          <p>Reading what you just wrote.</p>
+        </li>
+        <li class="mood">
+          <span class="mood-art"><svg class="gf-buddy" data-mood="curious" viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-5-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.59 -0.16C-1.57 -0.31 -1.52 -0.85 -1.48 -1.09C-1.44 -1.33 -1.4 -1.46 -1.34 -1.61C-1.29 -1.76 -1.23 -1.88 -1.16 -1.99C-1.09 -2.1 -1.02 -2.18 -0.94 -2.25C-0.86 -2.32 -0.77 -2.38 -0.68 -2.42C-0.59 -2.46 -0.49 -2.48 -0.4 -2.5C-0.3 -2.51 -0.2 -2.51 -0.09 -2.51C0.01 -2.51 0.11 -2.5 0.22 -2.49C0.32 -2.48 0.43 -2.47 0.53 -2.46C0.63 -2.44 0.73 -2.42 0.82 -2.39C0.92 -2.36 1.01 -2.32 1.09 -2.26C1.17 -2.21 1.25 -2.14 1.32 -2.05C1.38 -1.97 1.44 -1.87 1.49 -1.76C1.54 -1.64 1.58 -1.51 1.6 -1.35C1.63 -1.2 1.65 -1.06 1.65 -0.82C1.65 -0.57 1.6 -0.04 1.6 0.12L1.59 0.16C1.57 0.31 1.52 0.85 1.48 1.09C1.44 1.33 1.4 1.46 1.34 1.61C1.29 1.76 1.23 1.88 1.16 1.99C1.09 2.1 1.02 2.18 0.94 2.25C0.86 2.32 0.77 2.38 0.68 2.42C0.59 2.46 0.49 2.48 0.4 2.5C0.3 2.51 0.2 2.51 0.09 2.51C-0.01 2.51 -0.11 2.5 -0.22 2.49C-0.32 2.48 -0.43 2.47 -0.53 2.46C-0.63 2.44 -0.73 2.42 -0.82 2.39C-0.92 2.36 -1.01 2.32 -1.09 2.26C-1.17 2.21 -1.25 2.14 -1.32 2.05C-1.38 1.97 -1.44 1.87 -1.49 1.76C-1.54 1.64 -1.58 1.51 -1.6 1.35C-1.63 1.2 -1.65 1.06 -1.65 0.82C-1.65 0.57 -1.6 0.04 -1.6 -0.12Z" transform="translate(9.3 10.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.48" transform="translate(8.84 9.96)" style="fill:#fff;stroke:none"/><path d="M-1.6 0.12C-1.6 -0.04 -1.65 -0.57 -1.65 -0.82C-1.65 -1.06 -1.63 -1.2 -1.6 -1.35C-1.58 -1.51 -1.54 -1.64 -1.49 -1.76C-1.44 -1.87 -1.38 -1.97 -1.32 -2.05C-1.25 -2.14 -1.17 -2.21 -1.09 -2.26C-1.01 -2.32 -0.92 -2.36 -0.82 -2.39C-0.73 -2.42 -0.63 -2.44 -0.53 -2.46C-0.43 -2.47 -0.32 -2.48 -0.22 -2.49C-0.11 -2.5 -0.01 -2.51 0.09 -2.51C0.2 -2.51 0.3 -2.51 0.4 -2.5C0.49 -2.48 0.59 -2.46 0.68 -2.42C0.77 -2.38 0.86 -2.32 0.94 -2.25C1.02 -2.18 1.09 -2.1 1.16 -1.99C1.23 -1.88 1.29 -1.76 1.34 -1.61C1.4 -1.46 1.44 -1.33 1.48 -1.09C1.52 -0.85 1.57 -0.31 1.59 -0.16L1.6 -0.12C1.6 0.04 1.65 0.57 1.65 0.82C1.65 1.06 1.63 1.2 1.6 1.35C1.58 1.51 1.54 1.64 1.49 1.76C1.44 1.87 1.38 1.97 1.32 2.05C1.25 2.14 1.17 2.21 1.09 2.26C1.01 2.32 0.92 2.36 0.82 2.39C0.73 2.42 0.63 2.44 0.53 2.46C0.43 2.47 0.32 2.48 0.22 2.49C0.11 2.5 0.01 2.51 -0.09 2.51C-0.2 2.51 -0.3 2.51 -0.4 2.5C-0.49 2.48 -0.59 2.46 -0.68 2.42C-0.77 2.38 -0.86 2.32 -0.94 2.25C-1.02 2.18 -1.09 2.1 -1.16 1.99C-1.23 1.88 -1.29 1.76 -1.34 1.61C-1.4 1.46 -1.44 1.33 -1.48 1.09C-1.52 0.85 -1.57 0.31 -1.59 0.16Z" transform="translate(14.7 10.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.48" transform="translate(14.59 10.01)" style="fill:#fff;stroke:none"/></g><path d="M-1.1 0.2C-0.37 0.45 0.37 0.31 1.1 -0.2C0.37 1.15 -0.37 1.29 -1.1 0.2Z" transform="translate(12.3 15.2)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-5-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(3 12 12) translate(12 20.5) scale(1 1) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7489 3.5006L9.8674 3.5044L11.9798 3.5116L14.0863 3.5223L16.1869 3.5364L18.2814 3.554L20.37 3.575L20.4064 5.679L20.4369 7.7864L20.4613 9.8973L20.4798 12.0116L20.4924 14.1294L20.4989 16.2506L20.5 18.375L20.5 20.5L18.375 20.5578L16.25 20.599L14.125 20.6238L12 20.632L9.875 20.6238L7.75 20.599L5.625 20.5578L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-5-face" transform="matrix(1 -0.0005 0 1.0078 0 -0.0217)" clip-path="url(#gfb-5-c0)"/><g opacity="1"><g transform="translate(10.11 3.18) scale(0.85) rotate(6.24)"><path d="M0 -1.4L0.35 -0.5L1.3 -0.5L0.55 0.1L0.8 1.1L0 0.55L-0.8 1.1L-0.55 0.1L-1.3 -0.5L-0.35 -0.5Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 50%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 50%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(5.28 3.71) scale(0.9) rotate(-15.09)"><path d="M0 1L-1 0Q-1.3 -0.7 -0.6 -1Q0 -1.4 0 -0.6Q0 -1.4 0.6 -1Q1.3 -0.7 1 0Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 70%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 70%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(14.45 3.16) scale(0.8) rotate(8.71)"><path d="M0 -1.5L0.25 -0.25L1.5 0L0.25 0.25L0 1.5L-0.25 0.25L-1.5 0L-0.25 -0.25Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 35%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 35%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(2.83 7.55) scale(0.85) rotate(-2.84)"><path d="M-0.55 0.55C-0.55 0.15 -1.15 -0.1 -1.15 -0.85A1.15 1.15 0 0 1 1.15 -0.85C1.15 -0.1 0.55 0.15 0.55 0.55L0.48 1.05L-0.48 1.05ZM-0.4 1.25H0.4L0.25 1.5H-0.25Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 55%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 55%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(18.43 4.2) scale(0.85) rotate(8.04)"><path d="M-0.85 -1.1Q-0.85 -1.9 0 -1.9Q0.9 -1.9 0.9 -1.1Q0.9 -0.55 0.3 -0.15L0.3 0.25H-0.3V-0.45Q0.3 -0.75 0.3 -1.1Q0.3 -1.4 0 -1.4Q-0.3 -1.4 -0.3 -1.1ZM-0.3 0.65H0.3V1.25H-0.3Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 70%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 70%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(3.13 11.67) scale(0.75) rotate(1)"><path d="M0 -1.6L0.2 0.35L-0.2 0.35ZM0 0.95A0.25 0.25 0 1 1 0 1.45A0.25 0.25 0 1 1 0 0.95" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 55%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 55%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(19.97 7.92) scale(0.85) rotate(5.36)"><path d="M0.2 -1.5L-0.9 0.2H-0.15L-0.45 1.5L0.9 -0.35H0.1L0.55 -1.5Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 35%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 35%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g><g transform="translate(20.94 12.05) scale(0.75) rotate(13.22)"><path d="M0 -1.4L0.7 -0.35L0.25 -0.35L0.25 1.2L-0.25 1.2L-0.25 -0.35L-0.7 -0.35Z" style="fill:color-mix(in srgb, var(--gf-sticky-ink) 50%, var(--gf-sticky));stroke:color-mix(in srgb, var(--gf-sticky-ink) 50%, var(--gf-sticky));stroke-width:0.55;stroke-linecap:round;stroke-linejoin:round"/></g></g></g></svg><span class="buddy-tag" data-kind="clarity" aria-hidden="true">2</span></span>
+          <h3>Curious</h3>
+          <p>Suggestions to consider, and no mistakes.</p>
+        </li>
+        <li class="mood">
+          <span class="mood-art"><svg class="gf-buddy" data-mood="surprised" viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-6-face"><g transform="translate(12 12) rotate(0) scale(1) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.18 -1.43 -1.28C-1.39 -1.38 -1.34 -1.41 -1.29 -1.45C-1.23 -1.48 -1.17 -1.47 -1.1 -1.49C-1.02 -1.5 -0.94 -1.52 -0.86 -1.54C-0.78 -1.55 -0.69 -1.57 -0.59 -1.59C-0.5 -1.61 -0.4 -1.63 -0.3 -1.66C-0.2 -1.68 -0.1 -1.7 0 -1.72C0.1 -1.74 0.2 -1.76 0.3 -1.78C0.4 -1.81 0.5 -1.83 0.59 -1.85C0.69 -1.87 0.78 -1.9 0.86 -1.9C0.94 -1.91 1.02 -1.91 1.1 -1.86C1.17 -1.81 1.23 -1.71 1.29 -1.62C1.34 -1.52 1.39 -1.41 1.43 -1.28C1.47 -1.15 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(8.79 10.44)" style="fill:#fff;stroke:none"/><path d="M-1.55 -0.02C-1.55 -0.15 -1.54 -0.62 -1.52 -0.83C-1.5 -1.04 -1.47 -1.15 -1.43 -1.28C-1.39 -1.41 -1.34 -1.52 -1.29 -1.62C-1.23 -1.71 -1.17 -1.81 -1.1 -1.86C-1.02 -1.91 -0.94 -1.91 -0.86 -1.9C-0.78 -1.9 -0.69 -1.87 -0.59 -1.85C-0.5 -1.83 -0.4 -1.81 -0.3 -1.78C-0.2 -1.76 -0.1 -1.74 0 -1.72C0.1 -1.7 0.2 -1.68 0.3 -1.66C0.4 -1.63 0.5 -1.61 0.59 -1.59C0.69 -1.57 0.78 -1.55 0.86 -1.54C0.94 -1.52 1.02 -1.5 1.1 -1.49C1.17 -1.47 1.23 -1.48 1.29 -1.45C1.34 -1.41 1.39 -1.38 1.43 -1.28C1.47 -1.18 1.5 -1.04 1.52 -0.83C1.54 -0.62 1.55 -0.15 1.55 -0.02L1.55 0.02C1.55 0.15 1.54 0.62 1.52 0.83C1.5 1.04 1.47 1.15 1.43 1.28C1.39 1.41 1.34 1.52 1.29 1.62C1.23 1.71 1.17 1.79 1.1 1.86C1.02 1.93 0.94 1.98 0.86 2.02C0.78 2.06 0.69 2.09 0.59 2.11C0.5 2.13 0.4 2.14 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.14 -0.5 2.13 -0.59 2.11C-0.69 2.09 -0.78 2.06 -0.86 2.02C-0.94 1.98 -1.02 1.93 -1.1 1.86C-1.17 1.79 -1.23 1.71 -1.29 1.62C-1.34 1.52 -1.39 1.41 -1.43 1.28C-1.47 1.15 -1.5 1.04 -1.52 0.83C-1.54 0.62 -1.55 0.15 -1.55 0.02Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.47" transform="translate(14.65 10.44)" style="fill:#fff;stroke:none"/></g><path d="M-0.8 -0.15C-0.27 -0.13 0.27 -0.63 0.8 0.15C0.27 -0.27 -0.27 0.23 -0.8 -0.15Z" transform="translate(12 15.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-6-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(2.5 12 12) translate(12 20.5) scale(1 0.99) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7436 3.5037L9.8292 3.5264L11.879 3.5698L13.8929 3.6339L15.8711 3.7186L17.8135 3.824L19.72 3.95L19.9385 5.949L20.1211 7.9686L20.2679 10.0089L20.379 12.0698L20.4542 14.1514L20.4936 16.2537L20.5 18.375L20.5 20.5L18.375 20.4423L16.25 20.401L14.125 20.3763L12 20.368L9.875 20.3763L7.75 20.401L5.625 20.4423L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-6-face" transform="matrix(1 0.0005 0 0.9922 0 0.0217)" clip-path="url(#gfb-6-c0)"/></g></svg><span class="buddy-tag" data-kind="correctness" aria-hidden="true">3</span></span>
+          <h3>Surprised</h3>
+          <p>At least one mistake.</p>
+        </li>
+        <li class="mood">
+          <span class="mood-art"><svg class="gf-buddy" data-mood="asleep" viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-7-face"><g transform="translate(7.75 12) rotate(0) scale(0.8) translate(-12 -12) translate(0 0)"><g transform="translate(0 0)"><path d="M-1.95 -0.02C-1.94 -0.11 -1.94 -0.46 -1.91 -0.56C-1.89 -0.66 -1.85 -0.66 -1.8 -0.63C-1.75 -0.59 -1.69 -0.45 -1.62 -0.36C-1.55 -0.26 -1.47 -0.14 -1.38 -0.04C-1.29 0.07 -1.19 0.18 -1.08 0.28C-0.98 0.38 -0.86 0.48 -0.75 0.55C-0.63 0.63 -0.5 0.69 -0.38 0.73C-0.26 0.77 -0.13 0.8 0 0.8C0.13 0.8 0.26 0.77 0.38 0.73C0.5 0.69 0.63 0.63 0.75 0.55C0.86 0.48 0.98 0.38 1.08 0.28C1.19 0.18 1.29 0.07 1.38 -0.04C1.47 -0.14 1.55 -0.26 1.62 -0.36C1.69 -0.45 1.75 -0.59 1.8 -0.63C1.85 -0.66 1.89 -0.66 1.91 -0.56C1.94 -0.46 1.94 -0.11 1.95 -0.02L1.95 0.02C1.94 0.11 1.94 0.42 1.91 0.56C1.89 0.7 1.85 0.77 1.8 0.86C1.75 0.95 1.69 1.03 1.62 1.09C1.55 1.16 1.47 1.21 1.38 1.25C1.29 1.3 1.19 1.33 1.08 1.36C0.98 1.39 0.86 1.41 0.75 1.42C0.63 1.44 0.5 1.44 0.38 1.45C0.26 1.45 0.13 1.45 0 1.45C-0.13 1.45 -0.26 1.45 -0.38 1.45C-0.5 1.44 -0.63 1.44 -0.75 1.42C-0.86 1.41 -0.98 1.39 -1.08 1.36C-1.19 1.33 -1.29 1.3 -1.38 1.25C-1.47 1.21 -1.55 1.16 -1.62 1.09C-1.69 1.03 -1.75 0.95 -1.8 0.86C-1.85 0.77 -1.89 0.7 -1.91 0.56C-1.94 0.42 -1.94 0.11 -1.95 0.02Z" transform="translate(9.3 11.6)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><path d="M-1.95 -0.02C-1.94 -0.11 -1.94 -0.46 -1.91 -0.56C-1.89 -0.66 -1.85 -0.66 -1.8 -0.63C-1.75 -0.59 -1.69 -0.45 -1.62 -0.36C-1.55 -0.26 -1.47 -0.14 -1.38 -0.04C-1.29 0.07 -1.19 0.18 -1.08 0.28C-0.98 0.38 -0.86 0.48 -0.75 0.55C-0.63 0.63 -0.5 0.69 -0.38 0.73C-0.26 0.77 -0.13 0.8 0 0.8C0.13 0.8 0.26 0.77 0.38 0.73C0.5 0.69 0.63 0.63 0.75 0.55C0.86 0.48 0.98 0.38 1.08 0.28C1.19 0.18 1.29 0.07 1.38 -0.04C1.47 -0.14 1.55 -0.26 1.62 -0.36C1.69 -0.45 1.75 -0.59 1.8 -0.63C1.85 -0.66 1.89 -0.66 1.91 -0.56C1.94 -0.46 1.94 -0.11 1.95 -0.02L1.95 0.02C1.94 0.11 1.94 0.42 1.91 0.56C1.89 0.7 1.85 0.77 1.8 0.86C1.75 0.95 1.69 1.03 1.62 1.09C1.55 1.16 1.47 1.21 1.38 1.25C1.29 1.3 1.19 1.33 1.08 1.36C0.98 1.39 0.86 1.41 0.75 1.42C0.63 1.44 0.5 1.44 0.38 1.45C0.26 1.45 0.13 1.45 0 1.45C-0.13 1.45 -0.26 1.45 -0.38 1.45C-0.5 1.44 -0.63 1.44 -0.75 1.42C-0.86 1.41 -0.98 1.39 -1.08 1.36C-1.19 1.33 -1.29 1.3 -1.38 1.25C-1.47 1.21 -1.55 1.16 -1.62 1.09C-1.69 1.03 -1.75 0.95 -1.8 0.86C-1.85 0.77 -1.89 0.7 -1.91 0.56C-1.94 0.42 -1.94 0.11 -1.95 0.02Z" transform="translate(14.7 11.6)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/></g><path d="M-0.8 0C-0.27 0.16 0.27 0.16 0.8 0C0.27 0.16 -0.27 0.16 -0.8 0Z" transform="translate(12 15.6)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-7-c0"><path d="M3.5 3.5L12 3.5L12 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0.3) rotate(-1 12 12) translate(12 20.5) scale(1 0.98) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M5.9414 4.4355L13.1761 4.0374L12.4152 20.9556L5.061 20.498Z" style="fill:color-mix(in srgb, var(--gf-buddy-paper, var(--gf-sticky)) 82.8%, #fff);stroke:rgb(0 0 0 / 0.14)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-7-face" transform="matrix(0.8628 0.0024 -0.0485 0.9705 2.9541 0.7249)" clip-path="url(#gfb-7-c0)"/><path d="M13.1761 4.0374L19.2485 5.3174L18.6712 21.0816L12.4152 20.9556Z" style="fill:color-mix(in srgb, var(--gf-buddy-paper, var(--gf-sticky)) 92%, #000);stroke:rgb(0 0 0 / 0.14)" stroke-width="0.26" stroke-linejoin="round"/><path class="zz" d="M-.95 -1.05h1.9l-1.9 2.1h1.9" transform="translate(18.11 4.86) scale(0.76)" opacity="0.94"/><path class="zz" d="M-.95 -1.05h1.9l-1.9 2.1h1.9" transform="translate(19.01 3.16) scale(1.08)" opacity="0.33"/></g></svg></span>
+          <h3>Asleep</h3>
+          <p>Paused, or turned off on this site.</p>
+        </li>
+      </ul>
+      <p class="small-note">Point at the buddy to see the count for each kind. Click it to open the assistant.</p>
+    </div>
+  </section>
+
+  <section class="section" id="assistant" aria-labelledby="assistant-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="assistant-title">The assistant</h2>
+      <p class="section-lede">Click the buddy, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on a Mac), to open a panel at the right of the window with everything for the box you’re in.</p></header>
+      <div class="assistant">
+        <figure>
+          <div class="panel-stage">
+            <div class="panel-mock" aria-hidden="true">
+              <div class="pm-head">
+                <span class="pm-brand">grammarfree</span>
+                <svg class="pm-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <div class="pm-tabs"><span>Review <b>1</b></span><span>Rewrite</span><span>Goals</span><span>Insights</span><span class="on">History</span></div>
+              <div class="pm-body">
+                <p class="pm-sub">Changes on this page</p>
+                <ul class="pm-rows">
+                  <li data-kind="correctness"><span class="gf-mark"></span><span class="pm-title">Accepted correctness fix</span><span class="gf-proof"><del>libary</del> <ins>library</ins></span><span class="fake-btn quiet sm">Undo</span></li>
+                  <li data-kind="clarity"><span class="gf-mark"></span><span class="pm-title">Accepted clarity fix</span><span class="gf-proof"><del>Due to the fact that</del> <ins>Because</ins></span><span class="fake-btn quiet sm">Undo</span></li>
+                  <li data-kind="engagement"><span class="gf-mark"></span><span class="pm-title">Accepted engagement fix</span><span class="gf-proof"><del>very nice</del> <ins>lovely</ins></span><span class="fake-btn quiet sm">Undo</span></li>
+                  <li data-kind="delivery"><span class="gf-mark"></span><span class="pm-title">Dismissed delivery suggestion</span><span class="gf-proof"><mark class="flag">I just think maybe</mark></span><span class="fake-btn quiet sm">Restore</span></li>
+                </ul>
+              </div>
+              <p class="pm-foot">Checked with ChatGPT</p>
+            </div>
+          </div>
+          <figcaption>The History tab for the note at the top of this page: what changed, with Undo or Restore for each.</figcaption>
+        </figure>
+        <dl class="features">
+          <div>
+            <dt>Review</dt>
+            <dd>Every suggestion for the box you’re in, sorted by kind, each with its own accept and dismiss buttons. <kbd>Enter</kbd> accepts the selected one and <kbd>Delete</kbd> dismisses it. Or fix all the mistakes in one go.</dd>
+          </div>
+          <div>
+            <dt>Rewrite</dt>
+            <dd>Rewrite the whole text: shorter, simpler, more formal, friendlier, more confident, longer, or however you describe it. In an empty box, describe what you want to say and get a draft.</dd>
+          </div>
+          <div>
+            <dt>Goals</dt>
+            <dd>Say who you’re writing for, how formal to be, what kind of writing it is and what it should do. Clarity and tone suggestions follow your goals.</dd>
+          </div>
+          <div>
+            <dt>Insights</dt>
+            <dd>A score, counts of words and sentences, reading and speaking time, readability, and how your text sounds.</dd>
+          </div>
+          <div>
+            <dt>History</dt>
+            <dd>Every change you made in this box: fixes, rewrites, swapped words and dismissed suggestions. Undo a change, or restore a suggestion you dismissed.</dd>
+          </div>
+          <div>
+            <dt>Select to rewrite</dt>
+            <dd>Select a single word to see other words that fit the sentence and swap one in with a click. Select a few words to rewrite only those, with a preset or your own instruction.</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="your-ai" aria-labelledby="ai-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="ai-title">Your AI, your key</h2>
+      <p class="section-lede">grammarfree doesn’t have a server. What needs an AI goes from your browser straight to the provider you connect, using your own key, or to a model running on your computer.</p></header>
+      <div class="routes">
+        <div class="route">
+          <h3>Spelling and grammar</h3>
+          <div class="route-line" role="img" aria-label="Checked on your computer. Nothing is sent.">
+            <span class="node">Your computer</span>
+            <span class="stays">Nothing is sent</span>
+          </div>
+          <p class="route-note">Checked by Harper, an open-source grammar checker built into the extension. It works offline, with no AI connected.</p>
+        </div>
+        <div class="route">
+          <h3>Clarity, engagement, delivery, rewrites and tone</h3>
+          <div class="route-line" role="img" aria-label="Sent from your browser straight to the AI you chose, with no grammarfree server in between.">
+            <span class="node">Your browser</span>
+            <span class="wire"></span>
+            <del class="node node-struck">a grammarfree server</del>
+            <span class="wire"></span><span class="arrowhead"></span>
+            <span class="node">The AI you chose</span>
+          </div>
+          <p class="route-note">Checks send only the paragraphs that changed. Rewrites and tone send the text you ask about. Your key is stored in Chrome on this computer and only goes to your provider’s own address.</p>
+        </div>
+      </div>
+      <p class="small-note">Turn off AI suggestions in settings and spelling and grammar keep working on their own.</p>
+    </div>
+  </section>
+
+  <section class="section" id="providers" aria-labelledby="providers-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="providers-title">Which AI to use</h2>
+      <p class="section-lede">Pick one in settings. You can switch at any time, and grammarfree remembers each provider’s key and model.</p></header>
+      <p class="table-hint" id="provider-table-hint">Scroll sideways to compare setup, data flow and cost.</p>
+      <div class="table-wrap" role="region" aria-label="Providers compared" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Provider</th><th scope="col">What you need</th><th scope="col">Where your text goes</th><th scope="col">Cost</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">ChatGPT</th><td>Your ChatGPT account. Choose <strong>Continue with ChatGPT</strong> and approve grammarfree. No API key.</td><td>OpenAI</td><td>Uses your ChatGPT plan, within its limits. Not every plan or workspace allows it.</td></tr>
+            <tr><th scope="row">Google Gemini</th><td>A free API key from Google AI Studio. No card needed.</td><td>Google</td><td>Free, with a limit of about 15 requests a minute. Google may use free-tier text to improve its products.</td></tr>
+            <tr><th scope="row">Chrome built-in AI</th><td>A recent desktop Chrome that includes Gemini Nano. No key.</td><td class="here">Stays on your computer</td><td>Free</td></tr>
+            <tr><th scope="row">Ollama</th><td>Ollama installed, with a model downloaded.</td><td class="here">Stays on your computer</td><td>Free</td></tr>
+            <tr><th scope="row">LM Studio</th><td>LM Studio with its local server and CORS turned on.</td><td class="here">Stays on your computer</td><td>Free</td></tr>
+            <tr><th scope="row">OpenAI-compatible</th><td>An API key from OpenAI, OpenRouter, Groq, Together or another service with the same kind of API.</td><td>That service</td><td>The service’s prices. OpenRouter has free models.</td></tr>
+            <tr><th scope="row">Anthropic</th><td>An Anthropic API key.</td><td>Anthropic</td><td>Anthropic’s API prices</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small-note">ChatGPT is the quickest start: choose Continue with ChatGPT and approve grammarfree, with no key to create. <a href="/start#chatgpt">Connect ChatGPT</a>. No ChatGPT account? <a href="/start#gemini">A Gemini key is free</a>.</p>
+    </div>
+  </section>
+
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="privacy-title">Privacy in short</h2><p class="section-lede">Local checks, a provider you choose, and controls that stay in your hands.</p></header>
+      <ul class="points">
+        <li>Harper checks spelling and grammar on your computer. Optional AI checks send text to your chosen provider.</li>
+        <li>Text goes to the AI you connected, and nowhere else. Without one, nothing is sent.</li>
+        <li>Your settings, dictionary and keys stay in Chrome on this computer. They aren’t synced.</li>
+        <li>No account, analytics or ads. grammarfree has no server of its own.</li>
+        <li>Password and email fields are left alone, and so is any box a site marks as off-limits.</li>
+        <li>Removing the extension deletes everything it stored.</li>
+      </ul>
+      <p class="more"><a href="/privacy">Read the privacy policy</a></p>
+    </div>
+  </section>
+
+  <section class="section cta" aria-labelledby="cta-title">
+    <div class="wrap">
+      <header class="section-heading"><h2 id="cta-title">Set it up in a few minutes</h2>
+      <p class="section-lede">Start with on-device checks. Connect an AI when you want broader suggestions and rewrites, or explore the guides first.</p></header>
+      <div class="actions">
+        <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Install grammarfree</a>
+        <a class="btn btn-primary" href="/start" data-store="pending">Read the setup guide</a>
+        <a class="btn btn-quiet" href="/try">Explore the sample text</a>
+        <p class="actions-note" data-store="pending">grammarfree is in review on the Chrome Web Store. Meanwhile, <a href="/start#github-release">download the latest release from GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--gf:footer-->
+</body>
+</html>

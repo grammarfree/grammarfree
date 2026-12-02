@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>How checks work: grammarfree</title>
+<meta name="description" content="Fast local feedback, with optional AI after you pause.">
+<!--gf:head-->
+</head>
+<body>
+<!--gf:header-->
+
+<main id="main" class="wrap docs-layout"><!--gf:docs-nav-->
+<article class="doc-article"><header class="doc-head"><h1>How checks work</h1><p class="lede">Fast local feedback, with optional AI after you pause.</p></header>
+<nav class="toc doc-toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#local">Harper on your device</a></li><li><a href="#ai">The optional AI pass</a></li><li><a href="#flow">Where the text goes</a></li><li><a href="#results">Results follow your edits</a></li></ul></nav>
+<div class="prose"><section aria-labelledby="local">
+<h2 id="local"><a class="heading-link" href="#local">Harper on your device</a></h2><p>When you focus a supported field, grammarfree reads its text. Harper runs inside the extension and checks shortly after typing pauses. It handles spelling, grammar and some clarity and engagement issues without an API key.</p></section>
+<section aria-labelledby="ai">
+<h2 id="ai"><a class="heading-link" href="#ai">The optional AI pass</a></h2><p>With AI checks enabled and a provider configured, a check is scheduled about 1.5 seconds after typing stops. Automatic AI checks need at least three words. Uncached paragraphs are batched; recently checked paragraphs can reuse results held in memory.</p><aside class="callout callout-note" aria-label="A pause, not a deadline"><span class="callout-icon" aria-hidden="true">i</span><div><strong>A pause, not a deadline</strong><p>Provider speed and rate limits affect when results arrive. Local checks can keep working even when the AI is unavailable.</p></div></aside>
+</section>
+<section aria-labelledby="flow">
+<h2 id="flow"><a class="heading-link" href="#flow">Where the text goes</a></h2><figure class="diagram"><svg viewBox="0 0 300 480" role="img" aria-label="Local checks and optional AI use separate paths"><title>Local checks and optional AI use separate paths</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path class="arrow-fill" d="M1 1 6 4 1 7Z"/></marker></defs><rect class="flow-zone" x="1" y="1" width="298" height="288" rx="12"/><text class="zone-title" x="20" y="30">On your device</text><rect class="flow-box" x="20" y="50" width="260" height="48" rx="8"/><text x="150.0" y="79" text-anchor="middle">The field you’re writing in</text><path class="connector" d="M150 98V122" marker-end="url(#arrow)"/><rect class="flow-box" x="20" y="128" width="260" height="66" rx="8"/><text x="150.0" y="157" text-anchor="middle">Harper checks</text><text class="flow-sub" x="150.0" y="178" text-anchor="middle">No text sent</text><path class="connector" d="M280 74H290V254H280" marker-end="url(#arrow)"/><rect class="flow-box" x="20" y="222" width="260" height="66" rx="8"/><text x="150.0" y="251" text-anchor="middle">Optional AI request</text><text class="flow-sub" x="150.0" y="272" text-anchor="middle">After you pause</text><path class="connector" d="M150 288V332" marker-end="url(#arrow)"/><rect class="flow-zone provider-zone" x="1" y="340" width="298" height="132" rx="12"/><text class="zone-title" x="20" y="370">Your AI provider</text><rect class="flow-box" x="20" y="390" width="260" height="66" rx="8"/><text x="150.0" y="419" text-anchor="middle">The address you configure</text><text class="flow-sub" x="150.0" y="440" text-anchor="middle">Direct from your browser</text></svg><figcaption>Harper stays on your device. The optional AI request goes directly to your configured provider. Chrome built-in AI or a local server keeps that path on your device too.</figcaption></figure>
+<aside class="callout callout-privacy" aria-label="What accompanies a check"><span class="callout-icon" aria-hidden="true">◇</span><div><strong>What accompanies a check</strong><p>AI checks include writing goals, English variety, enabled suggestion kinds and relevant dictionary words (up to 200). See the <a href="/docs/privacy">data-flow guide</a> for requests you initiate.</p></div></aside>
+</section>
+<section aria-labelledby="results">
+<h2 id="results"><a class="heading-link" href="#results">Results follow your edits</a></h2><p>Local and AI suggestions are combined. As you type, suggestions are moved to match the changed text where possible. A suggestion whose text was edited can disappear. Nothing is replaced until you accept a change.</p></section>
+</div><nav class="doc-pagination" aria-label="Guide pages"><a href="/docs/providers">Previous: Choose an AI provider</a><a href="/docs/suggestions">Next: Review suggestions</a></nav>
+</article>
+<nav class="toc doc-toc-right" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#local">Harper on your device</a></li><li><a href="#ai">The optional AI pass</a></li><li><a href="#flow">Where the text goes</a></li><li><a href="#results">Results follow your edits</a></li></ul></nav>
+</main><!--gf:footer-->
+</body>
+</html>

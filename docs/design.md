@@ -1,0 +1,305 @@
+# Design: margin notes
+
+grammarfree lives inside other people's text fields. The in-page UI has one job:
+show what is worth changing without getting in the way, and make accepting or
+declining a change a flick of the wrist. Everything else (settings, popup,
+welcome page, website) shares the same calm surfaces so the product feels like
+one thing.
+
+The direction is a friendly stationery set: calm, neutral surfaces in the spirit of
+a modern notes app, with warmth concentrated in two places only, the hand-drawn
+marks under words and the sticky-note buddy in the corner of a field.
+
+## Colour
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--gf-paper` | `#ffffff` | `#1e1f24` | Surfaces |
+| `--gf-wash` | `#f4f5f7` | `#2a2b31` | Hover, wells, segmented tracks |
+| `--gf-rule` | `#e6e7eb` | `#363840` | Borders, dividers |
+| `--gf-ink` | `#24252b` | `#ecedf0` | Text, primary buttons |
+| `--gf-graphite` | `#6c6e78` | `#a2a5ae` | Secondary text |
+| `--gf-faint` | `#9a9da6` | `#7b7e88` | Placeholders, disabled |
+| `--gf-sticky` | `#ffe15a` | `#f2cf3d` | The buddy's paper only. Never text, never a highlight. |
+| `--gf-focus` | `#4c6fff` | `#7d97ff` | Focus rings, links |
+| `--gf-warn` | `#b86e00` | `#f0ad45` | A status that needs the person: no key yet, unsaved changes |
+
+The tokens live in `src/ui/tokens.css`, and that file is the only copy. The
+extension imports it and the site's build inlines it into `site.css`, so a
+colour, size or radius changes in one place.
+
+Suggestion kinds keep their meaning everywhere:
+
+| Kind | Light | Dark | Underline |
+| --- | --- | --- | --- |
+| Correctness | `#e5484d` | `#ff7b7b` | Tight squiggle |
+| Clarity | `#3e6bef` | `#7c9bff` | Single pencil line |
+| Engagement | `#1f9d63` | `#4cc38a` | Dotted |
+| Delivery | `#8d4fd8` | `#b78cf5` | Dashed |
+
+Each kind has both its own colour and its own hand-drawn stroke: the colour
+reads at a glance, the stroke adds variety and still tells kinds apart for people
+who can't separate the colours. Underlines on a page follow the field's own
+surface (light or dark text), not the OS theme.
+
+The strokes are 7px tiles drawn at 2.2 to 2.4px, bold enough to read at a glance
+on any text size. Each is centred max(4px, 0.22em) under the text's measured
+baseline, so it sits the same distance from the words in every font, whatever
+the font's descent. A highlighted word gets a faint wash of its kind's colour;
+what a fix brings in is bold ink over a low marker swipe in the same colour.
+Yellow stays with the buddy.
+
+The buddy's paper is the user's choice of seven stationery colours (lemon,
+tangerine, coral, bubblegum, lilac, sky, mint; `src/ui/buddy/palette.ts`). Each
+sets `--gf-sticky`, a darker `--gf-sticky-back` seen on the folded corner and a
+`--gf-sticky-blush` for the cheeks; the ink on it is always `--gf-sticky-ink`.
+Lemon is the default and the colour of the brand.
+
+## Type
+
+Atkinson Hyperlegible Next for everything: UI, the user's words in cards and
+proofs, headings, the website. It was drawn for legibility, which suits a tool
+about clear writing, and its distinct letterforms give personality without
+decoration. One family keeps the extension small and consistent.
+
+- Scale (extension): 11.5, 13, 14, 16, 20, 28. Website display: 44 to 64.
+- Weights: 400 body, 600 labels and buttons, 750 headings with -0.02em tracking.
+- The user's words are 15px ink; the tool's words are 13px graphite.
+- Sentence case. No all-caps labels, no middle-dot meta strings, no arrows on links.
+- No eyebrow labels above headings. The home page's hero has the one line above
+  its heading.
+
+## Shape and depth
+
+- Radii by role: pills and chips 999px (`--gf-r-pill`), small inline tags and
+  keys 4px (`--gf-r-tag`), buttons and inputs 8px (`--gf-r-control`), cards and
+  popovers 12px (`--gf-r-card`), the panel 16px (`--gf-r-panel`).
+- Spacing steps of 4, 8, 12, 16, 24 and 32px (`--gf-space-1` to `--gf-space-6`).
+- Controls are shared. `src/ui/components.css` holds the buttons (`gf-btn`:
+  primary in ink, quiet on paper with a rule, ghost), the segmented control,
+  the switch and the kind marks, for the extension's pages and the in-page UI
+  alike; the site's pictured controls follow it. `src/pages/base.css` holds the
+  page-level base for settings, popup and welcome.
+- The place you are is underlined with the pencil stroke (`--gf-stroke`): the
+  site's header and docs menu, the settings sidebar and the panel's tabs. No
+  filled pills or bars for the current item.
+- Floating surfaces (card, toolbar, panel, buddy pill): 1px hairline plus a soft
+  layered shadow. Page surfaces (settings, website) use borders, not shadows.
+- Motion answers the user: underlines draw in once when a suggestion first
+  appears, a card grows 120ms from its word. The buddy is the one exception
+  and the only thing that moves on its own (below). `prefers-reduced-motion`
+  turns all of it off, the buddy included.
+
+## The buddy
+
+One character, drawn the same way everywhere (the corner of a field, the
+extension's pages, the website, the toolbar icon) by one engine in
+`src/ui/buddy`. It is a square sticky note with a face, and it is procedural
+rather than a set of drawings. The face is a few strokes whose lengths, angles
+and bends sit on springs, so any expression morphs into any other. The paper
+folds along real creases. Hand-keyed clips play on top for reactions and idles.
+One animation frame drives every buddy on a page and writes only what changed.
+
+- **Face.** A few solid shapes in the paper's ink (`face.ts`): two soft-block
+  eyes with a white glint, a small mouth and cheeks in the paper's blush. Feeling
+  comes from the eyes alone: a straight lid cuts the top (focused, sad, cross), a
+  bowed lid closes them (asleep), a cheek pushes up from below into a happy arch,
+  and size, tilt and squash do the rest. Each mood is a pose of those numbers:
+  - content when clear;
+  - narrowed under flat lids while checking;
+  - one wide eye, one lidded, with ideas;
+  - wide round eyes and an O for a mistake;
+  - sleepy arcs and z's when paused;
+  - sagging eyes and a frown when the AI check failed;
+  - happy arches when a rewrite lands.
+- **Blink.** The eyes squash flat for a moment. Closed arches do not blink.
+- **The pad behind.** At rest, only a sliver of the next two sheets peeks out
+  behind the note's corner. They fan out when the pointer is over it, riffle
+  while a check runs, and give a small shake when something changes.
+- **Folds.** The models are data (`models.ts`): ordered creases, each a line
+  across the square (or across part of it, `within`) with a side that moves and
+  an angle. Angles of 180 are flat folds that stack layers; smaller ones are
+  hinges that stay open. The engine (`origami.ts`) cuts the square into facets
+  along them and folds each facet in 3D, drawing SVG polygons: front in the paper
+  colour, back in `--gf-sticky-back`, lit by their tilt. Going from one model to
+  another unfolds the old one in reverse until the sheet is flat, then folds the
+  new one in order, so any model reaches any other and back.
+  **The face is printed on one panel.** Each model says where (`face`: a point on
+  the sheet, a scale and a turn). The face is drawn through that facet's own
+  affine map, so it tilts, hides and folds with the paper, and it slides there
+  from the middle as the sheet folds. Other facets lose it as soon as folding
+  starts.
+  To add a model: write its creases in `models.ts`, choose the `view` that turns
+  it to face you and the `face` panel, and name it in `src/lab/params.ts`. The
+  lab's sequence strip and mood grid show it at once; `tests/origami.test.ts`
+  checks that it folds, unfolds and keeps a face on a visible panel.
+
+  | Model | When |
+  | --- | --- |
+  | Dog-ear (bottom corner) | Ideas |
+  | Half fold, standing like a card | Paused |
+  | Hat | Checking, once a check has run for 1.2s |
+  | Droop (the top corner flops forward) | The AI check failed |
+  | Crane | A rewrite just landed (Lively and Calm) |
+  | Fan (pleats along the bottom) | The cheer when the last suggestion is fixed |
+  | Paper plane, corner peek, fortune teller | The lab only |
+
+- **Motion.** Springs throughout: it squashes and stretches, overshoots and
+  wobbles, and always settles back to a crisp square. A pencil jots notes while
+  it checks and ticks off a fix; thought bubbles rise while it ponders;
+  sparkles go off for the cheer and the crane.
+- **Reactions.** A new suggestion is a nudge, a fix a tick, nothing left a
+  cheer; hovering waves hello and fans the pad, pressing squashes it, and it
+  hops when it moves. Its eyes follow the pointer, and the caret while the
+  user types.
+- **Movement setting.** Lively (the default) idles, riffles its pad and puts on
+  the hat while checking. Calm moves only to tell the user something. Still
+  never moves: folds snap to their pose (no hat, no fan cheer), but the face
+  still changes. `prefers-reduced-motion` is Still.
+- **The lab.** `buddy-lab.html` shows every mood, fold and reaction, with paper
+  colours, movement levels and a cycle to play. It is in test and dev builds
+  of the extension only (`pnpm build:test`), and on the site at `/buddy-lab`,
+  unlinked and noindexed. Query parameters set the start state for
+  screenshots, by id or by the name the lab shows (`src/lab/params.ts`):
+  `?mood=error&pose=hat&paper=sky&motion=still`, or `?mood=ideas`. The lab
+  has a model picker, play, scrub and step through each model's folds, a
+  sequence strip, and every mood on every model; `fold=0.5` starts part-folded.
+  The lab is an application, not a page: the window never scrolls. A menu bar
+  (File, Edit, View, Playback), a toolbar and a status bar frame four docks (left,
+  centre, right, bottom). Each view is a panel the View menu shows or hides, and
+  a dock with several panels offers them as tabs. Splitters between docks take
+  the pointer or the arrow keys (Shift for bigger steps), and the layout is
+  saved in the browser (`src/lab/shell/layout.ts`). `?edit=1&pose=crane` opens
+  the editor: the fold notation, the inspector (the selected step's markup, in
+  place, plus its motion), the model and forms, and a timeline of the steps.
+  Every tile in the gallery acts: a sequence frame scrubs to it, a mood or model
+  cell picks it. The timeline has a transport (play or pause, restart, the time),
+  a ruler that scrubs by pointer or arrow keys, and rows that scrub from empty space.
+  **Depth is shadow, not tint.** A panel that stands clear above another casts a
+  soft two-part shadow onto it, clipped to the panels beneath so the page behind
+  is never shaded, plus a faint ground shadow for the whole sheet (only at 56px or
+  larger). The shadow grows from nothing with the panel's height, so a sheet
+  folded flat has none and the first fold stays a flat face-on triangle. Creases
+  are thin opaque lines; a panel's outline is its crease width, so the line never
+  breaks at a corner. The blue back shows only where that face turns to the camera.
+
+**It never covers the user's text.** It sits in the field's bottom-right corner
+(the right end of a single line) while that is clear, and moves when text comes
+near: to the top-right corner of a tall field, then just outside the field's
+right edge, then tucked onto its edge. Lines of text near the right edge count,
+padded to the right by a letter or so (`max(10px, 0.8em)`), and so does the
+caret plus one more letter, so it moves before the next character typed lands
+under it. Moving back needs a little more room than staying, so it does not hop
+to and fro. Outside the field it sits only on the bare background around it,
+never over a neighbouring control or text. When no spot is clear it steps away
+until one is, rather than cover a word.
+
+## In-page behaviour
+
+- **Underlines** are drawn only where the field's text is visible: clipped to the
+  field's visible box, hidden where another element covers the field, and absent
+  when the field is invisible.
+- **The caret opens the card.** When the caret rests in a flagged word for about
+  350ms (arrow keys, Home/End, or a pause in typing), the word's card opens under
+  it. Focus stays in the field, so typing carries on; Tab moves into the card.
+  Every keystroke restarts the wait. The card closes when the caret leaves the
+  word. Escape puts it away until the caret has left the word and come back.
+  Nothing opens while text is selected, or while grammarfree is paused or off.
+- **Hover** over a flagged word washes it in its kind's colour and thickens its
+  mark. It opens nothing.
+- **Click or select a flagged word** opens its card directly under the word
+  (under its last line if it wraps, above its first line when there is no room below). The
+  card shows the whole change in its sentence, then the actions, then the reason
+  in full (a long reason starts with its first sentence and a More link):
+
+  ```
+  ┌──────────────────────────────────────────┐
+  │ ~ Spelling                            ⋯  │
+  │ Bring your l̶i̶b̶a̶r̶y̶ library card.          │
+  │ [✓ Accept]  [libretto]          Dismiss  │
+  │ Looks like a typo for "library".         │
+  └──────────────────────────────────────────┘
+  ```
+
+  Pointing at an alternative shows it in the sentence before it is picked.
+  Accepting turns the card into a small "Changed to library  Undo" pill for a
+  few seconds. Escape closes the card. The card's menu (⋯) adds to the
+  dictionary, opens the assistant, dismisses every suggestion like this one,
+  hides the kind on this page, or reports the suggestion as wrong. Selecting a word that isn't flagged opens
+  the selection toolbar (synonyms first for a single word).
+- **The buddy** is a small sticky note by the field, off its text, whose face
+  shows the state: content when clear, busy with its pad while checking, curious
+  when there are suggestions, surprised when there are mistakes, asleep when
+  paused. A small tag shows the count in the most pressing kind's colour.
+  Hovering peels it into a pill with the count per kind; clicking opens the
+  assistant.
+- **The assistant panel** floats at the right edge of the window, over the
+  page rather than pushing it aside, with three tabs: Review, Rewrite and
+  Insights. Review opens with the score folded into a disclosure, then the
+  suggestions; rows carry accept and dismiss buttons on the row itself, Enter
+  accepts and Delete dismisses the focused row. A Done fold at its foot lists
+  every change made on the page (fixes, rewrites, synonyms, dismissals) with
+  Undo or Restore. A failed check says why and offers Try again. Rewrite has a
+  style picker and one primary button that rewrites in that style, and a fold
+  with this page's goals; the goals for every page are in settings, one link
+  away. Insights shows how the piece reads.
+- **Hiding the buddy** (settings or popup) removes it from every field.
+  Underlines, cards and the shortcuts still work.
+
+## Keyboard
+
+Every in-page action has a key, and the keys are shown where they apply, as
+`<kbd>` hints in the tool's 11.5px graphite, never as a separate help page.
+
+- In the field with a card open, **Tab** moves focus into the card, onto
+  Accept. In the card, **Enter** accepts (or dismisses a note with no fix),
+  **Delete** or **Backspace** dismisses, **Tab**, **Shift+Tab** and the up and
+  down arrows move to the next or previous suggestion, left and right move
+  between the card's buttons, and **Escape** goes back to typing. After a
+  keyboard accept or dismiss the next suggestion's card opens with focus, so a
+  run of fixes is Enter, Enter, Enter. The card's foot shows the keys while it
+  has focus and "Tab to use the keyboard" while it doesn't.
+- Chrome commands, changeable at `chrome://extensions/shortcuts` and listed in
+  the popup: **Alt+Shift+G** opens the assistant for the focused field;
+  **Alt+Shift+K** checks the focused field again and opens its first
+  suggestion, or the assistant's Review tab when there is nothing to open.
+
+## Writing styles
+
+A style is a saved way of writing that rewrites and drafts follow: a name, a
+short description, tone, formality, length (concise, balanced, detailed),
+audience, goal, an example to imitate and free instructions. Built-in styles
+can't be edited, only duplicated. The style in use is the page's pick in the
+assistant or the selection toolbar, else the site's default, else the user's
+default, else none. Settings show the exact text the style adds to the prompt,
+updating as the user types, so nothing about a style is hidden.
+
+## Settings and popup
+
+- **Connection** is one provider select (grouped into cloud and on this
+  computer), a status badge beside it, and below it only the fields that
+  provider needs: key, address, model, then one Test connection button. The
+  badge reads Connected, Needs a key, Needs an address, Not connecting or Not
+  tested yet. A test result counts only for the provider, address and model it
+  ran with.
+- **Pausing** is for a while or for good: the popup pauses this site or every
+  site for an hour or until tomorrow, the site switch turns a site off until
+  turned back on, and Pause, Until I resume stops everything. Settings list
+  what is paused and until when, with Resume.
+- **Files**: styles export and import as JSON, the dictionary as one word per
+  line (JSON lists also import), and reports as JSON. A bad file is rejected
+  whole with a sentence that says what is wrong.
+
+## Website
+
+- Pages are written once in `site/` and built into `.output/site`
+  (`scripts/stage-site.mjs`). The head, header, footer and docs menu are
+  partials in `site/_partials`, so every page has the same chrome and the
+  current link is marked at build time.
+- **Notes** keeps a draft in the browser and, when the user picks one, in a
+  file. The dot beside the status says where the words are: green when saved,
+  faint while a change is waiting to be kept, amber when the file is behind or
+  the browser is blocking storage but a file holds the words, red when nothing
+  holds them. The text says which, and the page asks before closing while
+  anything would be lost. Shortcuts are shown with the platform's keys (⌘ on a
+  Mac, Ctrl elsewhere).

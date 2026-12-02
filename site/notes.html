@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Notes: grammarfree</title>
+<meta name="description" content="Private drafts that stay on this device. Write, and let grammarfree check as you type.">
+<!--gf:head no-buddy-->
+<link rel="stylesheet" href="/notes.css">
+<script src="/notes.js" type="module"></script>
+</head>
+<body>
+<!--gf:header-->
+
+<main id="main" class="notes-main">
+  <div class="notes-app" data-notes hidden>
+    <aside class="notes-side" aria-label="Your drafts">
+      <div class="notes-side-head">
+        <h1>Notes</h1>
+        <button type="button" class="btn btn-primary btn-sm" data-new>New</button>
+      </div>
+      <label class="visually-hidden" for="notes-search">Search notes</label>
+      <input class="field notes-search" id="notes-search" type="search" placeholder="Search" autocomplete="off">
+      <ul class="notes-list" data-list></ul>
+      <p class="notes-empty" data-none hidden>No notes match.</p>
+      <p class="notes-privacy">Saved in this browser only.<br>Nothing is sent anywhere.</p>
+    </aside>
+    <section class="notes-editor" aria-label="Editor">
+      <div class="notes-bar">
+        <button type="button" class="btn btn-quiet btn-sm notes-back" data-back>All notes</button>
+        <div class="notes-menu">
+          <button type="button" class="notes-menu-btn" data-file-menu id="notes-file-btn" aria-expanded="false" aria-haspopup="menu" aria-controls="notes-file-menu">File</button>
+          <div class="notes-dropdown" data-file-dropdown id="notes-file-menu" role="menu" aria-labelledby="notes-file-btn" hidden>
+            <button type="button" role="menuitem" data-file-new>New <span data-shortcut="N">⌘N</span></button>
+            <button type="button" role="menuitem" data-file-open>Open… <span data-shortcut="O">⌘O</span></button>
+            <hr role="separator">
+            <button type="button" role="menuitem" data-file-save>Save <span data-shortcut="S">⌘S</span></button>
+            <button type="button" role="menuitem" data-file-saveas>Save as… <span data-shortcut="S" data-shift>⇧⌘S</span></button>
+            <div class="notes-recent-section" role="group" aria-label="Recent drafts" hidden>
+              <hr role="separator">
+              <div class="notes-recent-label">Recent drafts</div>
+              <div class="notes-recent-list"></div>
+            </div>
+          </div>
+          <input type="file" data-file-input accept=".txt,.md,text/plain,text/markdown" hidden>
+        </div>
+        <div class="notes-bar-sep"></div>
+        <div class="notes-status" data-status data-tone="saved" role="status" aria-live="polite">
+          <span class="notes-status-dot" aria-hidden="true"></span>
+          <span data-status-text>Saved in browser</span>
+        </div>
+        <span class="notes-count" data-count></span>
+        <div class="notes-bar-group">
+          <button type="button" class="btn btn-quiet btn-sm" data-copy>Copy</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-delete>Delete</button>
+        </div>
+      </div>
+      <div class="notes-title-row">
+        <label class="visually-hidden" for="note-title">Title</label>
+        <input class="notes-title" id="note-title" type="text" placeholder="Untitled" autocomplete="off" spellcheck="true">
+      </div>
+      <div class="notes-scroll">
+        <label class="visually-hidden" for="note-body">Note</label>
+        <textarea class="notes-body" id="note-body" placeholder="Start writing…" spellcheck="true"></textarea>
+      </div>
+    </section>
+  </div>
+  <noscript><div class="wrap"><p class="lede">Notes needs JavaScript to save drafts in your browser.</p></div></noscript>
+</main>
+
+<!--gf:footer-->
+</body>
+</html>

@@ -1,0 +1,246 @@
+import { cleanStoredStyles } from './styles';
+import type { FalsePositive, ProviderConfig, Settings, Stats, WritingStyle } from './types';
+
+/**
+ * Google's free Flash-Lite model. Google stopped serving gemini-2.5-flash-lite
+ * to new users in 2026 ("no longer available to new users"), so the default
+ * moved to 3.5 Flash-Lite, which the free tier covers.
+ * https://ai.google.dev/gemini-api/docs/models
+ */
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+/** Defaults this build once shipped, which stored settings may still hold. */
+const RETIRED_GEMINI_DEFAULTS = ['gemini-2.5-flash-lite'];
+
+/**
+ * Version of the stored settings shape. Bump it with a step in `migrateSettings`
+ * whenever stored data needs more than new defaults.
+ *   1 (or none): everything up to 0.1, before writing styles.
+ *   2: styles, a default style per site, pauses and showing the buddy.
+ */
+export const SETTINGS_VERSION = 2;
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: SETTINGS_VERSION,
+  provider: { kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: GEMINI_DEFAULT_MODEL },
+  enabled: true,
+  disabledSites: [],
+  goals: { audience: 'general', formality: 'neutral', domain: 'general', intent: 'inform' },
+  dialect: 'american',
+  categories: { clarity: true, engagement: true, delivery: true },
+  localChecks: true,
+  aiChecks: true,
+  dictionary: [],
+  savedProviders: {},
+  buddy: { color: 'lemon', motion: 'lively' },
+  showBuddy: true,
+  pausedUntil: null,
+  sitePauses: {},
+  styles: [],
+  activeStyle: null,
+  siteStyles: {},
+};
+
+/**
+ * Moves a Gemini setup off a model this build used to set by default. The
+ * picker never offered these as a deliberate choice apart from the default, so
+ * a stored copy almost always means the old default rather than a pick.
+ */
+const migrateGemini = <T extends ProviderConfig | undefined>(p: T): T =>
+  p?.kind === 'gemini' && p.model && RETIRED_GEMINI_DEFAULTS.includes(p.model) ? { ...p, model: GEMINI_DEFAULT_MODEL } : p;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim()))] : []);
+const stringMap = (v: unknown): Record<string, string> =>
+  isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+
+/**
+ * Bring stored settings, of any version, to the current shape. Pure, so tests
+ * can feed it old data. Fields this build doesn't know (from a newer build) are
+ * kept, so a downgrade and upgrade loses nothing.
+ */
+export function migrateSettings(raw: unknown, now = Date.now()): Settings {
+  const s = (isRecord(raw) ? raw : {}) as Partial<Settings> & Record<string, unknown>;
+  const from = typeof s.version === 'number' ? s.version : 1;
+  const saved = isRecord(s.savedProviders) ? (s.savedProviders as Settings['savedProviders']) : DEFAULT_SETTINGS.savedProviders;
+
+  const styles = cleanStoredStyles(s.styles);
+  const ids = new Set(styles.map((x) => x.id));
+  const known = (id: unknown): id is string => typeof id === 'string' && (id.startsWith('builtin:') || ids.has(id));
+  // Expired pauses go; a site paused for good lives in disabledSites instead.
+  const sitePauses = isRecord(s.sitePauses)
+    ? Object.fromEntries(Object.entries(s.sitePauses).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > now))
+    : {};
+
+  return {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    // A newer build's settings keep their version, so this build doesn't claim them.
+    version: Math.max(from, SETTINGS_VERSION),
+    ...(s.provider ? { provider: migrateGemini(s.provider) } : {}),
+    savedProviders: saved.gemini ? { ...saved, gemini: migrateGemini(saved.gemini) } : saved,
+    goals: { ...DEFAULT_SETTINGS.goals, ...(isRecord(s.goals) ? s.goals : {}) },
+    categories: { ...DEFAULT_SETTINGS.categories, ...(isRecord(s.categories) ? s.categories : {}) },
+    buddy: { ...DEFAULT_SETTINGS.buddy, ...(isRecord(s.buddy) ? s.buddy : {}) },
+    disabledSites: strings(s.disabledSites ?? DEFAULT_SETTINGS.disabledSites),
+    dictionary: strings(s.dictionary ?? DEFAULT_SETTINGS.dictionary),
+    showBuddy: typeof s.showBuddy === 'boolean' ? s.showBuddy : true,
+    pausedUntil: typeof s.pausedUntil === 'number' && s.pausedUntil > now ? s.pausedUntil : null,
+    sitePauses,
+    styles,
+    activeStyle: known(s.activeStyle) ? s.activeStyle : null,
+    siteStyles: Object.fromEntries(Object.entries(stringMap(s.siteStyles)).filter(([, id]) => known(id))),
+  };
+}
+
+/**
+ * Styles to store over a newer build's: each style keeps the fields this build
+ * doesn't know, and styles this build couldn't read stay, after the others.
+ */
+function keepNewerStyles(rawStyles: unknown, before: WritingStyle[], after: WritingStyle[]): unknown[] {
+  const raw = Array.isArray(rawStyles) ? rawStyles.filter(isRecord) : [];
+  const byId = new Map(raw.map((r) => [r.id, r]));
+  const seen = new Set(before.map((s) => s.id));
+  const unread = raw.filter((r) => !seen.has(r.id as string));
+  return [...after.map((s) => ({ ...(byId.get(s.id) ?? {}), ...s })), ...unread];
+}
+
+export async function loadSettings(): Promise<Settings> {
+  const { settings } = await chrome.storage.local.get('settings');
+  return migrateSettings(settings);
+}
+
+/** Whether grammarfree should check on `host` now: on, not paused everywhere, not off or paused for the site. */
+export function activeOn(s: Pick<Settings, 'enabled' | 'pausedUntil' | 'disabledSites' | 'sitePauses'>, host: string, now = Date.now()): boolean {
+  if (!s.enabled) return false;
+  if (s.pausedUntil && s.pausedUntil > now) return false;
+  if (s.disabledSites.includes(host)) return false;
+  const until = s.sitePauses[host];
+  return !(until && until > now);
+}
+
+/** When a pause should end. 'hour' is an hour from now; 'tomorrow' is the next local midnight. */
+export function pauseEnd(span: 'hour' | 'tomorrow', now = Date.now()): number {
+  if (span === 'hour') return now + 60 * 60 * 1000;
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
+/** When the soonest pause ends, if any is running, so a page can wake up at that moment. */
+export function nextWake(s: Pick<Settings, 'pausedUntil' | 'sitePauses'>, host: string, now = Date.now()): number | null {
+  const times = [s.pausedUntil, s.sitePauses[host]].filter((t): t is number => typeof t === 'number' && t > now);
+  return times.length ? Math.min(...times) : null;
+}
+
+export const saveSettings = (settings: Settings) => chrome.storage.local.set({ settings });
+
+/**
+ * A change to settings. Pass a function when the change depends on a current
+ * value (adding to a list, flipping one goal): it runs against what is stored at
+ * write time, so a change made meanwhile in another page or tab is kept.
+ */
+export type SettingsPatch = Partial<Settings> | ((s: Settings) => Partial<Settings>);
+
+export const applyPatch = (s: Settings, patch: SettingsPatch): Settings => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) });
+
+/**
+ * Settings are read, changed and written whole, so writers take turns through a
+ * lock shared by the extension's pages and its worker. A content script's lock
+ * would belong to the web page, so content scripts send their changes to the
+ * worker instead of calling this.
+ */
+export function updateSettings(patch: SettingsPatch): Promise<Settings> {
+  const write = async () => {
+    const { settings: raw } = await chrome.storage.local.get('settings');
+    const cur = migrateSettings(raw);
+    const next = applyPatch(cur, patch);
+    if (isRecord(raw) && typeof raw.version === 'number' && raw.version > SETTINGS_VERSION) {
+      // Written by a newer build: store only what this change touched, over what that
+      // build stored, so this build's cleanup of data it can't read isn't saved.
+      const touched = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(cur[k as keyof Settings])));
+      if (touched.styles) touched.styles = keepNewerStyles(raw.styles, cur.styles, next.styles);
+      await chrome.storage.local.set({ settings: { ...raw, ...touched } });
+    } else await saveSettings(next);
+    return next;
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:settings', write) : write();
+}
+
+/** Adds a word unless it is already there in any case. */
+export const withWord = (dictionary: string[], word: string) =>
+  dictionary.some((w) => w.toLowerCase() === word.toLowerCase()) ? dictionary : [...dictionary, word];
+
+const configuredProvider = (p: ProviderConfig) =>
+  p.kind === 'chatgpt' ? !!p.account : p.kind === 'chrome-ai' || p.kind === 'ollama' || p.kind === 'lmstudio' || !!p.apiKey;
+
+export const isConfigured = (s: Settings & { configured?: boolean }) => s.configured ?? configuredProvider(s.provider);
+
+// A worker-local signing key makes the public revision opaque, even for a
+// guessable account name or endpoint. The worker never retains old API keys.
+let revisionKey: Promise<CryptoKey> | undefined;
+export async function providerRevision(p: ProviderConfig, includeModel = true): Promise<string> {
+  revisionKey ??= crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const identity = [p.kind, p.baseUrl, p.account, p.accountRevision, p.apiKey, includeModel ? p.model : null];
+  const bytes = new TextEncoder().encode(JSON.stringify(identity));
+  const digest = await crypto.subtle.sign('HMAC', await revisionKey, bytes);
+  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+}
+
+export async function contentSettings(s: Settings, host: string) {
+  const { goals, dialect, categories, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
+  return {
+    dialect, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
+    goals: { audience: goals.audience, formality: goals.formality, domain: goals.domain, intent: goals.intent },
+    categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
+    buddy: { color: buddy.color, motion: buddy.motion },
+    provider: { kind: s.provider.kind }, configured: configuredProvider(s.provider), providerRevision: await providerRevision(s.provider),
+    disabledSites: s.disabledSites.includes(host) ? [host] : [],
+    siteStyles: s.siteStyles[host] ? { [host]: s.siteStyles[host]! } : {},
+    sitePauses: s.sitePauses[host] ? { [host]: s.sitePauses[host]! } : {},
+  };
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export async function loadStats(): Promise<Stats> {
+  const { stats } = await chrome.storage.local.get('stats');
+  const s = stats as Stats | undefined;
+  return s && s.day === today() ? s : { day: today(), checks: 0, accepted: 0 };
+}
+
+export function bumpStats(field: 'checks' | 'accepted'): Promise<void> {
+  const write = async () => {
+    const s = await loadStats();
+    s[field]++;
+    await chrome.storage.local.set({ stats: s });
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:stats', write) : write();
+}
+
+// ---- False-positive reports ---------------------------------------------------------
+
+/** Reports kept; older ones drop off. */
+export const REPORTS_MAX = 200;
+
+export async function loadReports(): Promise<FalsePositive[]> {
+  const { reports } = await chrome.storage.local.get('reports');
+  return Array.isArray(reports) ? (reports as FalsePositive[]) : [];
+}
+
+export function addReport(report: FalsePositive): Promise<void> {
+  const write = async () => {
+    const list = await loadReports();
+    await chrome.storage.local.set({ reports: [...list, report].slice(-REPORTS_MAX) });
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:reports', write) : write();
+}
+
+export const clearReports = () => chrome.storage.local.set({ reports: [] });
+
+/** Typed wrapper for messaging the background worker. */
+export function send<R extends import('./types').Request>(req: R): Promise<import('./types').Response<R>> {
+  return chrome.runtime.sendMessage(req).catch((e: unknown) => ({
+    ok: false as const,
+    error: String(e).includes('context invalidated') ? 'grammarfree was updated. Reload this page to keep checking.' : String(e),
+  }));
+}

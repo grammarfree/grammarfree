@@ -1,0 +1,22 @@
+node_modules
+.output
+.wxt
+*.log
+.DS_Store
+# Chrome Web Store credentials for local submits; never commit
+.env.submit
+.env
+.env.*
+!.env.example
+service-account*.json
+
+# Agent worktrees
+.claude/worktrees/
+
+# Alchemy local cache. Stage state lives in Cloudflare, not in this directory.
+.alchemy/
+.cache
+
+# The site's bundles are built into .output/site; old builds once lived in site/.
+site/buddy.js
+site/buddy-lab.js

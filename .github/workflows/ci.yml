@@ -1,0 +1,28 @@
+name: ci
+
+# The pull request title is checked in pr-title.yml, which also runs when the title is edited.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # mise.toml pins node, pnpm and gitleaks for CI and local runs alike.
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check
+      - run: gitleaks git --redact --verbose

@@ -1,0 +1,51 @@
+/* The toolbar popup: a well for this page, the checks below it, then notes and the way out. */
+body { width: 320px; overflow-x: hidden; }
+.popup { display: grid; gap: 4px; padding: 10px; }
+
+/* This page: the buddy, where you are, and the one switch that matters most. */
+.here {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 76px; padding: 14px 14px 14px 12px;
+  background: var(--gf-wash); border-radius: var(--gf-r-card);
+}
+.here .gf-buddy { transition: filter 400ms var(--gf-ease); }
+/* Off here: the buddy sleeps and its paper fades, as on the toolbar button. */
+.here[data-off] .gf-buddy { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.16)) saturate(0.25); }
+.where {
+  margin: 0; font: 750 var(--gf-fs-lg)/1.25 var(--gf-ui); letter-spacing: -0.02em; color: var(--gf-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.here .note { margin-top: 2px; }
+
+/* The checks: plain rows on the page, divided by hairlines. */
+.rows { padding: 2px 4px 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 0; }
+.row + .row { border-top: 1px solid var(--gf-rule); }
+.grow { flex: 1; min-width: 0; }
+.model { overflow-wrap: anywhere; }
+.row .select-wrap { flex: 0 0 auto; }
+.row .select { width: auto; min-width: 0; }
+.note { font-size: var(--gf-fs-sm); line-height: 1.45; color: var(--gf-graphite); }
+
+.notes { display: grid; gap: 6px; padding: 10px 4px 8px; border-top: 1px solid var(--gf-rule); }
+.notes:empty { display: none; }
+.notes b { font-weight: 700; color: var(--gf-ink); font-variant-numeric: tabular-nums; }
+.notes kbd { margin-right: 2px; }
+
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.actions .settings { margin-left: auto; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .here .gf-buddy { transition: none; }
+}
+
+.block { display: block; margin-top: 1px; font-weight: 400; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+
+/* Pause: this site or everywhere, for a while or until resumed. */
+.pause-menu { display: grid; gap: 10px; padding: 10px 12px; border-radius: var(--gf-r-control); background: var(--gf-wash); }
+.pause-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pause-group .note { flex-basis: 100%; font-weight: 600; color: var(--gf-ink); }
+
+/* The connection's state as a dot before the provider's name; the dot's colours are shared (base.css). */
+.conn-badge { display: inline-flex; vertical-align: middle; margin-right: 6px; }

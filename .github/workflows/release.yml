@@ -1,0 +1,212 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the extension, attaches the zip to a GitHub Release
+# and submits it to the Chrome Web Store. The tag must equal the version in package.json
+# and point at a commit on main.
+#
+# Running this by hand from a tag does the same only with dry_run unticked; it is ticked by
+# default, and a dry run neither creates a release nor uploads anything. Running it from a
+# branch is always a dry run: it builds and checks the store credentials.
+#
+# Missing store credentials fail the run, dry or not, rather than skipping the submit.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check store credentials but do not upload or submit (always on when run from a branch)
+        type: boolean
+        default: true
+      publish_type:
+        description: DEFAULT_PUBLISH publishes after review; STAGED_PUBLISH waits for you to publish in the dashboard
+        type: choice
+        options:
+          - DEFAULT_PUBLISH
+          - STAGED_PUBLISH
+        default: DEFAULT_PUBLISH
+
+# Each job asks for what it needs.
+permissions: {}
+
+# One extension release at a time, whichever tag or branch started it: two tags pushed
+# together would otherwise race to the store, which accepts one submission at a time.
+concurrency:
+  group: release-extension
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      zip: ${{ steps.version.outputs.zip }}
+    steps:
+      # Full history, so the tag can be checked against main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # No packageManager field exists, so pnpm is pinned here. The lockfile is version 9.0, which pnpm 10 writes.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Check the tag matches package.json
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$version' is not plain x.y.z. The Chrome Web Store rejects pre-release suffixes."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::Tag '$GITHUB_REF_NAME' does not match package.json version 'v$version'. Delete the tag, set the version with pnpm version, and tag again (docs/distribution.md, releasing)."
+              exit 1
+            fi
+            git fetch --no-tags origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Tag '$GITHUB_REF_NAME' points at $GITHUB_SHA, which is not on main. Release only from commits merged to main (docs/distribution.md, releasing)."
+              exit 1
+            fi
+          else
+            echo "Running from branch '$GITHUB_REF_NAME': building and dry-running only."
+          fi
+          echo "zip=grammarfree-$version-chrome.zip" >> "$GITHUB_OUTPUT"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - run: pnpm zip
+
+      - name: Check the zip exists
+        env:
+          ZIP: ${{ steps.version.outputs.zip }}
+        run: |
+          ls -l ".output/$ZIP"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: .output/${{ steps.version.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: build
+    # A tag push, or a run by hand from a tag with dry_run unticked.
+    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ZIP: ${{ needs.build.outputs.zip }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: artifact
+
+      - name: Attach the zip to the GitHub Release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "artifact/$ZIP" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "artifact/$ZIP" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi
+
+  submit:
+    needs: [build, release]
+    # The release job is skipped on dry runs; a failed release stops the submit.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Secrets reach only the two steps that need them, and only their names are ever printed.
+      - name: Check for store credentials
+        id: creds
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+        run: |
+          missing=()
+          for name in CHROME_EXTENSION_ID CHROME_PUBLISHER_ID CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL CHROME_SERVICE_ACCOUNT_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            message="Chrome Web Store submit skipped: these repository secrets are not set: ${missing[*]}. The GitHub Release zip is still published."
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error title=Store credentials missing::$message"
+              echo "$message" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "::notice title=Store submit skipped::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.creds.outputs.ready == 'true'
+
+      - uses: pnpm/action-setup@v6
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Only wxt is needed here, so skip install scripts.
+      - if: steps.creds.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/download-artifact@v8
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          name: extension
+          path: .output
+
+      - name: Submit to the Chrome Web Store
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          CHROME_PUBLISH_TYPE: ${{ inputs.publish_type || 'DEFAULT_PUBLISH' }}
+          # The same rule as the release job: only a tag push, or a run from a tag with dry_run unticked, uploads.
+          DRY: ${{ github.ref_type != 'tag' || (github.event_name != 'push' && inputs.dry_run != false) }}
+        run: |
+          if [ "$DRY" = true ]; then
+            export DRY_RUN=true
+            echo "Dry run: checking credentials only. Nothing is uploaded or submitted."
+          fi
+          pnpm run submit
+          if [ -z "${DRY_RUN:-}" ]; then
+            echo "Submitted $GITHUB_REF_NAME to the Chrome Web Store ($CHROME_PUBLISH_TYPE). Check progress with pnpm submit:status or in the dashboard." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,0 +1,136 @@
+// Builds the website into .output/site, the directory Alchemy deploys and serve-site.mjs serves.
+// site/ holds the sources and is only ever read here. Each page names its shared parts with
+// markers, filled in from site/_partials:
+//   <!--gf:head-->        charset, viewport, the page's title and description, styles, scripts and
+//                          link previews; `<!--gf:head no-buddy-->` leaves out /buddy.js.
+//                          Lines after the marker stay, after the shared ones.
+//   <!--gf:header-->      the skip link and the header, with the current link marked.
+//   <!--gf:footer-->      the footer.
+//   <!--gf:docs-nav-->    the docs menu, with the current page marked.
+// site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
+// fonts come from public/fonts (the copy the extension ships), and every buddy picture is redrawn
+// from the engine. The bundles (buddy.js, buddy-lab.js) are added afterwards by
+// `vite build --config site.vite.config.ts`; `pnpm build:site` runs both.
+//
+// Alchemy removes its outdir on destroy, so the output must be disposable. `--out <dir>` stages
+// somewhere else (the tests use a temporary directory).
+
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createJiti } from 'jiti';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const source = join(root, 'site');
+const at = process.argv.indexOf('--out');
+const target = at > 0 && process.argv[at + 1] ? resolve(process.argv[at + 1]) : join(root, '.output', 'site');
+
+// Never empty the sources or the repository by mistake.
+const within = (dir, parent) => dir === parent || dir.startsWith(parent + sep);
+if (within(source, target) || within(target, source)) {
+  throw new Error(`stage-site: refusing to stage into ${target}, which overlaps site/`);
+}
+
+const { redrawStillBuddies } = await createJiti(import.meta.url).import('../src/ui/buddy/still.ts');
+
+const partial = (name) => readFileSync(join(source, '_partials', `${name}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\n/, '');
+const PARTS = { header: partial('header'), footer: partial('footer'), docsNav: partial('docs-nav') };
+
+/** The address a page is served at: docs/checks.html is /docs/checks, docs/index.html is /docs/. */
+function routeOf(page) {
+  const path = page.split(sep).join('/').replace(/\.html$/, '');
+  if (path === 'index') return '/';
+  if (path.endsWith('/index')) return `/${path.slice(0, -'index'.length)}`;
+  return `/${path}`;
+}
+
+/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it. */
+function markCurrent(html, route, sections = false) {
+  return html.replace(/<a ([^>]*?)href="([^"]+)"/g, (whole, before, href) => {
+    const state = href === route ? 'page' : sections && href.endsWith('/') && href !== '/' && route.startsWith(href) ? 'true' : null;
+    return state ? `<a ${before}href="${href}" aria-current="${state}"` : whole;
+  });
+}
+
+const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+const ORIGIN = 'https://grammarfree.co';
+
+/** The shared head around a page's own title, description and extra lines. */
+function head(inner, page, route) {
+  const m = inner.match(/<!--gf:head(?: ([\w-]+))?-->/);
+  if (!m) return inner;
+  if (m[1] && m[1] !== 'no-buddy') throw new Error(`stage-site: ${page}: unknown option "${m[1]}" in <!--gf:head-->`);
+  const lines = inner.split('\n').map((l) => l.trim()).filter(Boolean);
+  const title = lines.find((l) => l.startsWith('<title>'));
+  if (!title) throw new Error(`stage-site: ${page} has no <title>`);
+  const description = lines.find((l) => l.startsWith('<meta name="description"'));
+  const own = lines.filter((l) => l !== title && l !== description && !l.startsWith('<!--gf:head'));
+  const titleText = text(title.replace(/<\/?title>/g, ''));
+  const descText = description?.match(/content="([^"]*)"/)?.[1];
+  const indexable = page !== '404.html' && !own.some((l) => /name="robots"[^>]*noindex/i.test(l));
+  const canonical = indexable ? `${ORIGIN}${route}` : undefined;
+  return [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    title,
+    description,
+    canonical ? `<link rel="canonical" href="${canonical}">` : undefined,
+    '<meta name="color-scheme" content="light dark">',
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+    '<link rel="preload" href="/fonts/atkinson-latin-normal.woff2" as="font" type="font/woff2" crossorigin>',
+    '<link rel="stylesheet" href="/site.css">',
+    '<script src="/site.js" defer></script>',
+    m[1] === 'no-buddy' ? undefined : '<script src="/buddy.js" defer></script>',
+    ...own,
+    ...(descText === undefined
+      ? []
+      : [
+          '<meta property="og:type" content="website">',
+          '<meta property="og:site_name" content="grammarfree">',
+          canonical ? `<meta property="og:url" content="${canonical}">` : undefined,
+          `<meta property="og:title" content="${attr(titleText)}">`,
+          `<meta property="og:description" content="${descText}">`,
+          '<meta name="twitter:card" content="summary">',
+        ]),
+  ]
+    .filter(Boolean)
+    .join('\n') + '\n';
+}
+
+/** One page with its shared parts filled in and its buddies drawn. */
+function stagePage(html, page) {
+  const route = routeOf(page);
+  let out = html.replace(/<head>\n([\s\S]*?)<\/head>/, (_, inner) => `<head>\n${head(inner, page, route)}</head>`);
+  out = out
+    .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
+    .replace('<!--gf:footer-->', () => PARTS.footer.trimEnd())
+    .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route));
+  const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
+  if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
+  return redrawStillBuddies(out);
+}
+
+/** site.css with the extension's tokens and the buddy's styles inlined. */
+function stageCss(css) {
+  const tokens = readFileSync(join(root, 'src/ui/tokens.css'), 'utf8');
+  const buddy = readFileSync(join(source, 'buddy.css'), 'utf8');
+  if (!css.includes('/* gf:tokens */')) throw new Error('stage-site: site.css has no /* gf:tokens */ marker');
+  return css.replace("@import './buddy.css';", () => buddy.trimEnd()).replace('/* gf:tokens */', () => tokens.trimEnd());
+}
+
+rmSync(target, { recursive: true, force: true });
+mkdirSync(target, { recursive: true });
+const skip = new Set(['_partials', 'fonts', 'buddy.js', 'buddy-lab.js']);
+for (const entry of readdirSync(source)) {
+  if (!skip.has(entry)) cpSync(join(source, entry), join(target, entry), { recursive: true });
+}
+cpSync(join(root, 'public', 'fonts'), join(target, 'fonts'), { recursive: true });
+for (const page of readdirSync(target, { recursive: true, encoding: 'utf8' }).filter((p) => p.endsWith('.html'))) {
+  const file = join(target, page);
+  writeFileSync(file, stagePage(readFileSync(file, 'utf8'), page));
+}
+writeFileSync(join(target, 'site.css'), stageCss(readFileSync(join(source, 'site.css'), 'utf8')));
+if (!existsSync(join(target, 'fonts', 'atkinson-latin-normal.woff2'))) throw new Error('stage-site: public/fonts is missing the site font');
+process.stdout.write(`site staged at ${relative(process.cwd(), target) || '.'}\n`);

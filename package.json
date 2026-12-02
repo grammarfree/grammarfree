@@ -1,0 +1,51 @@
+{
+  "name": "grammarfree",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:test": "wxt build --mode test",
+    "build:site": "node scripts/stage-site.mjs && vite build --config site.vite.config.ts && vite build --config site.vite.config.ts --mode lab",
+    "site:stage": "pnpm build:site",
+    "site:dev": "pnpm build:site && node scripts/serve-site.mjs",
+    "site:deploy": "alchemy deploy",
+    "site:destroy": "alchemy destroy",
+    "typecheck:alchemy": "tsc -p tsconfig.alchemy.json --noEmit",
+    "zip": "wxt zip",
+    "submit": "wxt submit --chrome-api-version v2 --chrome-zip .output/grammarfree-$npm_package_version-chrome.zip",
+    "submit:dry-run": "wxt zip && DRY_RUN=true pnpm run submit",
+    "submit:status": "wxt submit status --chrome-api-version v2",
+    "typecheck": "tsc --noEmit",
+    "icons": "jiti scripts/icons.ts",
+    "site:buddies": "jiti scripts/site-buddies.ts",
+    "buddy:crane-memory": "jiti scripts/crane-memory.ts",
+    "buddy:measure": "jiti scripts/buddy-measure.ts",
+    "buddy:sweep": "jiti scripts/buddy-sweep.ts",
+    "test": "vitest run",
+    "test:ext": "node scripts/test-ext.mjs",
+    "test:ext:selftest": "node scripts/test-ext-selftest.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.85",
+    "@alchemy.run/github": "2.0.0-beta.85",
+    "@effect/platform-node": "^4.1.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^24.19.2",
+    "alchemy": "2.0.0-beta.85",
+    "effect": "^4.1.2",
+    "jiti": "2.7.0",
+    "playwright-core": "^1.57.0",
+    "typescript": "^7.0.2",
+    "vite": "8.3.5",
+    "vitest": "^5.1.0",
+    "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "harper.js": "3.0.0",
+    "preact": "^11.1.1"
+  }
+}

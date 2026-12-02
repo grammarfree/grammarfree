@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Try grammarfree on sample text</title>
+<meta name="description" content="An email, a document, a social post and a support form, each with everyday mistakes for grammarfree to find.">
+<!--gf:head-->
+</head>
+<body>
+<!--gf:header-->
+
+<main id="main">
+  <div class="page-head">
+    <div class="wrap">
+      <h1>Try it on sample text</h1>
+      <p class="lede">The kinds of text box you write in every day, each with the usual mistakes in it. With grammarfree installed, click into one and the underlines appear. Nothing here is sent anywhere, apart from what grammarfree sends to your AI.</p>
+    </div>
+  </div>
+
+  <div class="wrap surfaces">
+    <aside class="callout callout-note try-notice" id="needs-extension" data-try-notice aria-label="This page needs the extension">
+      <span class="callout-icon" aria-hidden="true">i</span>
+      <div>
+        <strong data-try-title data-missing-title="grammarfree isn’t running on this page">This page needs the grammarfree extension</strong>
+        <p>The underlines come from the extension, not from this page. Without it these are ordinary text boxes, and nothing appears when you click into one. If grammarfree is installed and you still see nothing, check that it’s turned on for this site from its toolbar button.</p>
+        <p data-store="pending">grammarfree is in review on the Chrome Web Store. You can <a href="/start#github-release">install the latest GitHub release</a> now, or <a href="/#how-it-works">see what it does</a> on the home page.</p>
+        <p data-store="live" hidden><a href="/start#install" data-install>Add grammarfree to Chrome</a>, then reload this page.</p>
+      </div>
+    </aside>
+    <!-- Empty until a box has been clicked and grammarfree didn't answer; site.js fills it. -->
+    <div class="try-toast" data-try-toast role="status" data-text="grammarfree isn’t running on this page, so nothing gets underlined." data-why="Why?" data-hide="Hide"></div>
+    <section class="surface wide" aria-labelledby="email-title">
+      <div class="surface-head">
+        <h2 id="email-title">Email</h2>
+        <button type="button" class="btn btn-quiet btn-sm" data-reset hidden>Reset text</button>
+      </div>
+      <p class="surface-hint">A subject line and a message body. The address field is skipped: grammarfree only reads text fields.</p>
+      <div class="surface-body">
+        <div class="mail-row">
+          <label for="mail-to">To</label>
+          <input class="field flush" id="mail-to" type="email" value="sam.okafor@example.com">
+        </div>
+        <div class="mail-row">
+          <label for="mail-subject">Subject</label>
+          <input class="field flush" id="mail-subject" type="text" value="Quick question about the the Q3 budget">
+        </div>
+        <label class="visually-hidden" for="mail-body">Message</label>
+        <textarea class="field flush mail-body" id="mail-body" rows="11">Hi Sam,
+
+I hope this email finds you well. I wanted to reach out in order to ask about the figures in the budget spreadsheet you send on monday. The travel line is alot higher then last quarter, and I'm not sure if that is because of the conference in Denver or if there is something else that I am not aware of.
+
+Would it be possible for you to maybe take a quick look when you have a chance? It's not urgent at all, sorry for bothering you with this.
+
+Thanks,
+Priya</textarea>
+      </div>
+    </section>
+
+    <section class="surface narrow" aria-labelledby="post-title">
+      <div class="surface-head">
+        <h2 id="post-title">Social post</h2>
+        <button type="button" class="btn btn-quiet btn-sm" data-reset hidden>Reset text</button>
+      </div>
+      <p class="surface-hint">It’s over the limit. Open the assistant panel, choose Rewrite, then Make it shorter.</p>
+      <div class="surface-body">
+        <div class="post-from"><i aria-hidden="true"></i>Riverside Gardeners</div>
+        <label class="visually-hidden" for="post-text">Post</label>
+        <textarea class="field flush post-text" id="post-text" rows="7" aria-describedby="post-count">Big news: the Riverside community garden is finaly open for the season! Their are still a few plots left, so if your interested in growing you're own tomatoes, come by on saturday morning. Its free and there will be coffee. Honestly it's a really really nice way to spend a morning and I think maybe you'd probably enjoy it?</textarea>
+        <div class="post-foot"><span id="post-count" data-count-for="post-text" data-limit="300" data-over>324 of 300 characters</span></div>
+      </div>
+    </section>
+
+    <section class="surface full" aria-labelledby="doc-title">
+      <div class="surface-head">
+        <h2 id="doc-title">Document</h2>
+        <button type="button" class="btn btn-quiet btn-sm" data-reset hidden>Reset text</button>
+      </div>
+      <p class="surface-hint">A rich-text editor with headings and a list, like the ones in online docs and wikis.</p>
+      <div class="surface-body">
+        <!-- No whitespace between the tags, as in real editors: it would end up in the text being checked. -->
+        <div class="doc" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="doc-title"><h3>Onboarding guide for new support staff</h3><p>Welcome to the team! This guide covers what to expect in you're first week and where to get help when you need it.</p><h4>Your first week</h4><ul><li>Shadow a senior agent for two days and listen in on alot of calls.</li><li>Read the help center articles that are utilized the most by customers.</li><li>Ask your team lead to set up accounts for the ticket system and the team chat.</li></ul><h4>Answering tickets</h4><p>It is recommended that you start with tickets from the shared queue. A senior agent reads each reply before it goes out, and they handles anything that involves a refund. The refund policy changed in march, the old saved replies still mention a 14 day window so please don't use them.</p><p>Customers should be responded to quickly, even when you don't have the full answer yet. Try and avoid replies that sound very cold and very unhelpful, like a single line pasted from a template. Its better to say what you're checking and when they will hear back.</p></div>
+      </div>
+    </section>
+
+    <section class="surface wide" aria-labelledby="support-title">
+      <div class="surface-head">
+        <h2 id="support-title">Support form</h2>
+        <button type="button" class="btn btn-quiet btn-sm" data-reset hidden>Reset text</button>
+      </div>
+      <p class="surface-hint">Single-line fields, as on most contact pages. There’s no send button: this form goes nowhere.</p>
+      <div class="surface-body">
+        <div class="form-grid">
+          <div>
+            <label class="field-label" for="support-name">Name</label>
+            <input class="field" id="support-name" type="text" value="Jordan Lee">
+          </div>
+          <div>
+            <label class="field-label" for="support-email">Email</label>
+            <input class="field" id="support-email" type="email" value="jordan.lee@example.com">
+          </div>
+          <div class="span">
+            <label class="field-label" for="support-subject">Subject</label>
+            <input class="field" id="support-subject" type="text" value="Recieved the wrong size, need a exchange">
+          </div>
+          <div class="span">
+            <label class="field-label" for="support-order">What did you order?</label>
+            <input class="field" id="support-order" type="text" value="Two linen shirts in medium, but i got large ones">
+          </div>
+          <div class="span">
+            <label class="field-label" for="support-help">How can we help?</label>
+            <input class="field" id="support-help" type="text" value="Can you send the medium ones instead, I allready payed for express shipping">
+          </div>
+          <div class="span">
+            <label class="field-label" for="support-time">When can we reach you?</label>
+            <input class="field" id="support-time" type="text" value="Weekday mornings, anytime before 11 is fine I think">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface narrow skipped" aria-labelledby="engraving-title">
+      <div class="surface-head">
+        <h2 id="engraving-title">A box grammarfree skips</h2>
+        <button type="button" class="btn btn-quiet btn-sm" data-reset hidden>Reset text</button>
+      </div>
+      <p class="surface-hint">This shop engraves exactly what you type, so it marked the box <code>data-grammarfree="off"</code>. grammarfree leaves it alone, mistakes and all. <a href="/start#site-owners">How site owners do this</a></p>
+      <div class="surface-body" data-grammarfree="off">
+        <label class="field-label" for="engraving">Engraving, up to two lines</label>
+        <textarea class="field" id="engraving" rows="3">Happy 40th, Dev!
+Still the worlds best at loosing keys.</textarea>
+      </div>
+    </section>
+
+    <section class="surface wide" aria-labelledby="frame-title">
+      <div class="surface-head">
+        <h2 id="frame-title">Comment box in a frame</h2>
+      </div>
+      <p class="surface-hint">Many sites load their comment boxes in a frame. grammarfree runs inside frames too.</p>
+      <div class="surface-body">
+        <iframe class="frame" src="/frame" title="Comment box"></iframe>
+      </div>
+    </section>
+
+    <aside class="surface narrow tips" aria-labelledby="tips-title">
+      <h2 id="tips-title">Things to try</h2>
+      <ul>
+        <li>Click or select an underlined word to see the fix and the reason for it.</li>
+        <li>Click the buddy in the corner of a box, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>, to open the assistant panel, then choose <strong>Fix all</strong>.</li>
+        <li>Accept a fix, then open <strong>History</strong> in the assistant panel and undo it.</li>
+        <li>Select a word that isn’t underlined to see synonyms.</li>
+        <li>Select a sentence and ask for a rewrite in your own words.</li>
+        <li>Set Goals to formal in the email, then see how the delivery suggestions change.</li>
+        <li>Turn grammarfree off for this site from the toolbar button, then on again.</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+
+<!--gf:footer-->
+</body>
+</html>

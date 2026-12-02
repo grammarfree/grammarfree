@@ -1,0 +1,244 @@
+/*
+  The timeline of a sculpture as Play runs it: one row per step, as long as the step plays, with the
+  beats (hinges folding together) laid out inside it and the step's easing curve drawn behind them.
+  Click a step to select it; press on the ruler or on an empty stretch of a row and drag to scrub
+  (arrow keys nudge the playhead, Up and Down walk the steps). Below it, the selected step's motion:
+  a preset or your own cubic-bezier, and the bounce.
+*/
+
+import { useRef } from 'preact/hooks';
+import { Button } from '../../ui/components';
+import { EASE_CURVES, type BuiltSculpt, type SculptStep, type StepEase } from '../../ui/buddy/sculpt';
+import { STEP_EASES } from '../validate';
+import { Check, Num, Row, Slider } from './fields';
+import { foldAtTime, timeAt, timelineOf } from '../playback';
+
+const EASE_LABEL: Record<(typeof STEP_EASES)[number], string> = { settle: 'Settle', in: 'Ease in', out: 'Ease out', inOut: 'Ease in-out', linear: 'Linear', pop: 'Pop' };
+const kindOf = (s: SculptStep): StepEase => s.ease ?? (s.pop ? 'pop' : 'settle');
+const samples = (curve: (t: number, f?: number) => number, n = 48) => Array.from({ length: n + 1 }, (_, i) => [i / n, curve(i / n, 0.75)] as const);
+
+interface TimelineProps {
+  built: BuiltSculpt;
+  steps: readonly SculptStep[];
+  sel: number;
+  /** `reveal`: also take the step's lines into the code editor. */
+  onSelect: (k: number, reveal: boolean) => void;
+  fold: number;
+  setFold: (t: number) => void;
+  /** The lab's transport, so the timeline can play what it shows. */
+  playing: boolean;
+  togglePlay: () => void;
+  restart: () => void;
+}
+
+const fmt = (s: number) => s.toFixed(2);
+
+export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playing, togglePlay, restart }: TimelineProps) {
+  const track = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const tl = timelineOf(built.span);
+  const total = tl.total || 1;
+  const pct = (s: number) => `${(s / total) * 100}%`;
+  const now = timeAt(tl, fold);
+  const ticks = Array.from({ length: Math.floor(tl.total) + 1 }, (_, i) => i);
+  const at = (clientX: number) => {
+    const r = track.current?.getBoundingClientRect();
+    return r && r.width ? Math.min(tl.total, Math.max(0, ((clientX - r.left) / r.width) * tl.total)) : null;
+  };
+  const scrub = (e: { clientX: number }) => {
+    const s = at(e.clientX);
+    if (s !== null) setFold(foldAtTime(tl, s));
+  };
+  /** Start a drag on `el`: it keeps the pointer until release, so the playhead follows past the edges. */
+  const grab = (e: PointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    scrub(e);
+  };
+  const nudge = (e: KeyboardEvent) => {
+    const big = e.shiftKey ? 0.25 : 0.05;
+    const to = e.key === 'ArrowLeft' ? now - big : e.key === 'ArrowRight' ? now + big : e.key === 'Home' ? 0 : e.key === 'End' ? tl.total : null;
+    if (to === null) return;
+    e.preventDefault();
+    setFold(foldAtTime(tl, to));
+  };
+  /** Up and Down walk the steps, keeping focus on the same kind of control. */
+  const walk = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    const k = Number(t.closest<HTMLElement>('[data-k]')?.dataset.k);
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || Number.isNaN(k)) return;
+    const to = Math.min(steps.length - 1, Math.max(0, k + (e.key === 'ArrowUp' ? -1 : 1)));
+    e.preventDefault();
+    if (to === k) return;
+    onSelect(to, true);
+    const kind = t.closest<HTMLElement>('[data-k]')!.dataset.kind;
+    requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>(`[data-k="${to}"][data-kind="${kind}"]`)?.focus());
+  };
+  return (
+    <div class="tl" data-testid="timeline">
+      <div class="tl-bar-top" role="group" aria-label="Timeline transport">
+        <Button size="sm" variant={playing ? 'quiet' : 'primary'} onClick={togglePlay} data-testid="tl-play">{playing ? 'Pause timeline' : 'Play timeline'}</Button>
+        <Button size="sm" onClick={restart}>Restart</Button>
+        <span class="tl-time" aria-live="off"><strong>{fmt(now)}</strong> / {fmt(tl.total)} s</span>
+      </div>
+      <div class="tl-grid" ref={grid} onKeyDown={walk}>
+        <div class="tl-corner" />
+        <div
+          class="tl-ruler"
+          ref={track}
+          role="slider"
+          tabIndex={0}
+          aria-label="Playhead"
+          aria-valuemin={0}
+          aria-valuemax={Number(fmt(tl.total))}
+          aria-valuenow={Number(fmt(now))}
+          aria-valuetext={`${fmt(now)} of ${fmt(tl.total)} seconds`}
+          onPointerDown={grab}
+          onPointerMove={(e) => e.buttons && scrub(e)}
+          onKeyDown={nudge}
+        >
+          {ticks.map((s) => (
+            <span key={s} class="tl-tick" style={{ left: pct(s) }}>{s}s</span>
+          ))}
+          <span class="tl-flag" style={{ left: pct(now) }} aria-hidden="true" />
+        </div>
+        {steps.map((st, k) => {
+          const beats = built.beats[k]!;
+          const kind = kindOf(st);
+          const pts = samples(built.curves[k]!);
+          const lo = Math.min(0, ...pts.map((p) => p[1])), hi = Math.max(1, ...pts.map((p) => p[1]));
+          return [
+            <button key={`l${k}`} type="button" class="tl-label" data-k={k} data-kind="label" aria-pressed={k === sel} data-selected={k === sel || undefined} onClick={() => onSelect(k, true)} title={st.note}>
+              <span class="ed-n">{k + 1}</span>
+              <span class="ed-item-text">{st.note}</span>
+            </button>,
+            <div key={`t${k}`} class="tl-row" onPointerDown={(e) => e.target === e.currentTarget && grab(e)} onPointerMove={(e) => e.buttons && e.target === e.currentTarget && scrub(e)}>
+              <button
+                type="button"
+                class="tl-bar"
+                data-k={k}
+                data-kind="bar"
+                data-selected={k === sel || undefined}
+                aria-pressed={k === sel}
+                aria-label={`Step ${k + 1}: ${st.note}, ${typeof kind === 'string' ? kind : 'custom curve'}, plays ${beats.length} ${beats.length === 1 ? 'beat' : 'beats'}`}
+                style={{ left: pct(tl.starts[k]!), width: pct(tl.lens[k]!) }}
+                onClick={() => onSelect(k, true)}
+              >
+                <svg class="tl-curve" viewBox={`0 ${-hi} 1 ${hi - lo}`} preserveAspectRatio="none" aria-hidden="true">
+                  <polyline points={pts.map(([x, y]) => `${x},${-y}`).join(' ')} vector-effect="non-scaling-stroke" />
+                </svg>
+                {beats.map((b, i) => (
+                  <span key={i} class="tl-beat" style={{ left: `${b.from * 100}%`, width: `${(b.to - b.from) * 100}%`, top: `${(i / beats.length) * 100}%`, height: `${100 / beats.length}%` }} />
+                ))}
+              </button>
+            </div>,
+          ];
+        })}
+        <div class="tl-head" style={{ left: `calc(var(--tl-label) + (100% - var(--tl-label)) * ${now / total})` }} aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+interface InspectorProps {
+  built: BuiltSculpt;
+  step: SculptStep;
+  k: number;
+  edit: (patch: Partial<SculptStep>, fresh?: boolean) => void;
+}
+
+/** The curve box: x is time through the step, y is how far each hinge has turned; y may leave 0..1 to overshoot. */
+const BOX = { x0: 28, w: 150, y0: 150, h: 100, size: 200 } as const;
+
+export function MotionInspector({ built, step, k, edit }: InspectorProps) {
+  const svg = useRef<SVGSVGElement>(null);
+  const kind = kindOf(step);
+  const bezier = typeof kind === 'string' ? (kind in EASE_CURVES ? EASE_CURVES[kind as keyof typeof EASE_CURVES] : null) : kind;
+  const custom = typeof kind !== 'string';
+  const pick = (name: (typeof STEP_EASES)[number]) => edit(name === 'settle' ? { ease: undefined, pop: undefined } : { ease: name, pop: undefined });
+  const setBezier = (b: readonly number[], fresh = false) => edit({ ease: [b[0]!, b[1]!, b[2]!, b[3]!], pop: undefined }, fresh);
+  const handle = (i: 0 | 1) => ({
+    onPointerDown(e: PointerEvent) {
+      if (!bezier) return;
+      e.preventDefault();
+      const el = e.currentTarget as SVGElement;
+      el.setPointerCapture(e.pointerId);
+      setBezier(bezier, true);
+    },
+    onPointerMove(e: PointerEvent) {
+      const el = e.currentTarget as SVGElement;
+      const r = svg.current?.getBoundingClientRect();
+      if (!bezier || !r || !el.hasPointerCapture(e.pointerId)) return;
+      const x = Math.min(1, Math.max(0, (((e.clientX - r.left) / r.width) * BOX.size - BOX.x0) / BOX.w));
+      const y = Math.min(2, Math.max(-1, (BOX.y0 - ((e.clientY - r.top) / r.height) * BOX.size) / BOX.h));
+      const next = [...bezier];
+      next[i * 2] = Math.round(x * 100) / 100;
+      next[i * 2 + 1] = Math.round(y * 100) / 100;
+      setBezier(next);
+    },
+  });
+  const px = (x: number) => BOX.x0 + x * BOX.w;
+  const py = (y: number) => BOX.y0 - y * BOX.h;
+  const pts = samples(built.curves[k]!, 64);
+  const bounceAuto = step.bounce === undefined;
+
+  return (
+    <div class="mi" data-testid="motion">
+      <div class="mi-plot">
+        <svg ref={svg} viewBox={`0 0 ${BOX.size} ${BOX.size}`} role="group" aria-label="Easing curve">
+          <rect x={BOX.x0} y={py(1)} width={BOX.w} height={BOX.h} class="mi-unit" />
+          <line x1={BOX.x0} x2={BOX.x0 + BOX.w} y1={py(1)} y2={py(1)} class="mi-guide" />
+          <line x1={BOX.x0} x2={BOX.x0 + BOX.w} y1={py(0)} y2={py(0)} class="mi-guide" />
+          <text x={BOX.x0 - 4} y={py(1) + 3} class="mi-tick" text-anchor="end">1</text>
+          <text x={BOX.x0 - 4} y={py(0) + 3} class="mi-tick" text-anchor="end">0</text>
+          {bezier && (
+            <g class="mi-arms">
+              <line x1={px(0)} y1={py(0)} x2={px(bezier[0]!)} y2={py(bezier[1]!)} />
+              <line x1={px(1)} y1={py(1)} x2={px(bezier[2]!)} y2={py(bezier[3]!)} />
+            </g>
+          )}
+          <polyline class="mi-curve" points={pts.map(([x, y]) => `${px(x)},${py(y)}`).join(' ')} />
+          {bezier &&
+            ([0, 1] as const).map((i) => (
+              <circle key={i} class="mi-handle" cx={px(bezier[i * 2]!)} cy={py(bezier[i * 2 + 1]!)} r="6" tabIndex={0} role="slider" aria-label={`Handle ${i + 1}`} aria-valuetext={`${bezier[i * 2]}, ${bezier[i * 2 + 1]}`} {...handle(i)} />
+            ))}
+        </svg>
+      </div>
+      <div class="mi-form">
+        <Row label="Easing">
+          <div class="ed-chips">
+            {STEP_EASES.map((n) => (
+              <button key={n} type="button" class="ed-chip ed-chip-btn" aria-pressed={kind === n} onClick={() => pick(n)}>
+                {EASE_LABEL[n]}
+              </button>
+            ))}
+            <button type="button" class="ed-chip ed-chip-btn" aria-pressed={custom} onClick={() => setBezier(bezier ?? EASE_CURVES.inOut, true)}>
+              Custom
+            </button>
+          </div>
+        </Row>
+        <Row label="Bezier">
+          {bezier ? (
+            (['x1', 'y1', 'x2', 'y2'] as const).map((n, i) => (
+              <label key={n} class="ed-pair">
+                <span>{n}</span>
+                <Num label={`Curve ${n}`} step={0.05} min={i % 2 ? -1 : 0} max={i % 2 ? 2 : 1} value={bezier[i]!} onChange={(v) => setBezier(bezier.map((b, j) => (j === i ? v : b)))} />
+              </label>
+            ))
+          ) : (
+            <span class="lab-sub">{kind === 'linear' ? 'Linear has no curve.' : 'Settle is a spring: set its bounce. Pick Custom to draw a bezier instead.'}</span>
+          )}
+        </Row>
+        {kind === 'settle' && (
+          <Row label="Bounce">
+            <Check label="Follows the fold" checked={bounceAuto} onChange={(auto) => edit({ bounce: auto ? undefined : 0.75 }, false)} />
+            <Slider label="Bounce" value={step.bounce ?? 0.75} min={0} max={1} step={0.05} onChange={(bounce) => edit({ bounce }, false)} />
+          </Row>
+        )}
+        <p class="lab-sub">
+          {built.beats[k]!.length} {built.beats[k]!.length === 1 ? 'beat' : 'beats'}, played over {built.span[k]!.toFixed(2)} {built.span[k] === 1 ? 'fold' : 'folds'}.
+          <Button size="sm" class="mi-reset" disabled={step.ease === undefined && step.bounce === undefined && !step.pop} onClick={() => edit({ ease: undefined, bounce: undefined, pop: undefined })}>Reset motion</Button>
+        </p>
+      </div>
+    </div>
+  );
+}
