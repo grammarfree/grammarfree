@@ -1,36 +1,60 @@
 name: Beta release
 
-# Automatically builds and updates the rolling `beta` pre-release zip whenever
-# extension source changes on main — runs ONLY on public repos ($0 Actions cost).
+# `pnpm beta` (scripts/beta.mjs) tags main as vX.Y.Z-beta.N. That tag starts this workflow, which:
+#   1. builds the zip with version_name X.Y.Z-beta.N (wxt.config.ts reads GF_VERSION_NAME),
+#   2. publishes it as its own pre-release, which is never changed again,
+#   3. points the rolling `beta` release, the download link /start uses, at the same zip.
+# Store releases are plain vX.Y.Z tags and go through release.yml instead.
 on:
   push:
-    branches: [main]
-    paths:
-      - 'entrypoints/**'
-      - 'src/**'
-      - 'public/**'
-      - 'wxt.config.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'CHANGELOG.md'
-  workflow_dispatch:
+    tags: ['v*.*.*-beta.*']
 
 permissions:
   contents: write
 
-concurrency:
-  group: beta-release
-  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  beta:
-    if: github.event.repository.private == false
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # Per tag, so betas cut close together never cancel each other's builds.
+    concurrency:
+      group: beta-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Check the tag
+        id: tag
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-beta\.([1-9][0-9]*)$ ]]; then
+            echo "::error::Tag '$TAG' is not vX.Y.Z-beta.N. Cut betas with pnpm beta."
+            exit 1
+          fi
+          if [ "${BASH_REMATCH[1]}" != "$version" ]; then
+            echo "::error::Tag '$TAG' is a beta of ${BASH_REMATCH[1]}, but package.json at that commit says $version."
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag '$TAG' points at $GITHUB_SHA, which is not on main."
+            exit 1
+          fi
+          # The previous beta of any version, for "changes since" in the notes.
+          prev=$(git tag --list 'v*.*.*-beta.*' --sort=-v:refname --merged "$GITHUB_SHA" | grep -vx "$TAG" | head -1 || true)
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+
       - uses: jdx/mise-action@v5
       - name: Cache pnpm store
         uses: actions/cache@v4
@@ -39,53 +63,118 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm zip
-      - name: Publish rolling beta zip with human-readable notes
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - name: Build the zip
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GF_VERSION_NAME: ${{ steps.tag.outputs.name }}
         run: |
-          version=$(node -p "require('./package.json').version")
-          short_sha=$(git rev-parse --short HEAD)
-          src_zip=".output/grammarfree-${version}-chrome.zip"
-          beta_zip=".output/grammarfree-beta-chrome.zip"
-          cp "$src_zip" "$beta_zip"
+          pnpm zip
+          zip=".output/grammarfree-$GF_VERSION_NAME-chrome.zip"
+          test -f "$zip"
+          test "$(unzip -p "$zip" manifest.json | jq -r .version_name)" = "$GF_VERSION_NAME"
 
-          # Extract human-readable beta highlights from CHANGELOG.md (falls back to recent feat/fix commits).
-          SHORT_SHA="$short_sha" VERSION="$version" node --input-type=module -e '
+      - name: Write the notes
+        env:
+          NAME: ${{ steps.tag.outputs.name }}
+          PREV: ${{ steps.tag.outputs.prev }}
+        run: |
+          : > .output/notes.md
+          # The first beta of a version opens with CHANGELOG.md's Unreleased section: everything
+          # that version adds.
+          if [[ "$PREV" != "v${NAME%-beta.*}-beta."* ]]; then node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
-            import { execSync } from "node:child_process";
-            const changelog = readFileSync("CHANGELOG.md", "utf8");
-            const m = changelog.match(/## \[beta\][^\n]*\n([\s\S]*?)(?=\n## \[|\n\[beta\]:|$)/i);
-            let highlights = m ? m[1].trim() : "";
-            if (!highlights) {
-              const raw = execSync("git log -n 8 --pretty=format:%s", { encoding: "utf8" }).split("\n");
-              highlights = raw
-                .filter((s) => /^(feat|fix|perf)(\([^)]+\))?:/.test(s))
-                .map((s) => {
-                  const clean = s.replace(/^(feat|fix|perf)(\([^)]+\))?:\s*/i, "");
-                  return "- " + clean.charAt(0).toUpperCase() + clean.slice(1);
-                })
-                .join("\n");
-            }
-            const body = [
-              highlights,
-              "",
-              "### Install unpacked in Chrome",
-              "1. Download `grammarfree-beta-chrome.zip` below and unzip it.",
-              "2. Open `chrome://extensions` and turn on **Developer mode** (top right).",
-              "3. Click **Load unpacked** (top left) and select the unzipped folder.",
-              "",
-              `Build \`${process.env.SHORT_SHA}\` (manifest \`v${process.env.VERSION}\`) · [Visual install guide](https://grammarfree.co/start#github-release) · [Full changelog](https://grammarfree.co/changelog)`,
-            ].join("\n");
-            writeFileSync("/tmp/beta-notes.md", body);
-          '
-
-          git tag -f beta HEAD
-          git push origin refs/tags/beta --force
-          if gh release view beta > /dev/null 2>&1; then
-            gh release edit beta --title "Beta (latest from main)" --notes-file /tmp/beta-notes.md --prerelease
-            gh release upload beta "$beta_zip" "$src_zip" --clobber
-          else
-            gh release create beta "$beta_zip" "$src_zip" --title "Beta (latest from main)" --notes-file /tmp/beta-notes.md --prerelease
+            const md = readFileSync("CHANGELOG.md", "utf8");
+            const m = md.match(/^## \[Unreleased\][^\n]*\n([\s\S]*?)(?=^## \[|^\[[^\]]+\]:|(?![\s\S]))/im);
+            writeFileSync(".output/notes.md", m ? m[1].trim() + "\n\n" : "");
+          '; fi
+          # Every beta after the first lists the pull requests merged since the previous one.
+          if [ -n "$PREV" ]; then
+            gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" -f previous_tag_name="$PREV" --jq .body >> .output/notes.md
+            echo >> .output/notes.md
           fi
+          cat >> .output/notes.md <<EOF
+          ### Install
+          1. Download \`grammarfree-$NAME-chrome.zip\` below and unzip it into a folder you keep.
+          2. Open \`chrome://extensions\`, turn on **Developer mode**, click **Load unpacked** and pick that folder.
+          3. Updating from an older beta: unzip over the same folder, then press reload on grammarfree's card.
+          EOF
+
+      - name: Publish the beta
+        env:
+          NAME: ${{ steps.tag.outputs.name }}
+        run: |
+          zip="grammarfree-$NAME-chrome.zip"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" ".output/$zip" --verify-tag --prerelease --latest=false \
+              --title "grammarfree $NAME" --notes-file .output/notes.md
+          elif gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$zip"; then
+            # A published beta never changes. A re-run leaves its zip and notes alone.
+            echo "::notice::$TAG is already published; its zip is left as it was."
+          else
+            gh release upload "$TAG" ".output/$zip"
+          fi
+
+  # Points the rolling `beta` release, the fixed download link on /start, at the newest
+  # published beta. It looks that up rather than using this run's tag: GitHub keeps only one
+  # queued run per concurrency group, so the run that survives may not be the newest tag's.
+  promote:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: beta-download
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Point the beta download at the newest beta
+        run: |
+          target=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*$' | sort -V | tail -1)
+          if [ -z "$target" ]; then echo "::error::No published beta found."; exit 1; fi
+          name="${target#v}"
+          echo "Newest published beta: $target"
+
+          # What the download serves now. Any error other than "no such release" stops here, so
+          # a failed read can never move the link backwards.
+          served=""
+          if assets=$(gh release view beta --json assets --jq '.assets[].name' 2> "$RUNNER_TEMP/err"); then
+            if grep -qx grammarfree-beta-chrome.zip <<< "$assets"; then
+              gh release download beta -p grammarfree-beta-chrome.zip -D "$RUNNER_TEMP/current"
+              served=$(unzip -p "$RUNNER_TEMP/current/grammarfree-beta-chrome.zip" manifest.json | jq -r '.version_name // .version')
+              test -n "$served"
+            fi
+          elif ! grep -qi 'not found' "$RUNNER_TEMP/err"; then
+            cat "$RUNNER_TEMP/err" >&2
+            exit 1
+          fi
+          if [ "$served" = "$name" ]; then
+            echo "::notice::The beta download already serves $name."
+            exit 0
+          fi
+          if [ -n "$served" ] && [ "$(printf '%s\n%s\n' "$served" "$name" | sort -V | tail -1)" != "$name" ]; then
+            echo "::notice::The beta download serves $served, newer than $name. Left as it is."
+            exit 0
+          fi
+
+          # The zip as published on the numbered release, so the download is the same file.
+          gh release download "$target" -p "grammarfree-$name-chrome.zip" -D "$RUNNER_TEMP/next"
+          cp "$RUNNER_TEMP/next/grammarfree-$name-chrome.zip" "$RUNNER_TEMP/grammarfree-beta-chrome.zip"
+          git fetch --no-tags origin "refs/tags/$target:refs/tags/$target"
+          git tag -f beta "refs/tags/$target^{commit}"
+          git push -f origin refs/tags/beta
+          notes="The newest beta, always at the same download link. This is [grammarfree $name](https://github.com/$GH_REPO/releases/tag/$target); its notes list what changed."
+          if gh release view beta > /dev/null 2>&1; then
+            gh release edit beta --title "Beta download (now $name)" --notes "$notes" --prerelease --latest=false
+            for asset in $(gh release view beta --json assets --jq '.assets[].name'); do
+              if [ "$asset" != grammarfree-beta-chrome.zip ]; then gh release delete-asset beta "$asset" --yes; fi
+            done
+          else
+            gh release create beta --title "Beta download (now $name)" --notes "$notes" --prerelease --latest=false
+          fi
+          gh release upload beta "$RUNNER_TEMP/grammarfree-beta-chrome.zip" --clobber

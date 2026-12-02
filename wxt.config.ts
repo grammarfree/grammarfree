@@ -1,5 +1,17 @@
+import { readFileSync } from 'node:fs';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'wxt';
+
+// Beta builds are cut from a tag such as v0.1.0-beta.3 (scripts/beta.mjs, beta-release.yml), which
+// sets GF_VERSION_NAME to 0.1.0-beta.3. The manifest's `version` stays package.json's 0.1.0, which is
+// all Chrome accepts there; `version_name` carries the beta number, and chrome://extensions shows it.
+const versionName = process.env.GF_VERSION_NAME?.trim() || undefined;
+if (versionName) {
+  const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+  if (!new RegExp(`^${version.replaceAll('.', '\\.')}-beta\\.[1-9]\\d*$`).test(versionName)) {
+    throw new Error(`GF_VERSION_NAME must be package.json's ${version} plus -beta.N, not "${versionName}"`);
+  }
+}
 
 export default defineConfig({
   srcDir: '.',
@@ -22,8 +34,11 @@ export default defineConfig({
       });
     },
   },
+  // Store builds keep grammarfree-0.1.0-chrome.zip (pnpm submit reads that name); a beta is grammarfree-0.1.0-beta.3-chrome.zip.
+  zip: { artifactTemplate: '{{name}}-{{versionName}}-{{browser}}.zip' },
   manifest: {
     name: 'grammarfree',
+    ...(versionName ? { version_name: versionName } : {}),
     description: 'Grammar, clarity and tone suggestions from the AI you choose. No account, no server.',
     // alarms: wake the toolbar button when a pause ends; contextMenus: right-click "Check with grammarfree".
     permissions: ['storage', 'activeTab', 'alarms', 'contextMenus'],

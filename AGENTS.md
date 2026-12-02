@@ -85,4 +85,6 @@ Read docs/decisions/README.md before changing architecture, data, auth or releas
 
 ## Release
 
-Published extension: set the version with `pnpm version`, then push a matching `vX.Y.Z` tag. `release.yml` builds the zip, attaches it to a GitHub Release and submits it to the Chrome Web Store (docs/distribution.md).
+- Beta: `pnpm beta` tags origin/main as `vX.Y.Z-beta.N` (X.Y.Z from `package.json`) and pushes only that tag. `beta-release.yml` builds it with `GF_VERSION_NAME`, publishes it as its own pre-release and points the `beta` download that /start links to at it. Pushing a tag needs the owner's go-ahead.
+- Stable: set the version with `pnpm version`, then push a matching `vX.Y.Z` tag. `release.yml` builds the zip, attaches it to a GitHub Release and submits it to the Chrome Web Store. After a stable release, raise `package.json` in a pull request before the next beta.
+- Details in docs/distribution.md; the reasons in docs/decisions/0006-numbered-betas.md.
