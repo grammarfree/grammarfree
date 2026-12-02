@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <title>Get started: grammarfree</title>
-<meta name="description" content="Install grammarfree from the Chrome Web Store or GitHub Releases, connect an optional AI, and start writing.">
+<meta name="description" content="Download the grammarfree beta, load it in Chrome, optionally connect your favorite AI, and start writing.">
 <!--gf:head-->
 </head>
 <body>
@@ -22,142 +22,211 @@
     <h2>On this page</h2>
     <ul>
       <li><a href="#install">Install grammarfree</a></li>
-      <li><a href="#chatgpt">Continue with ChatGPT</a></li>
-      <li><a href="#gemini">Or connect Gemini</a></li>
-      <li><a href="#pin">Pin it to the toolbar</a></li>
+      <li><a href="#other-providers">Connect an AI</a></li>
+      <li><a href="#pin">Pin to toolbar</a></li>
       <li><a href="#writing">Start writing</a></li>
-      <li><a href="#other-providers">Other AI providers</a></li>
-      <li><a href="#turn-off">Turn it off on a site</a></li>
-      <li><a href="#limits">Provider limits</a></li>
+      <li><a href="#turn-off">Pause on a site</a></li>
     </ul>
   </nav>
 
   <div class="prose">
-    <aside class="callout callout-tip" aria-label="Try local checks first">
-      <span class="callout-icon" aria-hidden="true">✓</span>
-      <div><strong>Try local checks first</strong><p>Harper works offline right after install — no account or API key required. Add an AI provider later for rewrites and tone tips.</p></div>
+    <aside class="callout callout-tip" aria-label="No AI required to start">
+      <span class="callout-icon" aria-hidden="true"></span>
+      <div><strong>Works offline out of the box</strong><p>Harper checks spelling and grammar on your device with no account or API key. Connect an AI only if you want rewrites and tone tips.</p></div>
     </aside>
 
     <ol class="steps">
       <li>
         <h2 id="install">Install grammarfree</h2>
-        <div class="store-note" data-store="pending">
-          <p><strong>Public beta:</strong> Chrome Web Store review is in progress. Grab the latest unpacked build straight from <a href="https://github.com/grammarfree/grammarfree/releases">GitHub Releases</a>:</p>
+        <div class="download-bar" data-store="pending" id="github-release">
+          <div class="download-copy">
+            <strong>Public beta · Chrome MV3</strong>
+            <span>Chrome Web Store review is in progress. Grab the latest unpacked build directly:</span>
+          </div>
+          <div class="download-actions">
+            <a class="btn btn-primary btn-sm" href="https://github.com/grammarfree/grammarfree/releases/download/beta/grammarfree-beta-chrome.zip">Download beta zip</a>
+            <a class="btn btn-quiet btn-sm" href="https://github.com/grammarfree/grammarfree/releases/tag/beta">Release notes</a>
+          </div>
         </div>
         <p data-store="live" hidden><a class="btn btn-primary" href="/start#install" data-install>Add grammarfree from the Chrome Web Store</a></p>
 
-        <h3 id="github-release">Install from GitHub Releases (unpacked)</h3>
         <ol>
-          <li>Download the latest <code>grammarfree-*-chrome.zip</code> from <a href="https://github.com/grammarfree/grammarfree/releases/latest">GitHub Releases</a> and unzip it into a folder you keep (don’t delete the folder after loading).</li>
+          <li>Unzip <code>grammarfree-beta-chrome.zip</code> into a folder you keep (don’t delete it after loading).</li>
         </ol>
         <figure class="doc-shot">
           <div class="shot-frame"><img src="/images/install-download.png" alt="Download grammarfree-chrome.zip from GitHub Releases and unzip it to a folder containing manifest.json" width="920" height="300"></div>
-          <figcaption>Unzip the downloaded release once and keep the extracted folder somewhere tidy like Applications or Documents.</figcaption>
         </figure>
 
         <ol start="2">
-          <li>Open <code>chrome://extensions</code> in Chrome and turn on <strong>Developer mode</strong> in the top right.</li>
-          <li>Click <strong>Load unpacked</strong> in the top left and select the unzipped <code>grammarfree-chrome</code> folder.</li>
+          <li>Open <code>chrome://extensions</code> and switch on <strong>Developer mode</strong> (top right).</li>
+          <li>Click <strong>Load unpacked</strong> (top left) and select the unzipped folder.</li>
         </ol>
         <figure class="doc-shot">
           <div class="shot-frame"><img src="/images/install-extensions.png" alt="Chrome extensions page showing step 1 Developer mode toggle on in the top right and step 2 Load unpacked button in the top left with grammarfree loaded below" width="920" height="460" loading="lazy"></div>
-          <figcaption>Flip on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and choose the unzipped folder. grammarfree opens its welcome tab right away.</figcaption>
+          <figcaption>To update later, replace the folder contents and click the reload arrow on grammarfree’s card.</figcaption>
         </figure>
-
-        <p class="note"><strong>Updating later:</strong> When a new release ships, grammarfree shows a quiet notice in its toolbar menu and Settings. Replace the folder contents and click the reload arrow on grammarfree’s card in <code>chrome://extensions</code>.</p>
       </li>
 
       <li>
-        <h2 id="chatgpt">Continue with ChatGPT</h2>
-        <p>The fastest way to add AI suggestions if you already have a ChatGPT account — uses your existing plan with no API key.</p>
-        <ol>
-          <li>On the welcome tab (or in <strong>Settings → Connect an AI</strong>), select <strong>ChatGPT</strong> and choose <strong>Continue with ChatGPT</strong>.</li>
-          <li>Sign in and approve grammarfree in the tab that opens. The tab closes automatically once connected.</li>
-        </ol>
+        <h2 id="other-providers">Connect an AI <span class="step-opt">optional</span></h2>
+        <p>Pick whichever provider you already use — click a tab below for its quick setup:</p>
+
+        <div class="provider-switcher" data-provider-tabs>
+          <div class="provider-tabs" role="tablist" aria-label="Choose an AI provider">
+            <button type="button" class="provider-tab" role="tab" data-tab="chatgpt" aria-controls="chatgpt" aria-selected="true">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#10a37f"/><path d="M12 6.4c1.5 0 2.8.8 3.5 2.1a3.7 3.7 0 0 1 2.2 4.6 3.7 3.7 0 0 1-1.9 4.2 3.7 3.7 0 0 1-4.8.4 3.7 3.7 0 0 1-4.7-1.6 3.7 3.7 0 0 1 .4-4.8 3.7 3.7 0 0 1 1.7-4.3c.7-.4 1.6-.6 2.6-.6h1z" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="#fff"/></svg>
+              <span>ChatGPT</span>
+              <em class="tab-tag">Easiest</em>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="gemini" aria-controls="gemini" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#4285f4"/><path d="M12 5.2c.5 3.7 3.1 6.3 6.8 6.8-3.7.5-6.3 3.1-6.8 6.8-.5-3.7-3.1-6.3-6.8-6.8 3.7-.5 6.3-3.1 6.8-6.8Z" fill="#fff"/></svg>
+              <span>Gemini</span>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="anthropic" aria-controls="anthropic" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#d97757"/><path d="M13.6 7h2.1l3.6 10h-2.1l-.7-2.2h-3.7L12 17H9.9l3.7-10Zm-.1 6h2.4l-1.2-3.7L13.5 13ZM7.2 7h2L6.9 17h-2L7.2 7Z" fill="#fff"/></svg>
+              <span>Claude</span>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="chrome-ai" aria-controls="chrome-ai" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1a73e8"/><circle cx="12" cy="12" r="6.2" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#fff"/><path d="M12 9.6h5.8M9.9 13.2 7 8.2M14.1 13.2l-2.9 5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+              <span>Chrome AI</span>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="ollama" aria-controls="ollama" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#2b2a22"/><path d="M8.5 7.5c0-1.2 1-2 1.8-1l.9 1.6h1.6l.9-1.6c.8-1 1.8-.2 1.8 1v3.8c1 .7 1.5 1.8 1.5 3.1 0 2.3-2.2 4.1-5 4.1s-5-1.8-5-4.1c0-1.3.5-2.4 1.5-3.1V7.5Z" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10.2" cy="13.2" r=".9" fill="#fff"/><circle cx="13.8" cy="13.2" r=".9" fill="#fff"/></svg>
+              <span>Ollama</span>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="lm-studio" aria-controls="lm-studio" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#5c4dff"/><path d="M6.5 9.2 12 6l5.5 3.2v5.6L12 18l-5.5-3.2V9.2Z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12v6M12 12l5.5-2.8M12 12 6.5 9.2" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+              <span>LM Studio</span>
+            </button>
+            <button type="button" class="provider-tab" role="tab" data-tab="openai-compatible" aria-controls="openai-compatible" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#4f566b"/><path d="M9.5 8.5v3M14.5 8.5v3M8 11.5h8v1.3a4 4 0 0 1-8 0v-1.3ZM12 16.8V19" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>OpenAI / API</span>
+            </button>
+          </div>
+
+          <section class="provider-panel" id="chatgpt" role="tabpanel">
+            <div class="provider-panel-head">
+              <strong>Continue with ChatGPT</strong>
+              <span class="provider-pill-meta">Uses your ChatGPT plan · No API key</span>
+            </div>
+            <ol>
+              <li>Open grammarfree’s welcome tab or <strong>Settings → Connect an AI</strong> and pick <strong>ChatGPT</strong>.</li>
+              <li>Click <strong>Continue with ChatGPT</strong>, sign in, and approve. The tab closes automatically once connected.</li>
+            </ol>
+            <p class="note">Some team/enterprise workspaces disable browser sign-in — pick Gemini, Claude, or an API key if OpenAI declines it.</p>
+          </section>
+
+          <section class="provider-panel" id="gemini" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>Google Gemini</strong>
+              <span class="provider-pill-meta">Free API key · No card needed</span>
+            </div>
+            <ol>
+              <li>Open <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> and click <strong>Create API key</strong>.</li>
+              <li>Paste the key into the <strong>Google Gemini</strong> card in Settings and click <strong>Test connection</strong>.</li>
+              <li>Click <strong>Allow</strong> when Chrome asks to reach <code>generativelanguage.googleapis.com</code>.</li>
+            </ol>
+            <p class="note">Keys stay in Chrome on your machine. Free-tier Gemini requests may be used by Google to improve its products; use a paid key or local AI for sensitive drafts.</p>
+          </section>
+
+          <section class="provider-panel" id="anthropic" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>Anthropic (Claude)</strong>
+              <span class="provider-pill-meta">API key · Billed to your Anthropic account</span>
+            </div>
+            <ol>
+              <li>Create an API key at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com/settings/keys</a>.</li>
+              <li>Select <strong>Claude</strong> in Settings, paste your key, and click <strong>Test connection</strong>.</li>
+            </ol>
+          </section>
+
+          <section class="provider-panel" id="chrome-ai" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>Chrome built-in AI</strong>
+              <span class="provider-pill-meta">100% on-device · Free · No key</span>
+            </div>
+            <ol>
+              <li>Select <strong>Chrome built-in AI</strong> in Settings and click <strong>Test connection</strong>.</li>
+              <li>Runs Gemini Nano locally inside recent desktop Chrome builds on supported hardware — nothing leaves your computer.</li>
+            </ol>
+          </section>
+
+          <section class="provider-panel" id="ollama" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>Ollama</strong>
+              <span class="provider-pill-meta">100% local · Open models</span>
+            </div>
+            <ol>
+              <li>Install <a href="https://ollama.com/">Ollama</a>, pull a model, and allow Chrome extension origins:</li>
+            </ol>
+            <pre><code>ollama pull llama3.2
+OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre>
+            <p class="note">Using the Ollama Mac app? Run <code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</code> once and restart Ollama, then pick <strong>Ollama</strong> under <strong>Other ways to connect</strong> (<code>http://localhost:11434</code>).</p>
+          </section>
+
+          <section class="provider-panel" id="lm-studio" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>LM Studio</strong>
+              <span class="provider-pill-meta">100% local · Desktop app</span>
+            </div>
+            <ol>
+              <li>Load a model in <a href="https://lmstudio.ai/">LM Studio</a> and enable its local server + <strong>CORS</strong> in server settings.</li>
+              <li>Pick <strong>LM Studio</strong> under <strong>Other ways to connect</strong> (<code>http://localhost:1234/v1</code>) and click <strong>Refresh models</strong>.</li>
+            </ol>
+          </section>
+
+          <section class="provider-panel" id="openai-compatible" role="tabpanel" hidden>
+            <div class="provider-panel-head">
+              <strong>OpenAI &amp; compatible APIs</strong>
+              <span class="provider-pill-meta">OpenAI · OpenRouter · Groq · Together</span>
+            </div>
+            <ol>
+              <li>Open <strong>Other ways to connect → OpenAI-compatible</strong>, paste your key, and set a base URL:</li>
+            </ol>
+            <ul>
+              <li>OpenAI: <code>https://api.openai.com/v1</code></li>
+              <li>OpenRouter: <code>https://openrouter.ai/api/v1</code></li>
+              <li>Groq: <code>https://api.groq.com/openai/v1</code></li>
+              <li>Together: <code>https://api.together.xyz/v1</code></li>
+            </ul>
+          </section>
+        </div>
+
         <figure class="doc-shot">
           <div class="shot-frame"><img src="/images/settings.png" alt="grammarfree Settings showing AI provider cards for ChatGPT, Google Gemini, Chrome built-in AI, and Claude" width="940" height="610" loading="lazy"></div>
-          <figcaption>Pick any AI provider in Settings — or skip AI completely and keep using offline Harper checks.</figcaption>
+          <figcaption>Switch providers anytime in Settings — each provider’s key and model stays saved separately.</figcaption>
         </figure>
-        <p class="note">Not every ChatGPT workspace supports browser sign-in. If OpenAI declines it, pick Gemini, Claude, or an API key under <strong>Other ways to connect</strong>.</p>
       </li>
 
       <li>
-        <h2 id="gemini">Or connect Gemini</h2>
-        <p>Want a free API key instead? Google AI Studio provides one in a minute with no card required.</p>
-        <ol>
-          <li>Open <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>, sign in with Google, and choose <strong>Create API key</strong>.</li>
-          <li>Copy the key and paste it into the <strong>Google Gemini</strong> card in grammarfree’s welcome tab or Settings.</li>
-          <li>Choose <strong>Test connection</strong> and click <strong>Allow</strong> if Chrome asks for permission to reach <code>generativelanguage.googleapis.com</code>.</li>
-        </ol>
-        <p class="note">Your key stays in Chrome on this computer and is sent only to Google. For fully private writing, use a paid key or <a href="#other-providers">an on-device AI</a>.</p>
-      </li>
-
-      <li>
-        <h2 id="pin">Pin it to the toolbar</h2>
-        <p>Click the puzzle-piece <strong>Extensions</strong> button to the right of Chrome’s address bar, then click the pin beside <strong>grammarfree</strong>.</p>
+        <h2 id="pin">Pin to toolbar</h2>
+        <p>Click Chrome’s puzzle-piece <strong>Extensions</strong> icon, then pin <strong>grammarfree</strong> so you can pause a site or open Settings in one click.</p>
         <figure class="doc-shot">
           <div class="shot-frame"><img src="/images/install-pin.png" alt="Chrome toolbar showing step 1 clicking the Extensions puzzle icon and step 2 clicking the pin next to grammarfree" width="920" height="290" loading="lazy"></div>
-          <figcaption>Pinning keeps the grammarfree menu one click away for pausing a site, switching writing styles, or opening Settings.</figcaption>
         </figure>
       </li>
 
       <li>
         <h2 id="writing">Start writing</h2>
-        <p>Click into any text box and type. Spelling and grammar underlines appear immediately; AI suggestions arrive a moment after you pause.</p>
+        <p>Click into any text box and type. Spelling and grammar underline immediately; optional AI suggestions follow when you pause.</p>
         <figure class="doc-shot">
           <div class="shot-frame"><img src="/images/suggestion-card.png" alt="Inline grammarfree suggestion card showing a spelling fix over a short note with the buddy in the corner" width="560" height="390" loading="lazy"></div>
-          <figcaption>Click any underlined word for its diff card, accept with one click, or click the corner buddy to open the assistant panel.</figcaption>
         </figure>
         <ul>
-          <li>Click an underlined phrase to inspect and accept the fix, or press <kbd>Esc</kbd> to dismiss.</li>
-          <li>Click the buddy — or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on Mac) — to open Review, Rewrite, and Insights.</li>
-          <li>Select any sentence to rewrite just that part, or double-click a single word for synonyms.</li>
-          <li>Customize the keyboard shortcut anytime at <code>chrome://extensions/shortcuts</code>.</li>
+          <li>Click any underlined phrase to accept or dismiss, or press <kbd>Esc</kbd> to keep typing.</li>
+          <li>Click the corner buddy — or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on Mac) — for Review, Rewrite, and Insights.</li>
+          <li>Practice right now in <a href="/try">Try it</a> or draft locally in <a href="/notes">Notes</a>.</li>
         </ul>
-        <p>Try everything out on the sample email, post, and doc in <a href="/try">Try it</a>.</p>
       </li>
     </ol>
 
     <div class="after-steps">
-      <h2 id="other-providers">Other AI providers</h2>
-      <p>Switch providers anytime in <strong>Settings → Connect an AI</strong>. grammarfree remembers each provider’s key and model separately.</p>
-
-      <h3 id="chrome-ai">Chrome built-in AI</h3>
-      <p>Runs Gemini Nano directly inside Chrome — no API key, and your writing never leaves your computer. Supported on recent desktop Chrome builds with compatible hardware.</p>
-
-      <h3 id="ollama">Ollama</h3>
-      <p>Run open models locally. Install <a href="https://ollama.com/">Ollama</a>, pull a model, and allow Chrome extension origins:</p>
-      <pre><code>ollama pull llama3.2
-OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre>
-      <p>If you use the Ollama desktop app on macOS, run this once and restart Ollama:</p>
-      <pre><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</code></pre>
-      <p>Then pick <strong>Ollama</strong> under <strong>Other ways to connect</strong> (defaults to <code>http://localhost:11434</code> and <code>llama3.2</code>).</p>
-
-      <h3 id="lm-studio">LM Studio</h3>
-      <p>Load a model in <a href="https://lmstudio.ai/">LM Studio</a>, enable its local server and CORS in server settings, pick <strong>LM Studio</strong> (<code>http://localhost:1234/v1</code>), and click <strong>Refresh models</strong>.</p>
-
-      <h3 id="openai-compatible">OpenAI and compatible services</h3>
-      <p>Works with OpenAI API keys as well as OpenRouter, Groq, and Together. Paste your API key, set the base URL, and pick a model:</p>
-      <ul>
-        <li>OpenAI: <code>https://api.openai.com/v1</code></li>
-        <li>OpenRouter: <code>https://openrouter.ai/api/v1</code></li>
-        <li>Groq: <code>https://api.groq.com/openai/v1</code></li>
-        <li>Together: <code>https://api.together.xyz/v1</code></li>
-      </ul>
-
-      <h3 id="anthropic">Anthropic (Claude)</h3>
-      <p>Create a key at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com/settings/keys</a> and paste it into the <strong>Claude</strong> card in Settings.</p>
-
-      <h2 id="turn-off">Turn it off on a site</h2>
-      <p>Click the grammarfree toolbar icon on any site and toggle off <strong>Check writing on</strong> that site. Manage every paused site in <strong>Settings → Where it runs</strong>.</p>
+      <h2 id="turn-off">Pause on a site</h2>
+      <p>Click the grammarfree toolbar icon and toggle off checking for the current site, or manage paused sites in <strong>Settings → Where it runs</strong>.</p>
       <h3 id="site-owners">For site owners</h3>
-      <p>grammarfree skips fields inside <code>data-grammarfree="off"</code>, as well as <code>spellcheck="false"</code>, <code>data-gramm="false"</code>, read-only, disabled, password, email, and search fields.</p>
-      <pre><code>&lt;div data-grammarfree="off"&gt;
-  &lt;textarea name="code"&gt;&lt;/textarea&gt;
-&lt;/div&gt;</code></pre>
-
+      <p>Mark any element <code>data-grammarfree="off"</code> (or <code>spellcheck="false"</code>) to skip checking inside it. Password, email, search, and autofill fields are skipped automatically.</p>
       <h2 id="limits">Provider limits</h2>
-      <p>grammarfree batches paragraphs, caches recently checked text, and spaces requests so you stay well within provider limits. If a provider still rate-limits you, the assistant panel shows when AI resumes while offline Harper checks keep running uninterrupted. See <a href="/privacy#third-parties">the privacy policy</a> for third-party provider terms.</p>
+      <p>grammarfree batches paragraphs and caches checked text to stay inside provider limits. If a provider still rate-limits requests, offline Harper checks keep working uninterrupted. See <a href="/privacy#third-parties">Privacy</a> for provider terms.</p>
     </div>
   </div>
 
@@ -171,13 +240,10 @@ OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre>
   <h2>On this page</h2>
   <ul>
     <li><a href="#install">Install grammarfree</a></li>
-    <li><a href="#chatgpt">Continue with ChatGPT</a></li>
-    <li><a href="#gemini">Or connect Gemini</a></li>
-    <li><a href="#pin">Pin it to the toolbar</a></li>
+    <li><a href="#other-providers">Connect an AI</a></li>
+    <li><a href="#pin">Pin to toolbar</a></li>
     <li><a href="#writing">Start writing</a></li>
-    <li><a href="#other-providers">Other AI providers</a></li>
-    <li><a href="#turn-off">Turn it off on a site</a></li>
-    <li><a href="#limits">Provider limits</a></li>
+    <li><a href="#turn-off">Pause on a site</a></li>
   </ul>
 </nav>
 </main><!--gf:footer-->

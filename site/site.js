@@ -583,3 +583,33 @@ if (docsButton && docsLinks) {
   narrow.addEventListener('change', syncDocsMenu);
   syncDocsMenu();
 }
+
+// /start: branded AI provider tab switcher with deep-link hash support (#chatgpt, #gemini, #ollama, etc.).
+for (const switcher of document.querySelectorAll('[data-provider-tabs]')) {
+  const tabs = [...switcher.querySelectorAll('[role="tab"]')];
+  const panels = [...switcher.querySelectorAll('[role="tabpanel"]')];
+  function selectTab(id, focus = false) {
+    const target = tabs.find((t) => t.dataset.tab === id) ?? tabs[0];
+    if (!target) return;
+    for (const t of tabs) t.setAttribute('aria-selected', String(t === target));
+    for (const p of panels) p.hidden = p.id !== target.dataset.tab;
+    if (focus) target.focus();
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+    tab.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(tab);
+      if (e.key === 'ArrowRight') { e.preventDefault(); selectTab(tabs[(i + 1) % tabs.length].dataset.tab, true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab(tabs[(i - 1 + tabs.length) % tabs.length].dataset.tab, true); }
+    });
+  }
+  function syncHash() {
+    const id = location.hash.slice(1);
+    if (id && panels.some((p) => p.id === id)) {
+      selectTab(id);
+      switcher.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  addEventListener('hashchange', syncHash);
+  syncHash();
+}
