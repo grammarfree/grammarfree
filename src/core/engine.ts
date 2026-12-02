@@ -1,5 +1,5 @@
-import { providerRevision } from './storage';
-import { createProvider, mayContact, notAllowed, ProviderError } from './providers';
+import { isProviderConfigured, providerRevision } from './storage';
+import { createProvider, mayContact, notAllowed, ProviderError, PROVIDERS } from './providers';
 import {
   CHECK_SCHEMA, SYNONYM_SCHEMA, TONE_PROMPT, TONE_SCHEMA,
   checkSystemPrompt, checkUserPrompt, cleanRewrite, composePrompt, invalidReply, extractJson, hashId, parseCheck, rewritePrompt,
@@ -100,7 +100,7 @@ export class Engine {
     return JSON.stringify([await providerRevision(s.provider), s.dialect, goals, s.categories, s.strictness, s.writingHelpers]);
   }
 
-  private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>): Promise<T> {
+  private async callOne<T>(s: Settings, fn: (p: Provider) => Promise<T>): Promise<T> {
     const key = await providerRevision(s.provider, false);
     if (!(await mayContact(s.provider))) throw notAllowed(s.provider);
     for (const [id, entry] of this.limiters) {
@@ -119,6 +119,27 @@ export class Engine {
       }
     } finally {
       entry.active--;
+    }
+  }
+
+  private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>, { failover = true } = {}): Promise<T> {
+    try {
+      return await this.callOne(s, fn);
+    } catch (primaryErr) {
+      if (!failover || (primaryErr instanceof DOMException && primaryErr.name === 'AbortError')) throw primaryErr;
+      const backups = s.fallbackProviders ?? [];
+      for (const kind of backups) {
+        if (kind === s.provider.kind) continue;
+        const defaults = PROVIDERS[kind];
+        const cfg = s.savedProviders?.[kind] ?? (defaults ? { kind, baseUrl: defaults.baseUrl, model: defaults.model } : undefined);
+        if (!isProviderConfigured(cfg)) continue;
+        try {
+          return await this.callOne({ ...s, provider: cfg! }, fn);
+        } catch {
+          /* try next configured backup provider */
+        }
+      }
+      throw primaryErr;
     }
   }
 
@@ -159,7 +180,7 @@ export class Engine {
       const bkey = JSON.stringify(batch.map(([k]) => k));
       let job = fresh ? undefined : this.inflight.get(bkey);
       if (!job) {
-        job = this.checkBatch(batch.map(([, p]) => p), s, goals);
+        job = this.checkBatch(batch.map(([, p]) => p), s, goals, { failover: !fresh });
         if (!fresh) {
           job = job.finally(() => this.inflight.delete(bkey));
           this.inflight.set(bkey, job);
@@ -185,7 +206,7 @@ export class Engine {
     return out;
   }
 
-  private async checkBatch(batch: Para[], s: Settings, goals: Goals): Promise<Cached[]> {
+  private async checkBatch(batch: Para[], s: Settings, goals: Goals, opts: { failover?: boolean } = {}): Promise<Cached[]> {
     // Lay the batch out as if joined by newlines, so absolute offsets map back by range.
     let offset = 0;
     const local: Para[] = batch.map((p, i) => {
@@ -196,6 +217,7 @@ export class Engine {
     const dictionary = [...new Set(batch.flatMap((p) => dictionaryIn(p.text, s.dictionary)))];
     const raw = await this.call(s, (p) =>
       p.complete(checkSystemPrompt({ ...s, dictionary }, goals), checkUserPrompt(local), { schema: CHECK_SCHEMA }),
+      opts,
     );
     const grouped: Cached[] = batch.map(() => []);
     for (const { id: _id, ...sug } of parseCheck(raw, local, dictionary)) {

@@ -10,6 +10,8 @@ Rolling public beta with a calmer inline card, smarter field filtering, and loca
 
 ### Added
 
+- **Automatic multi-provider failover**: Configure ordered backup AI providers in Settings so rate limits or outages automatically fall back to your next ready provider without interrupting your writing.
+- **Clearer AI provider cards**: Live **Active**, **Backup #1**, and **Ready** status badges make it obvious which provider is primary and which backups are configured.
 - **Right-click check on demand**: Right-click any text field and choose **Check with grammarfree** to check it immediately, even in fields skipped by default.
 - **Compact & minimal suggestion popups**: New **Suggestion popup detail** setting (*Minimal*, *Compact*, or *Detailed*) plus an inline expand chevron (`▾`) so you see just the fix until you want the full explanation.
 - **Stats & learning dashboard**: Tracks checks, accepted fixes, acceptance rate, active streak, and category breakdowns locally in Chrome — and suggests personal dictionary words and preference tweaks based on what you dismiss.

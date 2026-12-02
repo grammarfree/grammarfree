@@ -1,0 +1,6 @@
+plane frames 251 spikes 176:x4.5(sum 503314, big 365)
+crane frames 251 spikes none
+helmet frames 251 spikes none
+hat frames 251 spikes 332:x4.8(sum 350707, big 0) 448:x5.1(sum 279612, big 1) 932:x3.8(sum 146926, big 0)
+boat frames 251 spikes 504:x3.1(sum 4043966, big 25463)
+fan frames 251 spikes 956:x8.1(sum 82561, big 0)

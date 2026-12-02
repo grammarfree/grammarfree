@@ -94,6 +94,53 @@ describe('Engine.check', () => {
     // The repeated paragraph is sent once.
     expect(complete.mock.calls[0]![1].match(/Two teh/g)).toHaveLength(1);
   });
+
+  it('automatically fails over to configured backup providers when primary fails', async () => {
+    const called: string[] = [];
+    const engine = new Engine((cfg) => ({
+      complete: async (_s: string, u: string) => {
+        called.push(cfg.provider.kind);
+        if (cfg.provider.kind === 'gemini') throw new Error('429 rate limited');
+        return reply(u);
+      },
+    }) as Provider);
+    const s = {
+      ...DEFAULT_SETTINGS,
+      provider: { kind: 'gemini' as const, apiKey: 'k1' },
+      fallbackProviders: ['anthropic' as const, 'ollama' as const],
+      savedProviders: {
+        gemini: { kind: 'gemini' as const, apiKey: 'k1' },
+        anthropic: { kind: 'anthropic' as const, apiKey: 'k2' },
+      },
+    };
+
+    const out = await engine.check('I saw teh cat.', s);
+    expect(out.map((x) => x.original)).toEqual(['teh']);
+    expect(called).toEqual(['gemini', 'anthropic']);
+  });
+
+  it('does not fail over during a fresh connection test', async () => {
+    const called: string[] = [];
+    const engine = new Engine((cfg) => ({
+      complete: async (_s: string, u: string) => {
+        called.push(cfg.provider.kind);
+        if (cfg.provider.kind === 'gemini') throw new Error('Invalid key');
+        return reply(u);
+      },
+    }) as Provider);
+    const s = {
+      ...DEFAULT_SETTINGS,
+      provider: { kind: 'gemini' as const, apiKey: 'bad' },
+      fallbackProviders: ['anthropic' as const],
+      savedProviders: {
+        gemini: { kind: 'gemini' as const, apiKey: 'bad' },
+        anthropic: { kind: 'anthropic' as const, apiKey: 'k2' },
+      },
+    };
+
+    await expect(engine.check('I saw teh cat.', s, s.goals, { fresh: true })).rejects.toThrow('Invalid key');
+    expect(called).toEqual(['gemini']);
+  });
 });
 
 describe('RateLimiter', () => {

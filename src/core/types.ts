@@ -148,6 +148,8 @@ export interface Settings {
   dictionary: string[];
   /** Each provider's last setup, so switching away and back keeps its key and model. */
   savedProviders: Partial<Record<ProviderKind, ProviderConfig>>;
+  /** Backup providers tried automatically in order if the active provider hits a rate limit or goes offline. */
+  fallbackProviders: ProviderKind[];
   buddy: BuddyPrefs;
   /** Whether the buddy sits in the corner of fields. Hidden, the shortcut and popup still open the assistant. */
   showBuddy: boolean;

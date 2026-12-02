@@ -1,0 +1,93 @@
+CRANE_FOR 5.2 FAN_FOR 1.1
+
+== clear -> done (crane), left alone
+  0.00s action
+  0.02s paper -> crane
+  0.02s moving (mean clock 0.01)
+  0.02s face starts to go
+  3.38s RESTING in crane (mean clock 1.00)
+  5.22s moving (mean clock 0.99)
+  8.57s face fully back
+  8.70s paper -> flat
+  8.70s RESTING in flat (mean clock 0.00)
+
+== clear -> done, then a mistake arrives 4.5s later (crane folded)
+  0.00s action
+  0.02s paper -> crane
+  0.02s moving (mean clock 0.01)
+  0.02s face starts to go
+  3.38s RESTING in crane (mean clock 1.00)
+  4.50s action
+  4.52s moving (mean clock 0.99)
+  7.87s face fully back
+  8.00s paper -> flat
+  8.00s RESTING in flat (mean clock 0.00)
+
+== clear -> done, then a mistake arrives 2s later (mid fold)
+  0.00s action
+  0.02s paper -> crane
+  0.02s moving (mean clock 0.01)
+  0.02s face starts to go
+  2.00s action
+  4.00s face fully back
+  4.13s paper -> flat
+  4.13s RESTING in flat (mean clock 0.00)
+
+== surprised -> clear (cheer, fan)
+  0.00s action
+  0.02s paper -> fan
+  0.02s moving (mean clock 0.03)
+  0.02s face starts to go
+  0.52s RESTING in fan (mean clock 1.00)
+  1.12s moving (mean clock 0.97)
+  1.60s face fully back
+  1.73s paper -> flat
+  1.73s RESTING in flat (mean clock 0.00)
+
+== clear -> checking (grip) -> clear
+  0.00s action
+  0.02s paper -> grip
+  0.02s moving (mean clock 0.05)
+  0.35s RESTING in grip (mean clock 1.00)
+  3.00s action
+  3.02s moving (mean clock 0.95)
+  3.48s paper -> flat
+  3.48s RESTING in flat (mean clock 0.00)
+
+== clear -> asleep (half) -> clear
+  0.00s action
+  0.02s paper -> half
+  0.02s moving (mean clock 0.03)
+  0.52s RESTING in half (mean clock 1.00)
+  3.00s action
+  3.02s moving (mean clock 0.97)
+  3.63s paper -> flat
+  3.63s RESTING in flat (mean clock 0.00)
+
+== checking -> error (grip to droop)
+  0.00s action
+  0.02s moving (mean clock 0.95)
+  0.48s paper -> droop
+  0.93s RESTING in droop (mean clock 1.00)
+
+== checking -> done (grip to crane)
+  0.00s action
+  0.02s moving (mean clock 0.95)
+  0.48s paper -> crane
+  0.48s face starts to go
+  3.85s RESTING in crane (mean clock 1.00)
+  5.22s moving (mean clock 0.99)
+  8.57s face fully back
+  8.70s paper -> flat
+  8.70s RESTING in flat (mean clock 0.00)
+
+== calm: clear -> done
+  0.00s action
+  0.02s paper -> crane
+  0.02s moving (mean clock 0.01)
+  0.02s face starts to go
+  3.88s RESTING in crane (mean clock 1.00)
+  5.22s moving (mean clock 0.99)
+  9.08s face fully back
+  9.20s paper -> flat
+  9.20s RESTING in flat (mean clock 0.00)

@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiChecks: true,
   dictionary: [],
   savedProviders: {},
+  fallbackProviders: [],
   buddy: { color: 'lemon', motion: 'lively' },
   showBuddy: true,
   pausedUntil: null,
@@ -59,6 +60,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim()))] : []);
 const stringMap = (v: unknown): Record<string, string> =>
   isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+const PROVIDER_KINDS = new Set(['chatgpt', 'gemini', 'chrome-ai', 'ollama', 'lmstudio', 'openai-compatible', 'anthropic']);
+const cleanFallbacks = (v: unknown, activeKind: string) =>
+  Array.isArray(v)
+    ? ([...new Set(v.filter((x): x is Settings['provider']['kind'] => typeof x === 'string' && PROVIDER_KINDS.has(x) && x !== activeKind))] as Settings['fallbackProviders'])
+    : [];
 
 /**
  * Bring stored settings, of any version, to the current shape. Pure, so tests
@@ -85,6 +91,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     version: Math.max(from, SETTINGS_VERSION),
     ...(s.provider ? { provider: migrateGemini(s.provider) } : {}),
     savedProviders: saved.gemini ? { ...saved, gemini: migrateGemini(saved.gemini) } : saved,
+    fallbackProviders: cleanFallbacks(s.fallbackProviders, s.provider?.kind ?? DEFAULT_SETTINGS.provider.kind),
     goals: { ...DEFAULT_SETTINGS.goals, ...(isRecord(s.goals) ? s.goals : {}) },
     categories: { ...DEFAULT_SETTINGS.categories, ...(isRecord(s.categories) ? s.categories : {}) },
     strictness: s.strictness === 'light' || s.strictness === 'balanced' || s.strictness === 'thorough' ? s.strictness : DEFAULT_SETTINGS.strictness,
@@ -183,10 +190,11 @@ export function updateSettings(patch: SettingsPatch): Promise<Settings> {
 export const withWord = (dictionary: string[], word: string) =>
   dictionary.some((w) => w.toLowerCase() === word.toLowerCase()) ? dictionary : [...dictionary, word];
 
-const configuredProvider = (p: ProviderConfig) =>
-  p.kind === 'chatgpt' ? !!p.account : p.kind === 'chrome-ai' || p.kind === 'ollama' || p.kind === 'lmstudio' || !!p.apiKey;
+export const isProviderConfigured = (p: ProviderConfig | undefined) =>
+  !!p && (p.kind === 'chatgpt' ? !!p.account : p.kind === 'chrome-ai' || p.kind === 'ollama' || p.kind === 'lmstudio' || !!p.apiKey);
 
-export const isConfigured = (s: Settings & { configured?: boolean }) => s.configured ?? configuredProvider(s.provider);
+export const isConfigured = (s: Settings & { configured?: boolean }) =>
+  s.configured ?? (isProviderConfigured(s.provider) || (s.fallbackProviders ?? []).some((k) => isProviderConfigured(s.savedProviders?.[k])));
 
 // A worker-local signing key makes the public revision opaque, even for a
 // guessable account name or endpoint. The worker never retains old API keys.
@@ -207,7 +215,7 @@ export async function contentSettings(s: Settings, host: string) {
     categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
     writingHelpers: { factCheck: writingHelpers.factCheck, aiTells: writingHelpers.aiTells },
     buddy: { color: buddy.color, motion: buddy.motion },
-    provider: { kind: s.provider.kind }, configured: configuredProvider(s.provider), providerRevision: await providerRevision(s.provider),
+    provider: { kind: s.provider.kind }, configured: isProviderConfigured(s.provider) || (s.fallbackProviders ?? []).some((k) => isProviderConfigured(s.savedProviders?.[k])), providerRevision: await providerRevision(s.provider),
     disabledSites: s.disabledSites.includes(host) ? [host] : [],
     siteStyles: s.siteStyles[host] ? { [host]: s.siteStyles[host]! } : {},
     sitePauses: s.sitePauses[host] ? { [host]: s.sitePauses[host]! } : {},

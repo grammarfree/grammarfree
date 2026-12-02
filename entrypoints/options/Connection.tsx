@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { OTHER_WAYS } from '../../src/core/chatgpt/copy';
 import { mayContact, PROVIDERS } from '../../src/core/providers';
-import { send, type SettingsPatch } from '../../src/core/storage';
+import { isProviderConfigured, send, type SettingsPatch } from '../../src/core/storage';
 import type { ProviderConfig, ProviderKind, Settings, Suggestion } from '../../src/core/types';
 import { clearLastTest, CONN_LABEL, connState, loadLastTest, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
 import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
@@ -16,22 +16,23 @@ const SHOWS_BASE_URL: ProviderKind[] = ['ollama', 'lmstudio', 'openai-compatible
 interface ProviderCardInfo {
   kind: ProviderKind;
   name: string;
-  tag?: string;
   short: string;
 }
 
 const PRIMARY_PROVIDERS: ProviderCardInfo[] = [
-  { kind: 'chatgpt', name: 'ChatGPT', tag: 'Easiest', short: 'Sign in with your ChatGPT account — no API key.' },
-  { kind: 'gemini', name: 'Google Gemini', tag: 'Free key', short: 'Quick free key from Google AI Studio.' },
-  { kind: 'chrome-ai', name: 'Chrome built-in AI', tag: 'On device', short: 'Runs inside Chrome. Free & completely private.' },
-  { kind: 'anthropic', name: 'Claude', tag: 'API key', short: 'Connect your Anthropic Claude API key.' },
+  { kind: 'chatgpt', name: 'ChatGPT', short: 'Sign in with ChatGPT · no API key' },
+  { kind: 'gemini', name: 'Google Gemini', short: 'Free key from Google AI Studio' },
+  { kind: 'chrome-ai', name: 'Chrome built-in AI', short: '100% on-device inside Chrome' },
+  { kind: 'anthropic', name: 'Claude', short: 'Anthropic API key' },
 ];
 
 const EXTRA_PROVIDERS: ProviderCardInfo[] = [
-  { kind: 'ollama', name: 'Ollama', tag: 'Local', short: 'Run open models on your own computer.' },
-  { kind: 'lmstudio', name: 'LM Studio', tag: 'Local', short: 'Connect to LM Studio running locally.' },
-  { kind: 'openai-compatible', name: 'Other API', tag: 'Custom', short: 'OpenAI API key, OpenRouter, Groq, or Together.' },
+  { kind: 'ollama', name: 'Ollama', short: 'Local open models on this computer' },
+  { kind: 'lmstudio', name: 'LM Studio', short: 'Local LM Studio server' },
+  { kind: 'openai-compatible', name: 'Other API', short: 'OpenAI, OpenRouter, Groq, Together' },
 ];
+
+const ALL_PROVIDERS: ProviderCardInfo[] = [...PRIMARY_PROVIDERS, ...EXTRA_PROVIDERS];
 
 type TestState =
   | { status: 'idle' }
@@ -162,7 +163,30 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     setTest({ status: 'idle' });
     setDraft(next);
     forget();
-    void update((s) => ({ provider: next, savedProviders: { ...s.savedProviders, [previous.kind]: previous, [k]: next } }));
+    void update((s) => ({
+      provider: next,
+      savedProviders: { ...s.savedProviders, [previous.kind]: previous, [k]: next },
+      fallbackProviders: (s.fallbackProviders ?? []).filter((f) => f !== k),
+    }));
+  };
+
+  const fallbacks = (settings.fallbackProviders ?? []).filter((f) => f !== kind);
+  const configFor = (k: ProviderKind): ProviderConfig =>
+    k === kind ? draft : settings.savedProviders[k] ?? { kind: k, baseUrl: PROVIDERS[k].baseUrl, model: PROVIDERS[k].model };
+  const configured = (k: ProviderKind) => isProviderConfigured(configFor(k));
+
+  const setFallbacks = (next: ProviderKind[]) => {
+    void update({ fallbackProviders: next.filter((f, i, a) => f !== kind && a.indexOf(f) === i) });
+  };
+  const addFallback = (k: ProviderKind) => setFallbacks([...fallbacks, k]);
+  const removeFallback = (k: ProviderKind) => setFallbacks(fallbacks.filter((f) => f !== k));
+  const moveFallback = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= fallbacks.length) return;
+    const copy = [...fallbacks];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(target, 0, item!);
+    setFallbacks(copy);
   };
 
   const ready = kind === 'chatgpt' ? !!draft.account : kind !== 'chrome-ai' && (info.needsKey ? !!draft.apiKey : !!draft.baseUrl);
@@ -268,30 +292,50 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     </div>
   );
 
-  const renderCard = (p: ProviderCardInfo) => (
-    <button
-      key={p.kind}
-      type="button"
-      class="provider-card"
-      aria-pressed={kind === p.kind}
-      onClick={() => choose(p.kind)}
-    >
-      <span class="provider-card-icon"><ProviderIcon kind={p.kind} size={24} /></span>
-      <span class="provider-card-body">
-        <span class="provider-card-head">
-          <span class="provider-card-name">{p.name}</span>
-          {p.tag && <span class="tag">{p.tag}</span>}
+  const renderCard = (p: ProviderCardInfo) => {
+    const active = kind === p.kind;
+    const backupIdx = fallbacks.indexOf(p.kind);
+    const isReady = configured(p.kind);
+    return (
+      <button
+        key={p.kind}
+        type="button"
+        class="provider-card"
+        aria-pressed={active}
+        onClick={() => choose(p.kind)}
+      >
+        <span class="provider-card-icon"><ProviderIcon kind={p.kind} size={24} /></span>
+        <span class="provider-card-body">
+          <span class="provider-card-head">
+            <span class="provider-card-name">{p.name}</span>
+            {active ? (
+              <span class="p-badge p-badge-active">Active</span>
+            ) : backupIdx >= 0 ? (
+              <span class="p-badge p-badge-backup">Backup #{backupIdx + 1}</span>
+            ) : isReady ? (
+              <span class="p-badge p-badge-ready">Ready</span>
+            ) : null}
+          </span>
+          <span class="provider-card-desc">{p.short}</span>
         </span>
-        <span class="provider-card-desc">{p.short}</span>
-      </span>
-    </button>
-  );
+      </button>
+    );
+  };
+
+  const backupCandidates = ALL_PROVIDERS
+    .filter((p) => p.kind !== kind && !fallbacks.includes(p.kind))
+    .sort((a, b) => Number(configured(b.kind)) - Number(configured(a.kind)));
 
   return (
     <>
       <p class="intro">
-        Spelling and grammar already work offline. Pick an AI below if you also want clearer wording, tone tips, and one-click rewrites — your text goes straight to your chosen provider, never a grammarfree server.
+        Spelling and grammar already work offline. Pick an AI provider below for clearer wording, tone tips, and rewrites — your text goes straight to your chosen provider.
       </p>
+
+      <div class="provider-step-bar">
+        <span class="provider-step-label">1. Select your primary AI</span>
+        <span class="provider-step-hint">Click any provider to configure or switch</span>
+      </div>
 
       <div class="provider-grid" role="group" aria-label="Popular AI providers">
         {PRIMARY_PROVIDERS.map(renderCard)}
@@ -365,6 +409,69 @@ export function Connection({ settings, update }: { settings: Settings; update: (
             </div>
           </div>
         )}
+      </section>
+
+      <section class="failover-card" aria-label="Automatic failover">
+        <div class="failover-head">
+          <div>
+            <h3>Automatic failover</h3>
+            <p class="desc">If {info.label} hits a rate limit or goes offline, grammarfree tries your backups in order.</p>
+          </div>
+          <span class="p-badge" data-on={fallbacks.length > 0}>
+            {fallbacks.length ? `${fallbacks.length} backup${fallbacks.length === 1 ? '' : 's'}` : 'Off'}
+          </span>
+        </div>
+
+        {fallbacks.length > 0 && (
+          <ol class="failover-list">
+            {fallbacks.map((fk, idx) => {
+              const meta = ALL_PROVIDERS.find((p) => p.kind === fk);
+              const isReady = configured(fk);
+              return (
+                <li key={fk} class="failover-row">
+                  <span class="failover-rank">{idx + 1}</span>
+                  <ProviderIcon kind={fk} size={18} />
+                  <span class="failover-name">{meta?.name ?? PROVIDERS[fk].label}</span>
+                  {isReady ? (
+                    <span class="p-badge p-badge-ready">Ready</span>
+                  ) : (
+                    <button type="button" class="failover-setup-link" onClick={() => choose(fk)}>
+                      Needs setup →
+                    </button>
+                  )}
+                  <span class="failover-actions">
+                    {fallbacks.length > 1 && (
+                      <>
+                        <Button variant="ghost" size="sm" disabled={idx === 0} aria-label={`Move ${meta?.name ?? fk} up`} onClick={() => moveFallback(idx, -1)}>↑</Button>
+                        <Button variant="ghost" size="sm" disabled={idx === fallbacks.length - 1} aria-label={`Move ${meta?.name ?? fk} down`} onClick={() => moveFallback(idx, 1)}>↓</Button>
+                      </>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={() => removeFallback(fk)}>Remove</Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <div class="failover-add">
+          <span class="failover-add-label">Add backup:</span>
+          <div class="failover-chips">
+            {backupCandidates.map((p) => (
+              <button
+                key={p.kind}
+                type="button"
+                class="failover-chip"
+                data-ready={configured(p.kind)}
+                onClick={() => addFallback(p.kind)}
+              >
+                <ProviderIcon kind={p.kind} size={14} />
+                <span>{p.name}</span>
+                {configured(p.kind) && <span class="failover-chip-dot" title="Already configured" aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
     </>
   );

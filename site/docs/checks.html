@@ -17,8 +17,20 @@
 <h2 id="ai"><a class="heading-link" href="#ai">The optional AI pass</a></h2><p>With AI checks enabled and a provider configured, a check is scheduled about 1.5 seconds after typing stops. Automatic AI checks need at least three words. Uncached paragraphs are batched; recently checked paragraphs can reuse results held in memory.</p><aside class="callout callout-note" aria-label="A pause, not a deadline"><span class="callout-icon" aria-hidden="true">i</span><div><strong>A pause, not a deadline</strong><p>Provider speed and rate limits affect when results arrive. Local checks can keep working even when the AI is unavailable.</p></div></aside>
 </section>
 <section aria-labelledby="flow">
-<h2 id="flow"><a class="heading-link" href="#flow">Where the text goes</a></h2><figure class="diagram"><svg viewBox="0 0 300 480" role="img" aria-label="Local checks and optional AI use separate paths"><title>Local checks and optional AI use separate paths</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path class="arrow-fill" d="M1 1 6 4 1 7Z"/></marker></defs><rect class="flow-zone" x="1" y="1" width="298" height="288" rx="12"/><text class="zone-title" x="20" y="30">On your device</text><rect class="flow-box" x="20" y="50" width="260" height="48" rx="8"/><text x="150.0" y="79" text-anchor="middle">The field you’re writing in</text><path class="connector" d="M150 98V122" marker-end="url(#arrow)"/><rect class="flow-box" x="20" y="128" width="260" height="66" rx="8"/><text x="150.0" y="157" text-anchor="middle">Harper checks</text><text class="flow-sub" x="150.0" y="178" text-anchor="middle">No text sent</text><path class="connector" d="M280 74H290V254H280" marker-end="url(#arrow)"/><rect class="flow-box" x="20" y="222" width="260" height="66" rx="8"/><text x="150.0" y="251" text-anchor="middle">Optional AI request</text><text class="flow-sub" x="150.0" y="272" text-anchor="middle">After you pause</text><path class="connector" d="M150 288V332" marker-end="url(#arrow)"/><rect class="flow-zone provider-zone" x="1" y="340" width="298" height="132" rx="12"/><text class="zone-title" x="20" y="370">Your AI provider</text><rect class="flow-box" x="20" y="390" width="260" height="66" rx="8"/><text x="150.0" y="419" text-anchor="middle">The address you configure</text><text class="flow-sub" x="150.0" y="440" text-anchor="middle">Direct from your browser</text></svg><figcaption>Harper stays on your device. The optional AI request goes directly to your configured provider. Chrome built-in AI or a local server keeps that path on your device too.</figcaption></figure>
-<aside class="callout callout-privacy" aria-label="What accompanies a check"><span class="callout-icon" aria-hidden="true">◇</span><div><strong>What accompanies a check</strong><p>AI checks include writing goals, English variety, enabled suggestion kinds and relevant dictionary words (up to 200). See the <a href="/docs/privacy">data-flow guide</a> for requests you initiate.</p></div></aside>
+<h2 id="flow"><a class="heading-link" href="#flow">Where the text goes</a></h2>
+<div class="flow-tracks">
+  <div class="flow-track">
+    <span class="flow-track-kicker" data-tone="local">On your device · always on</span>
+    <h3>Harper offline pass</h3>
+    <p>Runs inside the extension as you type. Catches spelling and grammar instantly — zero network calls.</p>
+  </div>
+  <div class="flow-track">
+    <span class="flow-track-kicker" data-tone="ai">Direct to your AI · optional</span>
+    <h3>Primary → Backup failover</h3>
+    <p>After a ~1.5 s pause, uncached paragraphs go straight from Chrome to your primary provider, falling back to your configured backups automatically if rate-limited or offline.</p>
+  </div>
+</div>
+<aside class="callout callout-privacy" aria-label="What accompanies a check"><span class="callout-icon" aria-hidden="true">◇</span><div><strong>What accompanies a check</strong><p>AI checks include writing goals, enabled suggestion kinds, and matching dictionary words (up to 200). Nothing ever passes through a grammarfree server — see the <a href="/docs/privacy">data-flow guide</a>.</p></div></aside>
 </section>
 <section aria-labelledby="results">
 <h2 id="results"><a class="heading-link" href="#results">Results follow your edits</a></h2><p>Local and AI suggestions are combined. As you type, suggestions are moved to match the changed text where possible. A suggestion whose text was edited can disappear. Nothing is replaced until you accept a change.</p></section>
