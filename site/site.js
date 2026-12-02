@@ -882,6 +882,9 @@ for (const clip of document.querySelectorAll('[data-clip-review]')) {
     }],
   );
   playClip(clip, steps, () => {
+    type(sentence.length);
+    accept.removeAttribute('data-press');
+    clip.removeAttribute('data-pointer');
     clip.setAttribute('data-flag', '');
     word.setAttribute('data-active', '');
     clip.dataset.step = 'card';
