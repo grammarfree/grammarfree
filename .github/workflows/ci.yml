@@ -32,7 +32,7 @@ jobs:
       # mise.toml pins node, pnpm and gitleaks for CI and local runs alike.
       - uses: jdx/mise-action@v5
       - name: Cache pnpm store
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/share/pnpm/store
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
