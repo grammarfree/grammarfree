@@ -1,9 +1,8 @@
-const MAX_BADGE_WIDTH = 30;
-export function issueBadgeWidth(count: number) {
-  if (count > 99) return MAX_BADGE_WIDTH;
-  if (count > 9) return 24;
-  return count > 0 ? 18 : 0;
-}
+/**
+ * How far the count tag pins out past the buddy's top-right corner (see `.tag` in
+ * content.css). It grows leftwards over the paper, so a longer count needs no more room.
+ */
+export const tagOverhang = (short: boolean) => (short ? { up: 5, right: 6 } : { up: 6, right: 8 });
 
 /*
   Pure geometry for the in-page UI: which parts of an underline are visible,
@@ -218,8 +217,8 @@ export const inkPad = (fontSize: number) => Math.max(10, fontSize * 0.8);
 const SETTLE = 8;
 
 export interface SpotOptions {
-  /** Space occupied by the count immediately to the left of the paper. */
-  badgeWidth?: number;
+  /** Whether the count tag is pinned on its top-right corner, which the spot must keep clear too. */
+  tagged?: boolean;
   /** Rects of the field's text near its right edge, and the caret's lookahead. */
   ink?: readonly Box[];
   /** Clearance kept to the right of text (`inkPad`), and a little less above and below. */
@@ -265,27 +264,25 @@ export function buddySpot(box: Box, size: number, opts: SpotOptions = {}): Buddy
   const h = box.bottom - box.top;
   if (w < 60 || h < size - 4) return null;
   const { ink = [], pad = 10, prev = null, frame = box, viewport, blocked } = opts;
-  const badgeWidth = opts.badgeWidth ?? 0;
-  const outsideBadgeWidth = badgeWidth ? MAX_BADGE_WIDTH : 0;
   const short = h < 48;
+  const tag = opts.tagged ? tagOverhang(short) : { up: 0, right: 0 };
   const inset = short ? 4 : 6;
   const mid = box.top + (h - size) / 2;
   const right = box.right - size - inset;
   const spots: [BuddyKind, number, number][] = short
     ? [
         ['corner', right, mid],
-        ['outside', frame.right + 6 + outsideBadgeWidth, mid],
+        ['outside', frame.right + 6, mid],
         ['tucked', right, frame.top - size * 0.75],
       ]
     : [
         ['corner', right, box.bottom - size - inset],
         ...(h >= size * 2 + inset * 3 ? [['top', right, box.top + inset] as [BuddyKind, number, number]] : []),
-        ['outside', frame.right + 6 + outsideBadgeWidth, box.bottom - size],
+        ['outside', frame.right + 6, box.bottom - size],
         ['tucked', right, frame.bottom - size * 0.25],
       ];
   for (const [kind, left, top] of spots) {
-    const width = kind === 'outside' ? outsideBadgeWidth : badgeWidth;
-    const b = { left: left - width, top, right: left + size, bottom: top + size };
+    const b = { left, top: top - tag.up, right: left + size + tag.right, bottom: top + size };
     if (viewport && (b.left < 2 || b.top < 2 || b.right > viewport.w - 2 || b.bottom > viewport.h - 2)) continue;
     if (inked(b, ink, kind === prev ? pad : pad + SETTLE, box)) continue;
     if (blocked?.(b, kind)) continue;

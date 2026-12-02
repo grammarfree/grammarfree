@@ -331,13 +331,15 @@ describe('where the buddy sits', () => {
   });
 });
 
-it('keeps the external buddy fixed through 9, 10, and 100 issues', async () => {
-  const { issueBadgeWidth, buddySpot } = await import('../src/content/layout');
+it('keeps the count tag on the top corner clear, and the buddy where it was with or without it', async () => {
+  const { buddySpot } = await import('../src/content/layout');
   const box = { left: 30, top: 25, right: 180, bottom: 70 };
-  const spots = [9, 10, 100].map(n => buddySpot(box, 24, {
-    badgeWidth: issueBadgeWidth(n), ink: [box], viewport: { w: 500, h: 500 },
-  }));
-  expect(spots[0]).toMatchObject({ kind: 'outside', left: box.right + 36 });
-  expect(spots[1]).toEqual(spots[0]);
-  expect(spots[2]).toEqual(spots[0]);
+  const vp = { w: 500, h: 500 };
+  const bare = buddySpot(box, 24, { ink: [box], viewport: vp });
+  const tagged = buddySpot(box, 24, { tagged: true, ink: [box], viewport: vp });
+  expect(bare).toMatchObject({ kind: 'outside', left: box.right + 6 });
+  expect(tagged).toEqual(bare);
+  // A tag that would poke past the viewport's edge rules the spot out.
+  expect(buddySpot(box, 24, { tagged: true, ink: [box], viewport: { w: box.right + 6 + 24 + 4, h: 500 } })?.kind).not.toBe('outside');
+  expect(buddySpot(box, 24, { ink: [box], viewport: { w: box.right + 6 + 24 + 4, h: 500 } })?.kind).toBe('outside');
 });

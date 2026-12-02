@@ -21,31 +21,6 @@ async function detectTone(text: string) {
 const scoreWord = (n: number) =>
   n >= 90 ? 'Ready to send' : n >= 75 ? 'A few things to look at' : n >= 50 ? 'Worth another pass' : 'Needs a closer look';
 
-/**
- * The score in one line at the top of Review, in ink and graphite: the colours of the
- * marks stay with the marks. The disclosure holds the few numbers behind it.
- */
-export function ScoreSummary({ onMore }: { onMore: () => void }) {
-  const session = store.session!;
-  const st = textStats(session.text);
-  if (!st.words) return null;
-  const score = writingScore(session.suggestions, st.words);
-  return (
-    <details class="fold score-line">
-      <summary aria-label={`Writing score ${score} out of 100: ${scoreWord(score)}`}>
-        <span class="score-line-n">{score}</span>
-        <span class="score-line-word">{scoreWord(score)}</span>
-      </summary>
-      <dl class="stats">
-        <Stat label="Words" value={st.words.toLocaleString()} />
-        <Stat label="Reading time" value={minutesLabel(st.readingMinutes)} />
-        <Stat label="Readability" value={readabilityLabel(st.flesch)} />
-      </dl>
-      <button type="button" class="more" onClick={onMore}>All insights</button>
-    </details>
-  );
-}
-
 export function InsightsTab() {
   const session = store.session!;
   const text = session.text;
