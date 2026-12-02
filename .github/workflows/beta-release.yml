@@ -12,6 +12,7 @@ on:
       - 'wxt.config.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'CHANGELOG.md'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: jdx/mise-action@v5
       - name: Cache pnpm store
         uses: actions/cache@v4
@@ -37,7 +40,7 @@ jobs:
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm zip
-      - name: Publish rolling beta zip
+      - name: Publish rolling beta zip with human-readable notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -47,15 +50,36 @@ jobs:
           src_zip=".output/grammarfree-${version}-chrome.zip"
           beta_zip=".output/grammarfree-beta-chrome.zip"
           cp "$src_zip" "$beta_zip"
-          printf '%s\n' \
-            "Rolling beta build from \`main\` (\`${short_sha}\`, manifest \`v${version}\`)." \
-            "" \
-            "### Install unpacked in Chrome" \
-            "1. Download \`grammarfree-beta-chrome.zip\` below and unzip it." \
-            "2. Open \`chrome://extensions\` and turn on **Developer mode** (top right)." \
-            "3. Click **Load unpacked** (top left) and select the unzipped folder." \
-            "" \
-            "Full visual guide: https://grammarfree.co/start#github-release" > /tmp/beta-notes.md
+
+          # Extract human-readable beta highlights from CHANGELOG.md (falls back to recent feat/fix commits).
+          SHORT_SHA="$short_sha" VERSION="$version" node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            import { execSync } from "node:child_process";
+            const changelog = readFileSync("CHANGELOG.md", "utf8");
+            const m = changelog.match(/## \[beta\][^\n]*\n([\s\S]*?)(?=\n## \[|\n\[beta\]:|$)/i);
+            let highlights = m ? m[1].trim() : "";
+            if (!highlights) {
+              const raw = execSync("git log -n 8 --pretty=format:%s", { encoding: "utf8" }).split("\n");
+              highlights = raw
+                .filter((s) => /^(feat|fix|perf)(\([^)]+\))?:/.test(s))
+                .map((s) => {
+                  const clean = s.replace(/^(feat|fix|perf)(\([^)]+\))?:\s*/i, "");
+                  return "- " + clean.charAt(0).toUpperCase() + clean.slice(1);
+                })
+                .join("\n");
+            }
+            const body = [
+              highlights,
+              "",
+              "### Install unpacked in Chrome",
+              "1. Download `grammarfree-beta-chrome.zip` below and unzip it.",
+              "2. Open `chrome://extensions` and turn on **Developer mode** (top right).",
+              "3. Click **Load unpacked** (top left) and select the unzipped folder.",
+              "",
+              `Build \`${process.env.SHORT_SHA}\` (manifest \`v${process.env.VERSION}\`) · [Visual install guide](https://grammarfree.co/start#github-release) · [Full changelog](https://grammarfree.co/changelog)`,
+            ].join("\n");
+            writeFileSync("/tmp/beta-notes.md", body);
+          '
 
           git tag -f beta HEAD
           git push origin refs/tags/beta --force

@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'CHANGELOG.md'
       - 'public/fonts/**'
       - 'src/ui/tokens.css'
       - 'src/ui/buddy/**'
@@ -20,6 +21,7 @@ on:
     types: [opened, reopened, synchronize, closed]
     paths:
       - 'site/**'
+      - 'CHANGELOG.md'
       - 'public/fonts/**'
       - 'src/ui/tokens.css'
       - 'src/ui/buddy/**'

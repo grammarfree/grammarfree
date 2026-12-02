@@ -46,17 +46,96 @@ function routeOf(page) {
   return `/${path}`;
 }
 
-/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /start). */
+/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /start and /changelog). */
 function markCurrent(html, route, sections = false) {
   return html.replace(/<a ([^>]*?)href="([^"]+)"/g, (whole, before, href) => {
     const inSection =
       href === '/docs/'
-        ? route.startsWith('/docs/') || route === '/start'
+        ? route.startsWith('/docs/') || route === '/start' || route === '/changelog'
         : href.endsWith('/') && href !== '/' && route.startsWith(href);
     const state = href === route ? 'page' : sections && inSection ? 'true' : null;
     return state ? `<a ${before}href="${href}" aria-current="${state}"` : whole;
   });
 }
+
+const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Minimal safe inline markdown (bold, code, links) for human-readable release bullets. */
+function inlineMd(s) {
+  let out = escHtml(s);
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return out;
+}
+
+/** Renders CHANGELOG.md into clean release cards for /changelog (overlaid live with GitHub Releases in site.js). */
+function renderChangelogReleases() {
+  const path = join(root, 'CHANGELOG.md');
+  if (!existsSync(path)) return '';
+  const md = readFileSync(path, 'utf8');
+  const sections = md.split(/^## \[/m).slice(1);
+  const cards = [];
+  for (const raw of sections) {
+    const firstNl = raw.indexOf('\n');
+    const head = firstNl >= 0 ? raw.slice(0, firstNl) : raw;
+    const body = (firstNl >= 0 ? raw.slice(firstNl + 1) : '').replace(/\n\[[^\]]+\]:\s+https?:\/\/[^\n]+/g, '').trim();
+    const hm = head.match(/^([^\]]+)\](?:\s*-\s*(\S+))?/);
+    if (!hm) continue;
+    const tag = hm[1].trim();
+    const date = hm[2]?.trim() ?? '';
+    const isBeta = tag.toLowerCase() === 'beta';
+    const ghTag = isBeta ? 'beta' : `v${tag.replace(/^v/i, '')}`;
+    const zipUrl = isBeta
+      ? 'https://github.com/grammarfree/grammarfree/releases/download/beta/grammarfree-beta-chrome.zip'
+      : `https://github.com/grammarfree/grammarfree/releases/download/${ghTag}/grammarfree-${tag.replace(/^v/i, '')}-chrome.zip`;
+    const relUrl = `https://github.com/grammarfree/grammarfree/releases/tag/${ghTag}`;
+
+    const blocks = [];
+    let list = [];
+    const flushList = () => {
+      if (!list.length) return;
+      blocks.push(`<ul>${list.map((li) => `<li>${inlineMd(li)}</li>`).join('')}</ul>`);
+      list = [];
+    };
+    for (const line of body.split('\n')) {
+      const t = line.trim();
+      if (!t) { flushList(); continue; }
+      if (t.startsWith('### ')) {
+        flushList();
+        blocks.push(`<h3>${escHtml(t.slice(4).trim())}</h3>`);
+      } else if (t.startsWith('- ')) {
+        list.push(t.slice(2).trim());
+      } else {
+        flushList();
+        blocks.push(`<p class="release-summary">${inlineMd(t)}</p>`);
+      }
+    }
+    flushList();
+
+    const label = isBeta ? 'Beta (latest from main)' : `v${tag.replace(/^v/i, '')}`;
+    cards.push(
+      `<article class="release-card" id="release-${escHtml(ghTag)}">` +
+        `<header class="release-head">` +
+          `<div class="release-id">` +
+            `<span class="release-badge" data-kind="${isBeta ? 'beta' : 'stable'}">${isBeta ? 'Pre-release' : 'Release'}</span>` +
+            `<h2>${escHtml(label)}</h2>` +
+            (date ? `<time datetime="${escHtml(date)}">${escHtml(date)}</time>` : '') +
+          `</div>` +
+          `<div class="release-links">` +
+            `<a class="btn btn-quiet btn-sm" href="${zipUrl}">Download zip</a>` +
+            `<a class="btn btn-ghost btn-sm" href="${relUrl}">GitHub</a>` +
+          `</div>` +
+        `</header>` +
+        `<div class="release-body">${blocks.join('')}</div>` +
+      `</article>`,
+    );
+  }
+  return cards.join('\n');
+}
+
+const RELEASES_HTML = renderChangelogReleases();
 
 const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -112,7 +191,8 @@ function stagePage(html, page) {
   out = out
     .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
     .replace('<!--gf:footer-->', () => PARTS.footer.trimEnd())
-    .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route));
+    .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route))
+    .replace('<!--gf:releases-->', () => RELEASES_HTML);
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
   return redrawStillBuddies(out);

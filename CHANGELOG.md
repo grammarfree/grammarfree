@@ -4,6 +4,24 @@ All notable changes to **grammarfree** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [beta] - 2026-12-01
+
+Rolling public beta with a calmer inline card, smarter field filtering, and local writing stats.
+
+### Added
+
+- **Right-click check on demand**: Right-click any text field and choose **Check with grammarfree** to check it immediately, even in fields skipped by default.
+- **Compact & minimal suggestion popups**: New **Suggestion popup detail** setting (*Minimal*, *Compact*, or *Detailed*) plus an inline expand chevron (`▾`) so you see just the fix until you want the full explanation.
+- **Stats & learning dashboard**: Tracks checks, accepted fixes, acceptance rate, active streak, and category breakdowns locally in Chrome — and suggests personal dictionary words and preference tweaks based on what you dismiss.
+- **Stepped Writing Style slider & 7-day mini bar chart in toolbar popup**: Cleaner popup with a tactile style slider and an at-a-glance 7-day bar chart linking straight to Stats.
+- **Visual AI provider cards & richer writing preferences**: Brand-icon provider cards (ChatGPT, Gemini, Claude, Chrome AI, Ollama, LM Studio, OpenAI-compatible), custom dropdowns, strictness levels, pause-delay timing, and writing helper toggles.
+
+### Improved
+
+- **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
+- **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
+- **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
+
 ## [0.1.0] - 2026-12-01
 
 Initial public release of grammarfree.
@@ -13,13 +31,10 @@ Initial public release of grammarfree.
 - **On-device grammar & spelling checks** powered by [Harper](https://writewithharper.com) (`harper.js`), working offline with no API key required.
 - **Bring-your-own-AI checks, rewrites, synonyms, drafting, and tone reading** supporting ChatGPT (`Continue with ChatGPT` OAuth), Google Gemini, Chrome built-in AI (Gemini Nano), Ollama, LM Studio, Anthropic, and OpenAI-compatible endpoints.
 - **In-page underlines & cards** for four suggestion kinds (Correctness, Clarity, Engagement, Delivery), with diff previews, keyboard navigation (`Alt+Shift+K`), Undo toasts, dictionary additions, and local-only issue reporting.
-- **Three-tab assistant panel (`Alt+Shift+G` / `Option+Shift+G`)**:
-  - **Review** tab with grouped suggestions, Fix all, writing score, and collapsible Done history (Undo / Restore).
-  - **Rewrite** tab with quick rewrite modes, custom instructions, drafting, custom writing styles (with JSON import/export), and collapsible Page goals.
-  - **Insights** tab with local writing statistics and on-demand AI tone analysis.
-- **Paper buddy companion** with seven paper colours, three motion levels (Lively, Calm, Still / reduced-motion aware), expressive origami folds, and hover summary pill.
-- **Security & privacy defaults**: `TRUSTED_CONTEXTS`-only storage for credentials, hostname-only session badge state, automatic skipping of password/email/number/opted-out fields, and one-click local data erasure.
-- **Quiet update notifications** for manual GitHub Release installs (automatically skipped on Chrome Web Store installs).
-- **Public documentation website & local Notes scratchpad** at [grammarfree.co](https://grammarfree.co).
+- **Three-tab assistant panel (`Alt+Shift+G` / `Option+Shift+G`)**: Review with Fix all and Done history, Rewrite with styles and page goals, and Insights with local statistics and AI tone analysis.
+- **Paper buddy companion** with seven paper colours, three motion levels (Lively, Calm, Still), expressive origami folds, and hover summary pill.
+- **Privacy & security defaults**: `TRUSTED_CONTEXTS`-only credential storage, hostname-only badge state, automatic skipping of sensitive fields, and one-click local data erasure.
+- **Public documentation website & local Notes studio** at [grammarfree.co](https://grammarfree.co).
 
+[beta]: https://github.com/grammarfree/grammarfree/releases/tag/beta
 [0.1.0]: https://github.com/grammarfree/grammarfree/releases/tag/v0.1.0

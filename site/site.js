@@ -613,3 +613,152 @@ for (const switcher of document.querySelectorAll('[data-provider-tabs]')) {
   addEventListener('hashchange', syncHash);
   syncHash();
 }
+
+// /changelog: live progressive sync with GitHub Releases (10-min sessionStorage cache, graceful fallback to build-time log).
+const releaseList = document.querySelector('[data-gh-releases]');
+if (releaseList) syncGithubReleases(releaseList);
+
+async function syncGithubReleases(container) {
+  const CACHE_KEY = 'gf-gh-releases-v1';
+  const TTL_MS = 10 * 60 * 1000;
+  const syncNote = document.querySelector('[data-gh-sync]');
+  let releases = null;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+    if (cached && Date.now() - cached.at < TTL_MS && Array.isArray(cached.data)) releases = cached.data;
+  } catch {}
+  if (!releases) {
+    try {
+      const res = await fetch('https://api.github.com/repos/grammarfree/grammarfree/releases?per_page=10', {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) return;
+      releases = data.filter((r) => !r.draft).sort((a, b) => {
+        if (a.tag_name === 'beta') return -1;
+        if (b.tag_name === 'beta') return 1;
+        return new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime();
+      });
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: releases })); } catch {}
+    } catch {
+      return;
+    }
+  }
+  if (!releases?.length) return;
+
+  function appendInline(parent, text) {
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+    let last = 0;
+    for (const m of text.matchAll(re)) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      const tok = m[0];
+      if (tok.startsWith('**')) {
+        const b = document.createElement('strong');
+        appendInline(b, tok.slice(2, -2));
+        parent.append(b);
+      } else if (tok.startsWith('`')) {
+        const c = document.createElement('code');
+        c.textContent = tok.slice(1, -1);
+        parent.append(c);
+      } else {
+        const lm = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+        if (lm) {
+          const a = document.createElement('a');
+          a.href = lm[2];
+          a.textContent = lm[1];
+          parent.append(a);
+        }
+      }
+      last = m.index + tok.length;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+
+  function renderBody(md) {
+    const wrap = document.createElement('div');
+    wrap.className = 'release-body';
+    // Strip repetitive install/update boilerplate and build-SHA footers so the web changelog stays crisp & human-readable.
+    const trimmed = String(md || '')
+      .replace(/###\s+Install[^\n]*[\s\S]*?(?=\n###\s+|$)/gi, '')
+      .replace(/###\s+Staying up to date[^\n]*[\s\S]*?(?=\n###\s+|$)/gi, '')
+      .replace(/^Build\s+`[a-f0-9]+`.*$/gim, '')
+      .replace(/^Full visual guide:.*$/gim, '')
+      .replace(/^See\s+\[?CHANGELOG\.md.*$/gim, '')
+      .trim();
+    let ul = null;
+    for (const line of trimmed.split('\n')) {
+      const t = line.trim();
+      if (!t) { ul = null; continue; }
+      if (t.startsWith('### ')) {
+        ul = null;
+        const h3 = document.createElement('h3');
+        h3.textContent = t.slice(4).trim();
+        wrap.append(h3);
+      } else if (t.startsWith('- ') || t.startsWith('* ')) {
+        if (!ul) { ul = document.createElement('ul'); wrap.append(ul); }
+        const li = document.createElement('li');
+        appendInline(li, t.slice(2).trim());
+        ul.append(li);
+      } else {
+        ul = null;
+        const p = document.createElement('p');
+        p.className = 'release-summary';
+        appendInline(p, t);
+        wrap.append(p);
+      }
+    }
+    return wrap;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const r of releases) {
+    const card = document.createElement('article');
+    card.className = 'release-card';
+    card.id = `release-${r.tag_name}`;
+
+    const head = document.createElement('header');
+    head.className = 'release-head';
+    const idBox = document.createElement('div');
+    idBox.className = 'release-id';
+
+    const badge = document.createElement('span');
+    badge.className = 'release-badge';
+    badge.dataset.kind = r.prerelease ? 'beta' : 'stable';
+    badge.textContent = r.prerelease ? 'Pre-release' : 'Release';
+
+    const h2 = document.createElement('h2');
+    h2.textContent = r.name || r.tag_name;
+
+    idBox.append(badge, h2);
+    if (r.published_at) {
+      const time = document.createElement('time');
+      time.dateTime = r.published_at;
+      time.textContent = new Date(r.published_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      idBox.append(time);
+    }
+
+    const links = document.createElement('div');
+    links.className = 'release-links';
+    const zip = (r.assets || []).find((a) => /beta-chrome\.zip$/i.test(a.name)) || (r.assets || []).find((a) => /\.zip$/i.test(a.name));
+    if (zip?.browser_download_url) {
+      const dl = document.createElement('a');
+      dl.className = 'btn btn-quiet btn-sm';
+      dl.href = zip.browser_download_url;
+      const mb = zip.size ? ` (${(zip.size / 1e6).toFixed(1)} MB)` : '';
+      dl.textContent = `Download zip${mb}`;
+      links.append(dl);
+    }
+    const gh = document.createElement('a');
+    gh.className = 'btn btn-ghost btn-sm';
+    gh.href = r.html_url;
+    gh.textContent = 'GitHub';
+    links.append(gh);
+
+    head.append(idBox, links);
+    card.append(head, renderBody(r.body));
+    frag.append(card);
+  }
+  container.replaceChildren(frag);
+  if (syncNote) syncNote.textContent = `Live from GitHub · ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}`;
+}
