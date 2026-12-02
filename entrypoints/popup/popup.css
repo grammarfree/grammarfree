@@ -1,11 +1,11 @@
-/* The toolbar popup: clean status well, core toggles, style slider, 7-day mini bar chart. */
+/* The toolbar popup: this page with its power button, core toggles, style slider, a one-line week. */
 body { width: 320px; overflow-x: hidden; }
 .popup { display: grid; gap: 6px; padding: 10px; }
 
 /* This page: the buddy, where you are, and the one switch that matters most. */
 .here {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  min-height: 70px; padding: 12px 12px 12px 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  min-height: 70px; padding: 12px 8px 12px 10px;
   background: var(--gf-wash); border-radius: var(--gf-r-card);
 }
 .here .gf-buddy { transition: filter 400ms var(--gf-ease); }
@@ -15,6 +15,19 @@ body { width: 320px; overflow-x: hidden; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .here .note { margin-top: 2px; }
+.here .settings { margin-left: -4px; color: var(--gf-graphite); }
+.here .settings:hover { color: var(--gf-ink); }
+
+/* The power button: filled while grammarfree runs here, an empty ring once it is off. */
+.power {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1.5px solid var(--gf-rule); border-radius: 50%;
+  background: var(--gf-paper); color: var(--gf-faint); cursor: pointer;
+  transition: background-color var(--gf-dur) var(--gf-ease), color var(--gf-dur) var(--gf-ease), border-color var(--gf-dur) var(--gf-ease);
+}
+.power:hover { color: var(--gf-ink); }
+.power[aria-pressed='true'] { background: var(--gf-ink); border-color: var(--gf-ink); color: var(--gf-paper); }
+.power:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: 2px; }
 
 /* Core rows */
 .rows { padding: 0 4px; }
@@ -57,40 +70,21 @@ body { width: 320px; overflow-x: hidden; }
 }
 .slider-dot[data-active] { background: var(--gf-ink); transform: scale(1.25); }
 
-/* 7-day mini bar chart */
+/* The week, in one line; it opens Stats. */
 .mini-stats {
-  width: 100%; display: grid; gap: 8px; padding: 10px 12px 9px;
-  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card);
-  background: var(--gf-wash); color: var(--gf-ink); text-align: left; cursor: pointer;
-  transition: border-color 140ms var(--gf-ease);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 4px; padding: 8px 2px 8px 0; border: 0; border-top: 1px solid var(--gf-rule); border-radius: 0;
+  background: none; color: var(--gf-graphite); font-size: var(--gf-fs-xs); text-align: left; cursor: pointer;
 }
-.mini-stats:hover { border-color: color-mix(in srgb, var(--gf-ink) 35%, var(--gf-rule)); }
-.mini-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--gf-fs-xs); color: var(--gf-graphite); }
-.mini-stats-title { font-weight: 600; color: var(--gf-ink); }
-.mini-stats-nums { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-.mini-key { display: inline-flex; align-items: center; gap: 4px; }
-.mini-key b { color: var(--gf-ink); font-weight: 650; }
-.mini-key i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; }
-.dot-checks { background: var(--gf-clarity); }
-.dot-fixes { background: var(--gf-engagement); }
-
-.mini-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 48px; align-items: end; }
-.mini-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
-.mini-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
-.mini-bar { width: 7px; border-radius: 3px 3px 1px 1px; transition: height 180ms var(--gf-ease); }
-.bar-checks { background: var(--gf-clarity); }
-.bar-fixes { background: var(--gf-engagement); }
+.mini-stats:hover { color: var(--gf-ink); }
+.mini-stats:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: 2px; border-radius: var(--gf-r-control); }
+.mini-stats b { color: var(--gf-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.mini-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
+.mini-bar { width: 5px; border-radius: 2px 2px 1px 1px; background: var(--gf-clarity); }
 .mini-bar[data-zero] { background: color-mix(in srgb, var(--gf-graphite) 22%, transparent); }
-.mini-day { font: 500 10px/1 var(--gf-ui); color: var(--gf-faint); }
-
-.shortcut-line { padding: 2px 4px 0; font-size: var(--gf-fs-xs); }
-.shortcut-line kbd { margin-right: 3px; }
-
-.actions { display: flex; align-items: center; gap: 4px; padding-top: 2px; }
-.actions .settings { margin-left: auto; gap: 5px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .here .gf-buddy, .mini-bar, .style-slider::-webkit-slider-thumb { transition: none; }
+  .here .gf-buddy, .power, .style-slider::-webkit-slider-thumb { transition: none; }
 }
 
 .pause-menu { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--gf-r-control); background: var(--gf-wash); }
