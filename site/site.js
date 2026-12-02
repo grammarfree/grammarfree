@@ -353,6 +353,7 @@ if (demo) setUpDemo(demo);
 
 function setUpDemo(demo) {
   const KINDS = ['correctness', 'clarity', 'engagement', 'delivery'];
+  const sheet = demo.querySelector('.demo-sheet');
   const text = demo.querySelector('.demo-text');
   if (!text) return;
   const initialDemoHtml = text.innerHTML;
@@ -365,6 +366,7 @@ function setUpDemo(demo) {
   const dismissBtn = card?.querySelector('[data-demo-dismiss]');
   const resetBtn = demo.querySelector('[data-demo-reset]');
   const tag = demo.querySelector('[data-demo-tag]');
+  const fieldBuddy = demo.querySelector('.field-buddy');
   const pill = document.querySelector('[data-demo-pill]');
 
   let marks = [];
@@ -381,24 +383,35 @@ function setUpDemo(demo) {
       reason: el.dataset.reason ?? '',
       dismissed: false,
     }));
-    selected = marks.find((m) => m.el.classList.contains('demo-anchor')) ?? marks[0] ?? null;
+    selected = null;
     for (const m of marks) {
       m.el.addEventListener('click', (e) => {
         if (demo.hasAttribute('data-live') || m.el.hasAttribute('data-done')) return;
         e.preventDefault();
-        selected = m;
+        e.stopPropagation();
+        selected = selected === m ? null : m;
         update();
       });
     }
   }
 
+  function positionCard(m) {
+    if (!card || !sheet || !m || !m.el.isConnected) return;
+    const sr = sheet.getBoundingClientRect();
+    const mr = m.el.getBoundingClientRect();
+    const cardW = card.offsetWidth || Math.min(336, sr.width - 24);
+    const left = Math.max(12, Math.min(mr.left - sr.left - 12, sr.width - cardW - 12));
+    const top = mr.bottom - sr.top + 8;
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+
   function renderCard(m) {
     if (!card) return;
-    if (!m) {
+    if (!m || demo.hasAttribute('data-live')) {
       card.hidden = true;
       return;
     }
-    card.hidden = false;
     card.dataset.kind = m.kind;
     if (cardKind) cardKind.textContent = m.title;
     if (cardReason) cardReason.textContent = m.reason;
@@ -414,6 +427,8 @@ function setUpDemo(demo) {
       altBtn.hidden = !m.alt;
       altBtn.textContent = m.alt;
     }
+    card.hidden = false;
+    positionCard(m);
   }
 
   function update() {
@@ -421,11 +436,9 @@ function setUpDemo(demo) {
     for (const mark of marks) {
       const done = mark.dismissed || !mark.el.isConnected || mark.el.textContent !== mark.original;
       mark.el.toggleAttribute('data-done', done);
-      mark.el.toggleAttribute('data-active', !done && selected === mark);
       if (!done && mark.kind in counts) counts[mark.kind] += 1;
     }
-    const remaining = marks.filter((m) => !m.el.hasAttribute('data-done'));
-    if (!selected || selected.el.hasAttribute('data-done')) selected = remaining[0] ?? null;
+    if (selected && selected.el.hasAttribute('data-done')) selected = null;
     for (const m of marks) m.el.toggleAttribute('data-active', m === selected && !m.el.hasAttribute('data-done'));
 
     const total = KINDS.reduce((sum, kind) => sum + counts[kind], 0);
@@ -455,19 +468,25 @@ function setUpDemo(demo) {
     for (const buddy of document.querySelectorAll('[data-demo-buddy]')) buddy.dataset.mood = mood;
   }
 
-  acceptBtn?.addEventListener('click', () => {
+  acceptBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (!selected || !selected.fix) return;
     selected.el.textContent = selected.fix;
+    selected = null;
     update();
   });
-  altBtn?.addEventListener('click', () => {
+  altBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (!selected || !selected.alt) return;
     selected.el.textContent = selected.alt;
+    selected = null;
     update();
   });
-  dismissBtn?.addEventListener('click', () => {
+  dismissBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (!selected) return;
     selected.dismissed = true;
+    selected = null;
     update();
   });
   resetBtn?.addEventListener('click', () => {
@@ -475,8 +494,37 @@ function setUpDemo(demo) {
     scanMarks();
     update();
   });
+  fieldBuddy?.addEventListener('click', (e) => {
+    if (demo.hasAttribute('data-live')) return;
+    e.stopPropagation();
+    if (selected) {
+      selected = null;
+    } else {
+      selected = marks.find((m) => !m.el.hasAttribute('data-done')) ?? null;
+    }
+    update();
+  });
 
-  text.addEventListener('input', update);
+  document.addEventListener('click', (e) => {
+    if (!selected || !card || card.hidden) return;
+    if (card.contains(e.target) || selected.el.contains(e.target)) return;
+    selected = null;
+    update();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && selected) {
+      selected = null;
+      update();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (selected) positionCard(selected);
+  });
+
+  text.addEventListener('input', () => {
+    selected = null;
+    update();
+  });
   scanMarks();
   update();
 
@@ -484,6 +532,8 @@ function setUpDemo(demo) {
   function checkLive() {
     if (!document.querySelector('grammarfree-ui')) return;
     demo.setAttribute('data-live', '');
+    selected = null;
+    renderCard(null);
     observer.disconnect();
   }
   observer.observe(document.documentElement, { childList: true });

@@ -247,11 +247,10 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 
 .hero-stage { margin-top: clamp(36px, 5vw, 56px); max-width: 56rem; }
 
-/* The writing sheet keeps a fixed minimum height so switching between preview and live NEVER collapses or jumps. */
+/* The writing sheet stays snug and natural; the preview card floats over it without reserving dead space. */
 .demo-sheet {
   position: relative;
-  min-height: 22.5rem;
-  padding: clamp(22px, 3vw, 32px) clamp(22px, 3.5vw, 38px) 158px;
+  padding: clamp(22px, 3vw, 30px) clamp(22px, 3.5vw, 36px) 52px;
   border: 1px solid var(--gf-rule);
   border-radius: var(--gf-r-panel);
   background: var(--gf-paper);
@@ -268,29 +267,29 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 .demo-text:focus { outline: none; }
 
 /* The buddy sits in the text box's corner. */
-.field-buddy { position: absolute; right: 18px; bottom: 18px; width: 34px; height: 34px; }
+.field-buddy { position: absolute; right: 16px; bottom: 14px; width: 34px; height: 34px; cursor: pointer; }
 .field-buddy .gf-buddy { width: 34px; height: 34px; }
 
-/* Floating suggestion card inside the reserved lower canvas — never changes container height. */
-.demo-card { position: relative; z-index: 1; margin-top: 14px; }
-@supports (anchor-name: --a) {
-  .demo-anchor { anchor-name: --gf-demo-word; }
-  .demo-card {
-    --card-w: min(21rem, calc(100% - 24px));
-    position: absolute; margin: 0; width: var(--card-w);
-    position-anchor: --gf-demo-word;
-    top: calc(anchor(bottom) + 8px);
-    left: max(16px, min(calc(anchor(left) - 14px), calc(100% - var(--card-w) - 16px)));
-  }
+/* True floating suggestion popover — anchored under the clicked word, never inflates or collapses the sheet. */
+.demo-card {
+  position: absolute;
+  z-index: 20;
+  margin: 0;
+  width: min(21rem, calc(100% - 24px));
+  border: 1px solid var(--gf-rule);
+  box-shadow: 0 18px 42px rgb(0 0 0 / 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  .demo-card { box-shadow: 0 20px 48px rgb(0 0 0 / 0.5); }
 }
 
-.demo-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 16px; }
+.demo-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-height: 38px; margin-top: 14px; }
 .demo-hint { font-size: 0.875rem; line-height: 1.5; color: var(--gf-graphite); }
 .demo-hint .when-live { display: none; }
 
-/* Once grammarfree itself is running on the page, the picture steps aside WITHOUT collapsing the sheet height. */
+/* Once grammarfree itself is running on the page, the preview chrome steps aside cleanly with zero layout jump. */
 .demo[data-live] mark.mk { background: none; }
-.demo[data-live] mark.mk::after, .demo[data-live] .demo-card, .demo[data-live] .field-buddy { display: none; }
+.demo[data-live] mark.mk::after, .demo[data-live] .demo-card, .demo[data-live] .field-buddy, .demo[data-live] [data-demo-pill] { display: none; }
 .demo[data-live] .demo-hint .when-live { display: inline; }
 .demo[data-live] .demo-hint .when-picture { display: none; }
 mark.mk[data-done] { background: none; white-space: normal; }
