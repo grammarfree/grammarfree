@@ -50,7 +50,14 @@ export function AiStep(props: {
   /** Bumped on every change, so a test started for an older setup is ignored. */
   const gen = useRef(0);
 
-  useEffect(() => void detectChromeAi().then(setAi), []);
+  /** Whether "Other ways" has been opened, which is where Chrome built-in AI is offered. */
+  const [othersOpened, setOthersOpened] = useState(false);
+
+  // Asking Chrome logs two warnings on grammarfree's extensions card when On-device AI is
+  // turned off in chrome://settings/ai, so only ask once someone looks at the option.
+  useEffect(() => {
+    if (othersOpened) void detectChromeAi().then(setAi);
+  }, [othersOpened]);
 
   const connect = async (kind: ProviderKind, change: Partial<ProviderConfig> = {}) => {
     const mine = ++gen.current;
@@ -218,7 +225,12 @@ export function AiStep(props: {
           {result('chatgpt', () => void connect('chatgpt'))}
         </section>
 
-        <details class="more" open={current === 'gemini' || current === 'chrome-ai' || current === 'openai-compatible'}>
+        <details
+          class="more"
+          // Open when one of these is set up. A fresh install's default (Gemini, no key) counts as none.
+          open={configured && (current === 'gemini' || current === 'chrome-ai' || current === 'openai-compatible')}
+          onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && setOthersOpened(true)}
+        >
           <summary>{OTHER_WAYS}</summary>
           <section class="option" aria-labelledby={`${uid}-gpt`}>
             <h3 id={`${uid}-gpt`} style="display:flex;align-items:center;gap:8px;">
