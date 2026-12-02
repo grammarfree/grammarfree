@@ -9,7 +9,48 @@ export type Span = { id: string; start: number; end: number };
 export const isTextControl = (el: Field): el is HTMLTextAreaElement | HTMLInputElement =>
   el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
 
-const INPUT_TYPES = new Set(['', 'text', 'search']);
+const INPUT_TYPES = new Set(['', 'text']);
+
+/** Fields whose native browser spellcheck grammarfree temporarily hid so underlines aren't drawn twice. */
+const suppressedSpellcheck = new WeakMap<AttrNode, string | null>();
+
+export function suppressSpellcheck(el: Field, suppress: boolean): void {
+  if (suppress) {
+    if (suppressedSpellcheck.has(el)) return;
+    suppressedSpellcheck.set(el, el.getAttribute('spellcheck'));
+    el.spellcheck = false;
+  } else {
+    if (!suppressedSpellcheck.has(el)) return;
+    const prev = suppressedSpellcheck.get(el);
+    suppressedSpellcheck.delete(el);
+    if (prev === null || prev === undefined) el.removeAttribute('spellcheck');
+    else el.setAttribute('spellcheck', prev);
+  }
+}
+
+/**
+ * Autocomplete tokens for personal identity, contact details, addresses, credentials
+ * and payment fields — never prose, and often owned by 1Password / browser autofill.
+ */
+const SKIPPED_AUTOCOMPLETE = /^(?:name|honorific-prefix|given-name|additional-name|family-name|honorific-suffix|nickname|username|new-password|current-password|one-time-code|organization(?:-title)?|street-address|address-line[1-3]|address-level[1-4]|country(?:-name)?|postal-code|cc-[a-z-]+|bday(?:-(?:day|month|year))?|sex|tel(?:-[a-z-]+)?|url|email|impp|webauthn)$/i;
+
+/**
+ * Non-prose single-line field names / ids / labels (person name, phone, address, zip,
+ * username, login, credit card, coupon/OTP code, URL). Prose fields like subject,
+ * message, comment, title, bio, or "How can we help?" stay checkable.
+ */
+const SKIPPED_FIELD_HINT = /(?:^|[-_\s.])(?:first|last|full|middle|given|family|sur|user|nick|display|contact|your|support|author|company|org(?:anization)?)[-_\s.]?name\b|(?:^|[-_\s.])(?:username|login|userid|handle|email|e-mail|phone|tel(?:ephone)?|mobile|cell|fax|street|address|addr|city|town|state|province|region|zip(?:code)?|postal|postcode|country|ssn|tax[-_]?id|iban|routing|bic|swift|card[-_]?num|cc[-_]?num|cvv|cvc|expir(?:y|ation)|otp|totp|mfa|2fa|verification[-_]?code|passcode|pin|coupon|promo(?:code)?|voucher|website|homepage|url)(?:\b|[-_\s.]|$)/i;
+
+const PASSWORD_MANAGER_ATTRS = [
+  'data-1p-ignore',
+  'data-com-onepassword-filled',
+  'data-bwignore',
+  'data-lpignore',
+  'data-dashlane-rid',
+  'data-dashlane-classification',
+  'data-lastpass-icon-root',
+  'data-np-autofill-field-type',
+];
 
 /** The checkable field for an event target, or null. */
 export function fieldFor(target: EventTarget | null): Field | null {
@@ -27,7 +68,7 @@ export function fieldFor(target: EventTarget | null): Field | null {
   return checkable(el) ? el : null;
 }
 
-type AttrNode = { getAttribute(name: string): string | null; parentElement: AttrNode | null };
+type AttrNode = { getAttribute(name: string): string | null; parentElement: AttrNode | null; tagName?: string };
 
 /** The closest data-grammarfree="on" or "off" on the field or an ancestor, which is the site owner's choice. */
 export function ownerChoice(el: AttrNode): 'on' | 'off' | null {
@@ -38,16 +79,44 @@ export function ownerChoice(el: AttrNode): 'on' | 'off' | null {
   return null;
 }
 
+/** Whether a single-line input looks like an identity, address, phone, payment, or autofill field. */
+export function isNonProseInput(el: AttrNode): boolean {
+  const tag = el.tagName?.toUpperCase();
+  const isInput = tag === 'INPUT' || (typeof HTMLInputElement !== 'undefined' && el instanceof HTMLInputElement);
+  const ac = el.getAttribute('autocomplete');
+  if (ac) {
+    for (const token of ac.trim().split(/\s+/)) {
+      if (SKIPPED_AUTOCOMPLETE.test(token)) return true;
+    }
+  }
+  for (const attr of PASSWORD_MANAGER_ATTRS) {
+    if (el.getAttribute(attr) !== null) return true;
+  }
+  if (!isInput) return false;
+  const role = el.getAttribute('role');
+  if (role === 'combobox' || role === 'searchbox' || role === 'spinbutton') return true;
+  const hints = [el.getAttribute('name'), el.getAttribute('id'), el.getAttribute('aria-label'), el.getAttribute('placeholder')]
+    .filter((v): v is string => !!v && v.trim().length > 0);
+  for (const h of hints) {
+    if (/^\s*name\s*$/i.test(h)) return true;
+    if (SKIPPED_FIELD_HINT.test(h)) return true;
+  }
+  return false;
+}
+
 /**
  * Whether to check a field. data-grammarfree="on" forces checking even with
  * spellcheck="false" (the closest attribute wins); otherwise fields that opt out
- * of spellcheck or of other writing assistants are left alone.
+ * of spellcheck, other writing assistants, or look like identity/autofill inputs
+ * are left alone.
  */
 export function checkable(el: AttrNode): boolean {
   const choice = ownerChoice(el);
   if (choice) return choice === 'on';
-  if (el.getAttribute('spellcheck') === 'false') return false; // code editors and the like
-  return el.getAttribute('data-gramm') !== 'false' && el.getAttribute('data-enable-grammarly') !== 'false';
+  if (el.getAttribute('spellcheck') === 'false' && !suppressedSpellcheck.has(el)) return false; // code editors and the like
+  if (el.getAttribute('data-gramm') === 'false' || el.getAttribute('data-enable-grammarly') === 'false') return false;
+  if (isNonProseInput(el)) return false;
+  return true;
 }
 
 /** Field text. Rich editors also return a model mapping offsets to text nodes. */

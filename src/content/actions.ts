@@ -34,6 +34,8 @@ export function change(
   const old = session.text;
   const ok = editField(session, start, end, text);
   if (!ok) return null;
+  // Don't immediately re-run AI on text grammarfree just changed — avoids endless nitpick loops.
+  session.markSettled();
   void send({ type: 'accepted' });
   if (kind === 'rewrite') sent();
   return record(changeEntry(kind, session.historyField, old, session.text, shown));

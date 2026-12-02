@@ -46,6 +46,25 @@ describe('data-grammarfree', () => {
     expect(ownerChoice(node({ 'data-grammarfree': 'yes' }, node({ 'data-grammarfree': 'on' })))).toBe('on');
     expect(checkable(node({ spellcheck: 'false', 'data-grammarfree': '' }))).toBe(false);
   });
+
+  it('skips personal info, address, phone, payment, and password-manager inputs', () => {
+    const input = (attrs: Record<string, string>) => ({ ...node(attrs), tagName: 'INPUT' });
+    expect(checkable(input({ id: 'support-name', name: 'name' }))).toBe(false);
+    expect(checkable(input({ placeholder: 'Full name' }))).toBe(false);
+    expect(checkable(input({ autocomplete: 'given-name' }))).toBe(false);
+    expect(checkable(input({ autocomplete: 'street-address' }))).toBe(false);
+    expect(checkable(input({ autocomplete: 'tel' }))).toBe(false);
+    expect(checkable(input({ autocomplete: 'cc-number' }))).toBe(false);
+    expect(checkable(input({ name: 'postal_code' }))).toBe(false);
+    expect(checkable(input({ name: 'phone_number' }))).toBe(false);
+    expect(checkable(input({ 'data-1p-ignore': '' }))).toBe(false);
+    expect(checkable(input({ 'data-com-onepassword-filled': 'light' }))).toBe(false);
+    expect(checkable(input({ role: 'searchbox' }))).toBe(false);
+    // Real prose inputs stay checkable, and data-grammarfree="on" always overrides.
+    expect(checkable(input({ id: 'mail-subject', placeholder: 'Subject' }))).toBe(true);
+    expect(checkable(input({ id: 'support-help', placeholder: 'How can we help?' }))).toBe(true);
+    expect(checkable(input({ id: 'support-name', 'data-grammarfree': 'on' }))).toBe(true);
+  });
 });
 
 describe('flaggedAt', () => {

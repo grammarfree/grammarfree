@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { OTHER_WAYS, RECOMMENDED_TITLE } from '../../src/core/chatgpt/copy';
+import { OTHER_WAYS } from '../../src/core/chatgpt/copy';
 import { mayContact, PROVIDERS } from '../../src/core/providers';
 import { send, type SettingsPatch } from '../../src/core/storage';
 import type { ProviderConfig, ProviderKind, Settings, Suggestion } from '../../src/core/types';
@@ -8,10 +8,30 @@ import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
 import { ensureOrigin } from '../../src/pages/permissions';
 import { ConnectionResult } from '../../src/pages/ConnectionResult';
 import { plural } from '../../src/pages/hooks';
-import { ProviderOptions } from '../../src/pages/ProviderOptions';
 import { Button } from '../../src/ui/components';
+import { ProviderIcon } from '../../src/ui/ProviderIcons';
 
 const SHOWS_BASE_URL: ProviderKind[] = ['ollama', 'lmstudio', 'openai-compatible'];
+
+interface ProviderCardInfo {
+  kind: ProviderKind;
+  name: string;
+  tag?: string;
+  short: string;
+}
+
+const PRIMARY_PROVIDERS: ProviderCardInfo[] = [
+  { kind: 'chatgpt', name: 'ChatGPT', tag: 'Easiest', short: 'Sign in with your ChatGPT account — no API key.' },
+  { kind: 'gemini', name: 'Google Gemini', tag: 'Free key', short: 'Quick free key from Google AI Studio.' },
+  { kind: 'chrome-ai', name: 'Chrome built-in AI', tag: 'On device', short: 'Runs inside Chrome. Free & completely private.' },
+  { kind: 'anthropic', name: 'Claude', tag: 'API key', short: 'Connect your Anthropic Claude API key.' },
+];
+
+const EXTRA_PROVIDERS: ProviderCardInfo[] = [
+  { kind: 'ollama', name: 'Ollama', tag: 'Local', short: 'Run open models on your own computer.' },
+  { kind: 'lmstudio', name: 'LM Studio', tag: 'Local', short: 'Connect to LM Studio running locally.' },
+  { kind: 'openai-compatible', name: 'Other API', tag: 'Custom', short: 'OpenAI API key, OpenRouter, Groq, or Together.' },
+];
 
 type TestState =
   | { status: 'idle' }
@@ -21,16 +41,15 @@ type TestState =
 
 function hintFor(kind: ProviderKind, message: string): string | undefined {
   if (/\b(401|403)\b|api key|invalid|unauthori[sz]ed|permission_denied|forbidden/i.test(message)) {
-    return kind === 'gemini' ? 'Check the key in Google AI Studio.' : 'Check the API key.';
+    return kind === 'gemini' ? 'Check your key in Google AI Studio.' : 'Double-check your API key.';
   }
-  if (kind === 'chatgpt') return 'Sign in with ChatGPT again if the sign-in has ended.';
+  if (kind === 'chatgpt') return 'Try signing in with ChatGPT again if your session expired.';
   if (kind === 'ollama') return 'Start Ollama with OLLAMA_ORIGINS="chrome-extension://*", then test again.';
   if (kind === 'lmstudio') return 'Turn on the local server and CORS in LM Studio, then test again.';
-  if (/fetch|network|cors|failed|couldn't reach/i.test(message)) return 'Check the base URL and your internet connection.';
+  if (/fetch|network|cors|failed|couldn't reach/i.test(message)) return 'Check the address and your internet connection.';
   return undefined;
 }
 
-/** Plain http to another machine: the text, and any key, cross the network unencrypted. */
 function insecure(baseUrl?: string) {
   try {
     const url = new URL(baseUrl ?? '');
@@ -46,7 +65,7 @@ export function KeyField(props: { id: string; value: string; onChange: (v: strin
     <div>
       <div class="inline">
         <label class="gf-visually-hidden" for={props.id}>API key</label>
-        <input id={props.id} class="input" type={(shown ? 'text' : 'password') as 'text'} value={props.value} placeholder="API key"
+        <input id={props.id} class="input" type={(shown ? 'text' : 'password') as 'text'} value={props.value} placeholder="Paste your key here"
           autocomplete="off" spellcheck={false} onInput={(e) => props.onChange(e.currentTarget.value)} onBlur={props.onBlur} />
         <Button variant="ghost" onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</Button>
       </div>
@@ -59,7 +78,6 @@ export function KeyField(props: { id: string; value: string; onChange: (v: strin
   );
 }
 
-/** Field by field, since stored objects can come back with their keys in another order. */
 const sameProvider = (a: ProviderConfig, b: ProviderConfig) =>
   a.kind === b.kind && (a.baseUrl ?? '') === (b.baseUrl ?? '') && (a.apiKey ?? '') === (b.apiKey ?? '') && (a.model ?? '') === (b.model ?? '') && (a.account ?? '') === (b.account ?? '');
 
@@ -70,16 +88,12 @@ export function Connection({ settings, update }: { settings: Settings; update: (
   const [models, setModels] = useState<string[]>([]);
   const [modelsNote, setModelsNote] = useState('');
   const [loadingModels, setLoadingModels] = useState(false);
-  /** Bumped when Chrome grants a host, so the model list loads for it. */
   const [granted, setGranted] = useState(0);
   const timer = useRef<number | undefined>(undefined);
-  /** A text edit waiting out the pause before it saves. */
   const unsaved = useRef<ProviderConfig | null>(null);
-  /** Bumped on every change, so a test or model list started for an older setup is ignored. */
   const gen = useRef(0);
   const kind = draft.kind;
   const info = PROVIDERS[kind];
-  /** The last Test connection result, kept across visits while the setup it ran with stays the same. */
   const [last, setLast] = useState<LastTest | null>(null);
   useEffect(() => void loadLastTest().then(setLast), []);
   const forget = () => {
@@ -98,7 +112,6 @@ export function Connection({ settings, update }: { settings: Settings; update: (
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
-  /** Text edits save after a pause; everything else saves at once. */
   const change = (patch: Partial<ProviderConfig>, opts: { debounce?: boolean } = {}) => {
     const next = { ...draft, ...patch };
     gen.current++;
@@ -112,7 +125,6 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     } else void persist(next);
   };
 
-  // A key pasted just before the page closes still saves.
   useEffect(() => {
     const onHide = () => flushRef.current();
     window.addEventListener('pagehide', onHide);
@@ -124,8 +136,6 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     };
   }, []);
 
-  // Another settings tab or the popup changed the provider: show that, unless
-  // this tab has typing still to save.
   useEffect(() => {
     if (unsaved.current || sameProvider(settings.provider, draft)) return;
     gen.current++;
@@ -175,7 +185,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
       const access = await ensureOrigin(draft.baseUrl);
       if (!access.ok) return note(`Chrome didn't allow access to ${access.host}.`);
     } catch {
-      return note('The base URL isn\'t a valid address.');
+      return note("That server address doesn't look right.");
     }
     setLoadingModels(true);
     const res = await send({ type: 'models', provider: draft });
@@ -183,9 +193,9 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     if (mine !== gen.current) return;
     if (res.ok) {
       setModels(res.data);
-      note(res.data.length === 0 ? 'No models found. Type a model name instead.' : '');
+      note(res.data.length === 0 ? 'No models listed — you can type one manually.' : '');
     } else {
-      note("Couldn't load the model list. Type a model name instead.");
+      note("Couldn't load the model list. You can type a model name instead.");
     }
   };
 
@@ -200,7 +210,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
       }
       setGranted((n) => n + 1);
     } catch {
-      return show({ status: 'error', message: "The base URL isn't a valid address.", hint: 'Include the scheme, for example https://api.example.com/v1.' });
+      return show({ status: 'error', message: "That server address doesn't look right.", hint: 'Include https:// or http://, e.g. https://api.openai.com/v1.' });
     }
     try {
       await persist(draft);
@@ -217,7 +227,6 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     }
   };
 
-  // After a sign-in the settings reach this page a moment later; test once they have.
   const [testAfterSignIn, setTestAfterSignIn] = useState(false);
   useEffect(() => {
     if (!testAfterSignIn || kind !== 'chatgpt' || !draft.account) return;
@@ -227,31 +236,18 @@ export function Connection({ settings, update }: { settings: Settings; update: (
   }, [testAfterSignIn, kind, draft.account]);
 
   const pending = test.status === 'pending';
-  const testButton = (
-    <Button variant="primary" disabled={pending} onClick={() => void runTest()}>
-      {pending ? 'Testing…' : 'Test connection'}
-    </Button>
-  );
-  const result = (
-    <div class="test-result" aria-live="polite">
-      {test.status === 'ok' && (
-        <ConnectionResult
-          outcome={{ ok: true, suggestions: test.suggestions }}
-          lead={<p>Connected. It found {plural(test.suggestions.length, 'suggestion', 'suggestions')} in a sample sentence{test.suggestions.length ? ':' : '.'}</p>}
-        />
-      )}
-      {test.status === 'error' && <ConnectionResult outcome={{ ok: false, message: test.message, hint: test.hint }} lead={null} />}
-    </div>
-  );
+  const state = connState(draft, last, pending);
+  const usingExtra = EXTRA_PROVIDERS.some((p) => p.kind === kind);
+  const simpleProvider = kind === 'chatgpt' || kind === 'gemini' || kind === 'anthropic';
 
   const baseUrlField = (
     <div class="field">
-      <label for={`${uid}-base`}>Base URL</label>
+      <label for={`${uid}-base`}>Server address</label>
       <input id={`${uid}-base`} class="input" type="url" value={draft.baseUrl ?? ''} placeholder={info.baseUrl}
         autocomplete="off" spellcheck={false} onInput={(e) => change({ baseUrl: e.currentTarget.value }, { debounce: true })} onBlur={flush} />
       {insecure(draft.baseUrl) && (
         <p class="error">
-          This address uses plain http, so your text{info.needsKey ? ' and API key' : ''} cross the network unencrypted. Use https unless the server is on this computer.
+          This address uses plain http, so your text{info.needsKey ? ' and API key' : ''} cross the network unencrypted. Use https unless it runs on this computer.
         </p>
       )}
     </div>
@@ -265,103 +261,111 @@ export function Connection({ settings, update }: { settings: Settings; update: (
           autocomplete="off" spellcheck={false} onInput={(e) => change({ model: e.currentTarget.value }, { debounce: true })} onBlur={flush} />
         <datalist id={`${uid}-models`}>{models.map((m) => <option value={m} />)}</datalist>
         <Button variant="ghost" disabled={loadingModels || !ready} onClick={() => void refresh()}>
-          {loadingModels ? 'Loading…' : 'Refresh models'}
+          {loadingModels ? 'Loading…' : 'Refresh'}
         </Button>
       </div>
       {modelsNote && <p class="desc">{modelsNote}</p>}
     </div>
   );
 
-  const usingChatGpt = kind === 'chatgpt';
-  const advanced = kind === 'gemini' || kind === 'anthropic';
-  const state = connState(draft, last, pending);
-
-  const badge = (
-    <span class="conn-badge" data-state={state} role="status" aria-label={`Status: ${CONN_LABEL[state]}`}>
-      <span class="conn-dot" aria-hidden="true" />
-      {CONN_LABEL[state]}
-    </span>
+  const renderCard = (p: ProviderCardInfo) => (
+    <button
+      key={p.kind}
+      type="button"
+      class="provider-card"
+      aria-pressed={kind === p.kind}
+      onClick={() => choose(p.kind)}
+    >
+      <span class="provider-card-icon"><ProviderIcon kind={p.kind} size={24} /></span>
+      <span class="provider-card-body">
+        <span class="provider-card-head">
+          <span class="provider-card-name">{p.name}</span>
+          {p.tag && <span class="tag">{p.tag}</span>}
+        </span>
+        <span class="provider-card-desc">{p.short}</span>
+      </span>
+    </button>
   );
 
   return (
     <>
       <p class="intro">
-        grammarfree sends the text you're writing straight from this browser to the provider you choose. Nothing passes through a grammarfree server, because there isn't one.
+        Spelling and grammar already work offline. Pick an AI below if you also want clearer wording, tone tips, and one-click rewrites — your text goes straight to your chosen provider, never a grammarfree server.
       </p>
-      <section class="conn conn-chatgpt" aria-labelledby={`${uid}-chatgpt`}>
-        <h3 id={`${uid}-chatgpt`} class="conn-heading">
-          {RECOMMENDED_TITLE} <span class="tag">Recommended</span>
-          {usingChatGpt && (
-            <span class="conn-badge" data-state={state} role="status" aria-label={`Status: ${CONN_LABEL[state]}`}>
-              <span class="conn-dot" aria-hidden="true" />
-              {CONN_LABEL[state]}
-            </span>
-          )}
-        </h3>
-        <ChatGptSignIn settings={settings} update={update} onConnected={() => setTestAfterSignIn(true)} />
-        {usingChatGpt && ready && (
-          <>
-            {modelField}
-            <div class="test">
-              {testButton}
-              {result}
-              {test.status === 'idle' && state === 'error' && last?.message && <p class="error">{last.message}</p>}
-            </div>
-          </>
-        )}
-      </section>
-      <details class="more-ways" open={!usingChatGpt}>
-        <summary>{OTHER_WAYS}</summary>
-        <div class="conn conn-other">
-          <div class="field conn-provider">
-            <label for={`${uid}-provider`}>Provider</label>
-            <div class="conn-row">
-              <span class="select-wrap">
-                <select id={`${uid}-provider`} class="select" value={usingChatGpt ? '' : kind} onChange={(e) => choose(e.currentTarget.value as ProviderKind)}>
-                  {usingChatGpt && <option value="" disabled>Choose a provider</option>}
-                  <ProviderOptions />
-                </select>
-              </span>
-              {!usingChatGpt && badge}
-            </div>
-            {!usingChatGpt && <p class="desc">{info.blurb}</p>}
-          </div>
 
-          {!usingChatGpt && (
-            <>
-            {info.needsKey && (
-              <div class="field">
-                <div class="label">API key</div>
-                {kind === 'gemini' ? (
-                  <>
-                    <KeyField id={`${uid}-key`} value={draft.apiKey ?? ''} onChange={(v) => change({ apiKey: v }, { debounce: true })} onBlur={flush} />
-                    <p class="desc">
-                      No key yet? <a href={info.keyUrl} target="_blank" rel="noreferrer">Create a free one in Google AI Studio</a>. It takes a minute and needs no card.
-                    </p>
-                  </>
-                ) : (
-                  <KeyField id={`${uid}-key`} value={draft.apiKey ?? ''} keyUrl={info.keyUrl}
-                    onChange={(v) => change({ apiKey: v }, { debounce: true })} onBlur={flush} />
-                )}
-              </div>
-            )}
-            {SHOWS_BASE_URL.includes(kind) && baseUrlField}
-            {modelField}
-            {advanced && (
-              <details class="advanced">
-                <summary>Advanced</summary>
-                {baseUrlField}
-              </details>
-            )}
-            <div class="test">
-              {testButton}
-              {result}
-              {test.status === 'idle' && state === 'error' && last?.message && <p class="error">{last.message}</p>}
-            </div>
-            </>
-          )}
+      <div class="provider-grid" role="group" aria-label="Popular AI providers">
+        {PRIMARY_PROVIDERS.map(renderCard)}
+      </div>
+
+      <details class="more-ways" open={usingExtra}>
+        <summary>{OTHER_WAYS}</summary>
+        <div class="provider-grid" role="group" aria-label="Local and custom AI providers">
+          {EXTRA_PROVIDERS.map(renderCard)}
         </div>
       </details>
+
+      <section class="provider-setup" aria-label={`${info.label} setup`}>
+        <div class="provider-setup-head">
+          <ProviderIcon kind={kind} size={24} />
+          <h3>{info.label}</h3>
+          <span class="conn-badge" data-state={state} role="status" aria-label={`Status: ${CONN_LABEL[state]}`}>
+            <span class="conn-dot" aria-hidden="true" />
+            {CONN_LABEL[state]}
+          </span>
+        </div>
+
+        {kind === 'chatgpt' ? (
+          <ChatGptSignIn settings={settings} update={update} onConnected={() => setTestAfterSignIn(true)} />
+        ) : (
+          <p class="desc">{info.blurb}</p>
+        )}
+
+        {info.needsKey && (
+          <div class="field">
+            <div class="label">API key</div>
+            {kind === 'gemini' ? (
+              <>
+                <KeyField id={`${uid}-key`} value={draft.apiKey ?? ''} onChange={(v) => change({ apiKey: v }, { debounce: true })} onBlur={flush} />
+                <p class="desc">
+                  Need a key? <a href={info.keyUrl} target="_blank" rel="noreferrer">Create a free one in Google AI Studio</a> — takes a minute, no card required.
+                </p>
+              </>
+            ) : (
+              <KeyField id={`${uid}-key`} value={draft.apiKey ?? ''} keyUrl={info.keyUrl}
+                onChange={(v) => change({ apiKey: v }, { debounce: true })} onBlur={flush} />
+            )}
+          </div>
+        )}
+
+        {SHOWS_BASE_URL.includes(kind) && baseUrlField}
+        {!simpleProvider && modelField}
+
+        {simpleProvider && (kind !== 'chatgpt' || ready) && (
+          <details class="advanced">
+            <summary>Advanced (model &amp; server)</summary>
+            {modelField}
+            {(kind === 'gemini' || kind === 'anthropic') && baseUrlField}
+          </details>
+        )}
+
+        {(kind !== 'chatgpt' || ready) && (
+          <div class="test">
+            <Button variant="primary" disabled={pending} onClick={() => void runTest()}>
+              {pending ? 'Testing…' : 'Test connection'}
+            </Button>
+            <div class="test-result" aria-live="polite">
+              {test.status === 'ok' && (
+                <ConnectionResult
+                  outcome={{ ok: true, suggestions: test.suggestions }}
+                  lead={<p>Connected! Found {plural(test.suggestions.length, 'suggestion', 'suggestions')} in a quick test sentence{test.suggestions.length ? ':' : '.'}</p>}
+                />
+              )}
+              {test.status === 'error' && <ConnectionResult outcome={{ ok: false, message: test.message, hint: test.hint }} lead={null} />}
+              {test.status === 'idle' && state === 'error' && last?.message && <p class="error">{last.message}</p>}
+            </div>
+          </div>
+        )}
+      </section>
     </>
   );
 }

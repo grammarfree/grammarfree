@@ -10,7 +10,7 @@ import { closeCard, closePanel, closePill, focusFirstCard, openCard, openPanel }
 import { CaretCard, markAtCaret } from './caret';
 import contentCss from './content.css?inline';
 import {
-  deepActiveElement, fieldFor, fieldVisible, selectionIn, spanRects, textInk, visibleBox, type Field, type Ink,
+  deepActiveElement, fieldFor, fieldVisible, selectionIn, spanRects, suppressSpellcheck, textInk, visibleBox, type Field, type Ink,
 } from './geometry';
 import {
   type Box, type BuddyKind, issueBadgeWidth, buddySpot, inkPad, intersects, MAX_PROBED_RECTS, MAX_PROBES, pointVisible, samplePoints, UNDERLINE_DROP,
@@ -125,16 +125,23 @@ async function reloadSettings() {
   if (!siteOn(next)) return stop();
   if (!listening) return start();
   const changed = (k: keyof Settings) => JSON.stringify(prev[k]) !== JSON.stringify(next[k]);
-  const affectsChecks: (keyof Settings)[] = ['provider', 'goals', 'dialect', 'categories', 'localChecks', 'aiChecks'];
+  const affectsChecks: (keyof Settings)[] = ['provider', 'goals', 'dialect', 'categories', 'strictness', 'writingHelpers', 'localChecks', 'aiChecks'];
   const rerun = prev.providerRevision !== next.providerRevision || affectsChecks.some(changed);
   // Added words are filtered out on merge, but a removed one has to be checked again to be flagged.
   const kept = new Set(next.dictionary);
   const refresh = !rerun && prev.dictionary.some((w) => !kept.has(w));
   const session = store.session;
   if (!session) return store.update();
+  syncSpellcheckSuppression(session.el);
   if (rerun) session.recheck();
   else if (refresh) session.refresh();
   else session.remerge();
+}
+
+function syncSpellcheckSuppression(el: Field) {
+  const s = store.settings;
+  const active = siteOn(s) && s.suppressNativeSpellcheck && (s.localChecks || (s.aiChecks && isConfigured(s)));
+  suppressSpellcheck(el, active);
 }
 
 function start() {
@@ -224,6 +231,7 @@ function activate(el: Field) {
     };
   }
   store.session = session;
+  syncSpellcheckSuppression(el);
   store.surface = surfaceOf(el);
   store.card = null;
   store.toolbar = null;
@@ -239,6 +247,7 @@ function deactivate() {
   stopWatching?.();
   stopWatching = undefined;
   caretCard.cancel();
+  if (store.session) suppressSpellcheck(store.session.el, false);
   // A check queued for this field must not go out once another field takes over or the site is switched off.
   store.session?.pause();
   store.session = null;
@@ -363,15 +372,35 @@ function placeBuddy(el: Field, box: Box, lines: Box[] | null, caret: Ink['caret'
     }
     return t;
   };
+  const isPasswordManagerUi = (t: Element) => {
+    const tag = t.tagName.toLowerCase();
+    if (tag.includes('1password') || tag.includes('lastpass') || tag.includes('dashlane') || tag.includes('bitwarden') || tag.includes('nordpass')) return true;
+    return t.hasAttribute('data-lastpass-icon-root') || t.hasAttribute('data-dashlane-rid') || t.hasAttribute('data-1p-ignore');
+  };
+  /** Nearest ancestor card/surface with a visible border or overflow clip, so an outside buddy never crosses a card boundary. */
+  const cardBoundary = (() => {
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      const hasRightBorder = (parseFloat(cs.borderRightWidth) || 0) >= 0.5 && cs.borderRightStyle !== 'none' && cs.borderRightColor !== 'rgba(0, 0, 0, 0)';
+      const clips = cs.overflowX === 'hidden' || cs.overflowX === 'clip' || cs.overflowX === 'auto' || cs.overflowX === 'scroll';
+      if (hasRightBorder || clips) return p.getBoundingClientRect();
+    }
+    return null;
+  })();
   const range = document.createRange();
   const blocked = (b: Box, kind: BuddyKind) => {
     const mid = { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 };
-    if (kind === 'corner' || kind === 'top') return !pointVisible(at(mid.x, mid.y), isOwn, (t) => holds(el, t));
+    if (kind === 'corner' || kind === 'top') {
+      const stack = at(mid.x, mid.y);
+      if (stack.some((t) => !isOwn(t) && isPasswordManagerUi(t))) return true;
+      return !pointVisible(stack, isOwn, (t) => holds(el, t));
+    }
+    if (kind === 'outside' && cardBoundary && b.right > cardBoundary.right - 2) return true;
     const points = [mid, { x: b.left + 3, y: b.top + 3 }, { x: b.right - 3, y: b.bottom - 3 }];
     const hits = new Set<Element>();
     for (const p of points) {
       const t = topAt(p.x, p.y);
-      if (!t) return true;
+      if (!t || isPasswordManagerUi(t)) return true;
       if (holds(el, t)) {
         // The field's own words spilling out past its side are still its words.
         if (kind === 'outside' && t !== el) return true;
@@ -615,7 +644,7 @@ function evaluateSelection() {
     return;
   }
   const original = session.text.slice(sel.start, sel.end);
-  if (!original.trim() || original.length > MAX_SELECTION || !isConfigured(store.settings)) return closeMenu();
+  if (!store.settings.selectionToolbar || !original.trim() || original.length > MAX_SELECTION || !isConfigured(store.settings)) return closeMenu();
   const t = store.toolbar;
   if (t && t.start === sel.start && t.end === sel.end) return;
   if (store.card) store.card = null;

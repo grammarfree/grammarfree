@@ -97,7 +97,7 @@ export class Engine {
   ) {}
 
   private async settingsKey(s: Settings, goals: Goals) {
-    return JSON.stringify([await providerRevision(s.provider), s.dialect, goals, s.categories]);
+    return JSON.stringify([await providerRevision(s.provider), s.dialect, goals, s.categories, s.strictness, s.writingHelpers]);
   }
 
   private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>): Promise<T> {

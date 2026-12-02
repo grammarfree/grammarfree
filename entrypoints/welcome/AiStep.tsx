@@ -7,6 +7,7 @@ import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
 import { plural } from '../../src/pages/hooks';
 import { ConnectionResult } from '../../src/pages/ConnectionResult';
 import { Button } from '../../src/ui/components';
+import { ProviderIcon } from '../../src/ui/ProviderIcons';
 import { KeyField } from '../options/Connection';
 import { Check } from './glyphs';
 import { clearGeminiKey, detectChromeAi, downloadChromeAi, geminiKey, plainError, switchProvider, type ChromeAi } from './setup';
@@ -209,7 +210,8 @@ export function AiStep(props: {
       {/* The checker stays out of these fields; a key is no place for spelling marks. */}
       <div class="options" data-grammarfree="off">
         <section class="option primary" aria-labelledby={`${uid}-chatgpt`}>
-          <h3 id={`${uid}-chatgpt`}>
+          <h3 id={`${uid}-chatgpt`} style="display:flex;align-items:center;gap:8px;">
+            <ProviderIcon kind="chatgpt" size={20} />
             {RECOMMENDED_TITLE} <span class="tag">Recommended</span>
           </h3>
           <ChatGptSignIn settings={settings} update={update} onConnected={() => void connect('chatgpt')} />
@@ -219,7 +221,10 @@ export function AiStep(props: {
         <details class="more" open={current === 'gemini' || current === 'chrome-ai' || current === 'openai-compatible'}>
           <summary>{OTHER_WAYS}</summary>
           <section class="option" aria-labelledby={`${uid}-gpt`}>
-            <h3 id={`${uid}-gpt`}>{API_KEY_TITLE}</h3>
+            <h3 id={`${uid}-gpt`} style="display:flex;align-items:center;gap:8px;">
+              <ProviderIcon kind="openai-compatible" size={20} />
+              {API_KEY_TITLE}
+            </h3>
             <p class="desc">{API_KEY_DESC}</p>
             <Button variant="quiet" onClick={openOpenAi}>{API_KEY_CREATE}</Button>
             {(showOpenAiKey || savedOpenAi) && (
@@ -239,7 +244,10 @@ export function AiStep(props: {
           </section>
 
           <section class="option" aria-labelledby={`${uid}-gemini`}>
-            <h3 id={`${uid}-gemini`}>{gemini.label} <span class="tag">Free</span></h3>
+            <h3 id={`${uid}-gemini`} style="display:flex;align-items:center;gap:8px;">
+              <ProviderIcon kind="gemini" size={20} />
+              {gemini.label} <span class="tag">Free</span>
+            </h3>
             <p class="desc">{gemini.blurb} To keep your text on this computer, use a local model instead.</p>
             <ol class="steps">
               <li>
@@ -256,7 +264,10 @@ export function AiStep(props: {
 
           {showChromeAi && (
             <section class="option" aria-labelledby={`${uid}-chrome`}>
-              <h3 id={`${uid}-chrome`}>{PROVIDERS['chrome-ai'].label} <span class="tag">Private</span></h3>
+              <h3 id={`${uid}-chrome`} style="display:flex;align-items:center;gap:8px;">
+                <ProviderIcon kind="chrome-ai" size={20} />
+                {PROVIDERS['chrome-ai'].label} <span class="tag">Private</span>
+              </h3>
               <p class="desc">
                 Gemini Nano, running inside Chrome on this computer. It's free and needs no key.
                 {(ai === 'downloadable' || ai === 'downloading') && ' Chrome downloads the model the first time, which can take a while.'}

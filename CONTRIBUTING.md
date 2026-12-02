@@ -1,10 +1,10 @@
-# Contributing to grammarfree
+# 🤝 Contributing to grammarfree
 
 Thank you for your interest in contributing to **grammarfree**!
 
 Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
-## Getting started
+## 🚀 Getting started
 
 This repo uses [mise](https://mise.jdx.dev) for Node and pnpm versions.
 

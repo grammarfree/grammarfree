@@ -27,6 +27,11 @@ export const DEFAULT_SETTINGS: Settings = {
   goals: { audience: 'general', formality: 'neutral', domain: 'general', intent: 'inform' },
   dialect: 'american',
   categories: { clarity: true, engagement: true, delivery: true },
+  strictness: 'balanced',
+  checkDelay: 'normal',
+  writingHelpers: { factCheck: true, aiTells: true },
+  selectionToolbar: true,
+  suppressNativeSpellcheck: true,
   localChecks: true,
   aiChecks: true,
   dictionary: [],
@@ -80,6 +85,11 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     savedProviders: saved.gemini ? { ...saved, gemini: migrateGemini(saved.gemini) } : saved,
     goals: { ...DEFAULT_SETTINGS.goals, ...(isRecord(s.goals) ? s.goals : {}) },
     categories: { ...DEFAULT_SETTINGS.categories, ...(isRecord(s.categories) ? s.categories : {}) },
+    strictness: s.strictness === 'light' || s.strictness === 'balanced' || s.strictness === 'thorough' ? s.strictness : DEFAULT_SETTINGS.strictness,
+    checkDelay: s.checkDelay === 'fast' || s.checkDelay === 'normal' || s.checkDelay === 'relaxed' ? s.checkDelay : DEFAULT_SETTINGS.checkDelay,
+    writingHelpers: { ...DEFAULT_SETTINGS.writingHelpers, ...(isRecord(s.writingHelpers) ? s.writingHelpers : {}) },
+    selectionToolbar: typeof s.selectionToolbar === 'boolean' ? s.selectionToolbar : true,
+    suppressNativeSpellcheck: typeof s.suppressNativeSpellcheck === 'boolean' ? s.suppressNativeSpellcheck : true,
     buddy: { ...DEFAULT_SETTINGS.buddy, ...(isRecord(s.buddy) ? s.buddy : {}) },
     disabledSites: strings(s.disabledSites ?? DEFAULT_SETTINGS.disabledSites),
     dictionary: strings(s.dictionary ?? DEFAULT_SETTINGS.dictionary),
@@ -187,11 +197,12 @@ export async function providerRevision(p: ProviderConfig, includeModel = true): 
 }
 
 export async function contentSettings(s: Settings, host: string) {
-  const { goals, dialect, categories, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
+  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
   return {
-    dialect, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
+    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
     goals: { audience: goals.audience, formality: goals.formality, domain: goals.domain, intent: goals.intent },
     categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
+    writingHelpers: { factCheck: writingHelpers.factCheck, aiTells: writingHelpers.aiTells },
     buddy: { color: buddy.color, motion: buddy.motion },
     provider: { kind: s.provider.kind }, configured: configuredProvider(s.provider), providerRevision: await providerRevision(s.provider),
     disabledSites: s.disabledSites.includes(host) ? [host] : [],

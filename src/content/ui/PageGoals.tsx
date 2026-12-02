@@ -1,5 +1,6 @@
 import type { Goals } from '../../core/types';
 import { Button, Segmented } from '../../ui/components';
+import { Select } from '../../ui/Select';
 import { openSettings, quickSet } from '../actions';
 import { store } from '../store';
 
@@ -73,13 +74,9 @@ export function PageGoals({ open }: { open: boolean }) {
         <h3>
           <label for="gf-domain">Kind of writing</label>
         </h3>
-        <span class="select-wrap">
-          <select id="gf-domain" class="select" value={g.domain} onChange={(e) => setGoal('domain', e.currentTarget.value as Goals['domain'])}>
-            {DOMAIN.map((d) => (
-              <option value={d.value}>{d.label}</option>
-            ))}
-          </select>
-        </span>
+        <div class="select-wrap">
+          <Select id="gf-domain" value={g.domain} options={DOMAIN} onChange={(v) => setGoal('domain', v)} />
+        </div>
       </div>
       <div class="row-actions">
         {custom && (

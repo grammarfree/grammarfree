@@ -22,59 +22,13 @@ for (const button of document.querySelectorAll('[data-reset]')) {
     if (!surface) return;
     for (const field of surface.querySelectorAll('input, textarea')) field.value = field.defaultValue;
     for (const field of surface.querySelectorAll('[contenteditable]')) field.innerHTML = initialHtml.get(field) ?? field.innerHTML;
+    for (const chip of surface.querySelectorAll('[data-hashtag]')) chip.setAttribute('aria-pressed', 'false');
     for (const count of surface.querySelectorAll('[data-count-for]')) updateCount(count);
+    refreshTryPreviews?.();
   });
 }
 
-// The sample page does nothing without the extension, and says so. grammarfree adds its
-// <grammarfree-ui> element the first time a text box is used, so the notice goes once that is
-// there. When a box has been clicked and nothing came of it, the notice says so, and a short
-// line at the foot of the window repeats it, since the notice has usually scrolled away.
-const tryNotice = document.querySelector('[data-try-notice]');
-if (tryNotice) setUpTryNotice(tryNotice);
-
-function setUpTryNotice(notice) {
-  const running = () => Boolean(document.querySelector('grammarfree-ui'));
-  const title = notice.querySelector('[data-missing-title]');
-  const observer = new MutationObserver(checkRunning);
-  const toast = document.querySelector('[data-try-toast]');
-  function checkRunning() {
-    if (!running()) return;
-    notice.hidden = true;
-    toast?.replaceChildren();
-    observer.disconnect();
-  }
-  observer.observe(document.documentElement, { childList: true });
-  checkRunning();
-
-  // Only the boxes grammarfree would check count: it skips email fields and anything marked off.
-  const CHECKED = 'textarea, input[type="text"], [contenteditable="true"]';
-  document.addEventListener('focusin', (event) => {
-    const field = event.target instanceof Element ? event.target.closest(CHECKED) : null;
-    if (!field || !field.closest('.surface') || field.closest('[data-grammarfree="off"]')) return;
-    setTimeout(() => {
-      if (running() || notice.hasAttribute('data-missing')) return;
-      notice.setAttribute('data-missing', '');
-      if (title) title.textContent = title.dataset.missingTitle;
-      if (toast) showToast(toast);
-    }, 1500);
-  });
-}
-
-function showToast(toast) {
-  const text = document.createElement('span');
-  text.textContent = toast.dataset.text;
-  const why = document.createElement('a');
-  why.href = '#needs-extension';
-  why.textContent = toast.dataset.why;
-  const hide = document.createElement('button');
-  hide.type = 'button';
-  hide.textContent = toast.dataset.hide;
-  hide.addEventListener('click', () => toast.replaceChildren());
-  toast.replaceChildren(text, why, hide);
-}
-
-// Live character count for the social post.
+// Live character count for the social post + hashtag chips + "Shorten to fit".
 function updateCount(output) {
   const field = document.getElementById(output.dataset.countFor);
   if (!field) return;
@@ -82,6 +36,13 @@ function updateCount(output) {
   const length = [...field.value].length;
   output.textContent = `${length} of ${limit} characters`;
   output.toggleAttribute('data-over', length > limit);
+  const postField = field.id === 'post-text' ? field : null;
+  if (postField) {
+    for (const chip of document.querySelectorAll('[data-hashtag]')) {
+      const tag = chip.dataset.hashtag;
+      chip.setAttribute('aria-pressed', String(Boolean(tag && postField.value.includes(tag))));
+    }
+  }
 }
 for (const output of document.querySelectorAll('[data-count-for]')) {
   const field = document.getElementById(output.dataset.countFor);
@@ -89,39 +50,372 @@ for (const output of document.querySelectorAll('[data-count-for]')) {
   updateCount(output);
 }
 
-// The home page's example: a picture of grammarfree's underlines, card and buddy over a real,
-// editable note. Change a marked word and its underline goes, and the counts and the buddy's
-// face follow; change it back and the underline returns. Once grammarfree itself is running
-// on the page, the picture steps aside so its real underlines aren't drawn twice.
+const postField = document.getElementById('post-text');
+const postCount = document.querySelector('[data-count-for="post-text"]');
+if (postField) {
+  for (const chip of document.querySelectorAll('[data-hashtag]')) {
+    chip.addEventListener('click', () => {
+      const tag = chip.dataset.hashtag;
+      if (!tag) return;
+      const has = postField.value.includes(tag);
+      if (has) {
+        postField.value = postField.value.replace(new RegExp(`\\s*${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'), '').trimEnd();
+      } else {
+        postField.value = `${postField.value.trimEnd()} ${tag}`;
+      }
+      postField.dispatchEvent(new Event('input', { bubbles: true }));
+      if (postCount) updateCount(postCount);
+    });
+  }
+}
+
+const shortenBtn = document.querySelector('[data-shorten-post]');
+if (shortenBtn && postField) {
+  shortenBtn.hidden = false;
+  shortenBtn.addEventListener('click', () => {
+    const before = postField.value;
+    const tags = [...document.querySelectorAll('[data-hashtag][aria-pressed="true"]')].map((b) => b.dataset.hashtag).filter(Boolean);
+    const trimmed =
+      'Big news: the Riverside community garden is finally open! A few plots are still left — stop by Saturday morning for free coffee and grow your own tomatoes.';
+    postField.value = tags.length ? `${trimmed} ${tags.join(' ')}` : trimmed;
+    postField.dispatchEvent(new Event('input', { bubbles: true }));
+    if (postCount) updateCount(postCount);
+    showUndoToast('Shortened post to fit 300 characters', () => {
+      postField.value = before;
+      postField.dispatchEvent(new Event('input', { bubbles: true }));
+      if (postCount) updateCount(postCount);
+    });
+    refreshTryPreviews?.();
+  });
+}
+
+// Built-in interactive preview mode for /try (works WITH OR WITHOUT the extension!).
+// Automatically hides itself the instant the real extension mounts <grammarfree-ui>.
+const TRY_SAMPLES = {
+  'mail-body': [
+    { kind: 'clarity', original: 'in order to', fix: 'to', title: 'Clarity', reason: '“to” is shorter and clearer.' },
+    { kind: 'correctness', original: 'send on monday', fix: 'sent on Monday', title: 'Grammar', reason: 'Use past tense “sent” and capitalise “Monday”.' },
+    { kind: 'correctness', original: 'alot higher then', fix: 'a lot higher than', title: 'Spelling', reason: '“a lot” is two words; compare with “than”.' },
+    { kind: 'delivery', original: 'sorry for bothering you with this.', fix: 'Thanks for taking a look.', title: 'Delivery', reason: 'Keep it polite without apologising.' },
+  ],
+  'post-text': [
+    { kind: 'correctness', original: 'finaly', fix: 'finally', title: 'Spelling', reason: 'Typo for “finally”.' },
+    { kind: 'correctness', original: 'Their are', fix: 'There are', title: 'Grammar', reason: 'Use “There” instead of “Their”.' },
+    { kind: 'correctness', original: "your interested in growing you're own", fix: "you're interested in growing your own", title: 'Grammar', reason: 'Swap “your” and “you’re”.' },
+    { kind: 'correctness', original: 'saturday', fix: 'Saturday', title: 'Capitalisation', reason: 'Capitalise days of the week.' },
+    { kind: 'correctness', original: 'Its free', fix: "It's free", title: 'Punctuation', reason: 'Use the contraction “It’s”.' },
+    { kind: 'engagement', original: 'really really nice', fix: 'welcoming', title: 'Engagement', reason: 'Replace repeated filler with one concrete word.' },
+  ],
+  'doc-editor': [
+    { kind: 'correctness', original: "you're first week", fix: 'your first week', title: 'Grammar', reason: 'Use possessive “your”.' },
+    { kind: 'correctness', original: 'alot', fix: 'a lot', title: 'Spelling', reason: '“a lot” is two words.' },
+    { kind: 'clarity', original: 'are utilized the most by customers', fix: 'customers use most', title: 'Clarity', reason: 'Active voice is shorter and easier to scan.' },
+    { kind: 'correctness', original: 'they handles', fix: 'they handle', title: 'Grammar', reason: 'Match the verb to “they”.' },
+    { kind: 'correctness', original: 'march', fix: 'March', title: 'Capitalisation', reason: 'Capitalise month names.' },
+  ],
+  'support-help': [
+    { kind: 'correctness', original: 'allready', fix: 'already', title: 'Spelling', reason: 'Typo for “already”.' },
+    { kind: 'correctness', original: 'payed', fix: 'paid', title: 'Spelling', reason: 'Past tense of “pay” is “paid”.' },
+  ],
+};
+
+let refreshTryPreviews = null;
+const tryNotice = document.querySelector('[data-try-notice]');
+const tryToast = document.querySelector('[data-try-toast]');
+const tryPopover = document.querySelector('[data-try-popover]');
+
+let toastTimer;
+function showUndoToast(message, onUndo) {
+  if (!tryToast) return;
+  clearTimeout(toastTimer);
+  const text = document.createElement('span');
+  text.textContent = message;
+  const els = [text];
+  if (onUndo) {
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.textContent = 'Undo';
+    undo.addEventListener('click', () => {
+      onUndo();
+      tryToast.replaceChildren();
+    });
+    els.push(undo);
+  }
+  tryToast.replaceChildren(...els);
+  toastTimer = setTimeout(() => tryToast.replaceChildren(), 4500);
+}
+
+if (tryNotice) setUpTryInteractive(tryNotice);
+
+function setUpTryInteractive(notice) {
+  const running = () => Boolean(document.querySelector('grammarfree-ui'));
+  const bars = [...document.querySelectorAll('[data-preview-for]')];
+  const dismissed = new Set();
+
+  const readVal = (el) => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerHTML);
+  const writeVal = (el, v) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      el.innerHTML = v;
+    }
+    const count = document.querySelector(`[data-count-for="${el.id}"]`);
+    if (count) updateCount(count);
+  };
+
+  function closePopover() {
+    if (tryPopover) tryPopover.hidden = true;
+  }
+
+  function openPopover(anchor, field, item, key) {
+    if (!tryPopover) return;
+    tryPopover.dataset.kind = item.kind;
+    tryPopover.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'card-top';
+    const mark = document.createElement('span');
+    mark.className = 'gf-mark';
+    mark.dataset.kind = item.kind;
+    const title = document.createElement('span');
+    title.className = 'card-kind';
+    title.textContent = item.title;
+    head.append(mark, title);
+
+    const proof = document.createElement('p');
+    proof.className = 'gf-proof';
+    proof.dataset.kind = item.kind;
+    const del = document.createElement('del');
+    del.textContent = item.original;
+    const ins = document.createElement('ins');
+    ins.textContent = item.fix;
+    proof.append(del, ' ', ins);
+
+    const reason = document.createElement('p');
+    reason.className = 'card-reason';
+    reason.textContent = item.reason;
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    const acceptBtn = document.createElement('button');
+    acceptBtn.type = 'button';
+    acceptBtn.className = 'btn btn-primary btn-sm';
+    acceptBtn.textContent = 'Accept';
+    acceptBtn.addEventListener('click', () => {
+      const before = readVal(field);
+      if (before.includes(item.original)) {
+        writeVal(field, before.replace(item.original, item.fix));
+        showUndoToast(`Changed to “${item.fix}”`, () => {
+          writeVal(field, before);
+          renderBars();
+        });
+      }
+      closePopover();
+      renderBars();
+    });
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'btn btn-quiet btn-sm';
+    dismissBtn.textContent = 'Dismiss';
+    dismissBtn.addEventListener('click', () => {
+      dismissed.add(key);
+      closePopover();
+      renderBars();
+    });
+
+    actions.append(acceptBtn, dismissBtn);
+    tryPopover.append(head, proof, reason, actions);
+    tryPopover.hidden = false;
+
+    const r = anchor.getBoundingClientRect();
+    const w = tryPopover.offsetWidth || 320;
+    const h = tryPopover.offsetHeight || 160;
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    const top = r.bottom + 8 + h <= window.innerHeight - 12 ? r.bottom + 8 : Math.max(12, r.top - h - 8);
+    tryPopover.style.left = `${left}px`;
+    tryPopover.style.top = `${top}px`;
+  }
+
+  function renderBars() {
+    const extLive = running();
+    notice.hidden = extLive;
+    for (const bar of bars) {
+      if (extLive) {
+        bar.hidden = true;
+        continue;
+      }
+      const field = document.getElementById(bar.dataset.previewFor);
+      const list = TRY_SAMPLES[bar.dataset.previewFor] ?? [];
+      if (!field || !list.length) {
+        bar.hidden = true;
+        continue;
+      }
+      const content = readVal(field);
+      const active = list.filter((it) => content.includes(it.original) && !dismissed.has(`${field.id}:${it.original}`));
+      bar.replaceChildren();
+      const label = document.createElement('span');
+      label.className = 'try-preview-label';
+      label.textContent = active.length ? `Preview suggestions (${active.length})` : 'All preview suggestions clear';
+      bar.append(label);
+      for (const item of active) {
+        const key = `${field.id}:${item.original}`;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'try-issue-chip';
+        chip.dataset.kind = item.kind;
+        const m = document.createElement('span');
+        m.className = 'gf-mark';
+        m.dataset.kind = item.kind;
+        const t = document.createElement('span');
+        t.textContent = `${item.original} → ${item.fix}`;
+        chip.append(m, t);
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openPopover(chip, field, item, key);
+        });
+        bar.append(chip);
+      }
+      bar.hidden = false;
+    }
+  }
+
+  refreshTryPreviews = () => {
+    dismissed.clear();
+    closePopover();
+    renderBars();
+  };
+
+  for (const id of Object.keys(TRY_SAMPLES)) {
+    const field = document.getElementById(id);
+    field?.addEventListener('input', () => {
+      closePopover();
+      renderBars();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (tryPopover && !tryPopover.hidden && !tryPopover.contains(e.target)) closePopover();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePopover();
+  });
+
+  const observer = new MutationObserver(() => {
+    if (running()) {
+      closePopover();
+      renderBars();
+      observer.disconnect();
+    }
+  });
+  observer.observe(document.documentElement, { childList: true });
+  renderBars();
+}
+
+// Home page: clickable "Four kinds" sample words.
+for (const btn of document.querySelectorAll('[data-sample-fix]')) {
+  const originalHtml = btn.innerHTML;
+  const fix = btn.dataset.sampleFix;
+  btn.addEventListener('click', () => {
+    const fixed = btn.hasAttribute('data-fixed');
+    if (fixed) {
+      btn.removeAttribute('data-fixed');
+      btn.innerHTML = originalHtml;
+    } else {
+      btn.setAttribute('data-fixed', '');
+      btn.textContent = fix;
+    }
+  });
+}
+
+// The home page's interactive hero demo: click any underlined phrase to inspect & accept/dismiss,
+// or edit the text directly. Steps aside automatically if grammarfree itself is running.
 const demo = document.querySelector('[data-demo]');
 if (demo) setUpDemo(demo);
 
 function setUpDemo(demo) {
-  // Most pressing first: the buddy's count takes the colour of the first kind left.
   const KINDS = ['correctness', 'clarity', 'engagement', 'delivery'];
   const text = demo.querySelector('.demo-text');
   if (!text) return;
-  const marks = [...text.querySelectorAll('mark.mk')].map((el) => ({ el, kind: el.dataset.kind, original: el.textContent }));
-  const anchor = marks.find((m) => m.el.classList.contains('demo-anchor'));
+  const initialDemoHtml = text.innerHTML;
   const card = demo.querySelector('[data-demo-card]');
+  const cardKind = card?.querySelector('[data-card-kind]');
+  const cardProof = card?.querySelector('[data-card-proof]');
+  const cardReason = card?.querySelector('[data-card-reason]');
+  const acceptBtn = card?.querySelector('[data-demo-accept]');
+  const altBtn = card?.querySelector('[data-demo-alt]');
+  const dismissBtn = card?.querySelector('[data-demo-dismiss]');
+  const resetBtn = demo.querySelector('[data-demo-reset]');
   const tag = demo.querySelector('[data-demo-tag]');
   const pill = document.querySelector('[data-demo-pill]');
+
+  let marks = [];
+  let selected = null;
+
+  function scanMarks() {
+    marks = [...text.querySelectorAll('mark.mk')].map((el) => ({
+      el,
+      kind: el.dataset.kind ?? 'correctness',
+      original: el.textContent ?? '',
+      fix: el.dataset.fix ?? '',
+      alt: el.dataset.alt ?? '',
+      title: el.dataset.title ?? 'Suggestion',
+      reason: el.dataset.reason ?? '',
+      dismissed: false,
+    }));
+    selected = marks.find((m) => m.el.classList.contains('demo-anchor')) ?? marks[0] ?? null;
+    for (const m of marks) {
+      m.el.addEventListener('click', (e) => {
+        if (demo.hasAttribute('data-live') || m.el.hasAttribute('data-done')) return;
+        e.preventDefault();
+        selected = m;
+        update();
+      });
+    }
+  }
+
+  function renderCard(m) {
+    if (!card) return;
+    if (!m) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    card.dataset.kind = m.kind;
+    if (cardKind) cardKind.textContent = m.title;
+    if (cardReason) cardReason.textContent = m.reason;
+    if (cardProof) {
+      cardProof.replaceChildren();
+      const del = document.createElement('del');
+      del.textContent = m.original;
+      const ins = document.createElement('ins');
+      ins.textContent = m.fix;
+      cardProof.append(del, ' ', ins);
+    }
+    if (altBtn) {
+      altBtn.hidden = !m.alt;
+      altBtn.textContent = m.alt;
+    }
+  }
 
   function update() {
     const counts = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
     for (const mark of marks) {
-      const done = !mark.el.isConnected || mark.el.textContent !== mark.original;
+      const done = mark.dismissed || !mark.el.isConnected || mark.el.textContent !== mark.original;
       mark.el.toggleAttribute('data-done', done);
+      mark.el.toggleAttribute('data-active', !done && selected === mark);
       if (!done && mark.kind in counts) counts[mark.kind] += 1;
     }
+    const remaining = marks.filter((m) => !m.el.hasAttribute('data-done'));
+    if (!selected || selected.el.hasAttribute('data-done')) selected = remaining[0] ?? null;
+    for (const m of marks) m.el.toggleAttribute('data-active', m === selected && !m.el.hasAttribute('data-done'));
+
     const total = KINDS.reduce((sum, kind) => sum + counts[kind], 0);
     const top = KINDS.find((kind) => counts[kind] > 0);
 
-    if (anchor && card) {
-      const open = !anchor.el.hasAttribute('data-done');
-      card.hidden = !open;
-      anchor.el.toggleAttribute('data-active', open);
-    }
+    renderCard(selected);
+    if (resetBtn) resetBtn.hidden = total === marks.length;
     if (tag) {
       tag.hidden = total === 0;
       tag.textContent = String(total);
@@ -144,10 +438,31 @@ function setUpDemo(demo) {
     for (const buddy of document.querySelectorAll('[data-demo-buddy]')) buddy.dataset.mood = mood;
   }
 
+  acceptBtn?.addEventListener('click', () => {
+    if (!selected || !selected.fix) return;
+    selected.el.textContent = selected.fix;
+    update();
+  });
+  altBtn?.addEventListener('click', () => {
+    if (!selected || !selected.alt) return;
+    selected.el.textContent = selected.alt;
+    update();
+  });
+  dismissBtn?.addEventListener('click', () => {
+    if (!selected) return;
+    selected.dismissed = true;
+    update();
+  });
+  resetBtn?.addEventListener('click', () => {
+    text.innerHTML = initialDemoHtml;
+    scanMarks();
+    update();
+  });
+
   text.addEventListener('input', update);
+  scanMarks();
   update();
 
-  // grammarfree draws its own interface in a <grammarfree-ui> element on the page.
   const observer = new MutationObserver(checkLive);
   function checkLive() {
     if (!document.querySelector('grammarfree-ui')) return;

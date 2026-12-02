@@ -20,11 +20,15 @@ export type AiStatus =
 /** What AI results depend on besides the text. */
 const aiInputs = () => {
   const s = store.settings;
-  return JSON.stringify([s.aiChecks, s.providerRevision, s.configured, s.provider.kind, s.provider.model, s.dialect, s.categories, store.goals()]);
+  return JSON.stringify([s.aiChecks, s.providerRevision, s.configured, s.provider.kind, s.provider.model, s.dialect, s.categories, s.strictness, s.writingHelpers, store.goals()]);
 };
 
 const LOCAL_DELAY = 300;
-const AI_DELAY = 1500;
+const AI_DELAY_MS: Record<NonNullable<typeof store.settings.checkDelay>, number> = {
+  fast: 900,
+  normal: 1500,
+  relaxed: 3000,
+};
 
 let nextId = 0;
 
@@ -49,12 +53,25 @@ export class FieldSession {
   private timers: { local?: ReturnType<typeof setTimeout>; ai?: ReturnType<typeof setTimeout> } = {};
   /** aiInputs() for the AI results held. */
   private aiFor = '';
+  /** Snapshot of text immediately after a grammarfree accept/rewrite so accepting a fix does not trigger endless AI re-nitpicking. */
+  private settledText: string | null = null;
   private disposed = false;
   /** Called when the merged suggestions have been rebuilt, so a caret resting in a newly marked word can open its card. */
   onMarks?: () => void;
 
   constructor(readonly el: Field) {
     this.sync(true);
+  }
+
+  /**
+   * Mark the current text (right after grammarfree applied an accepted suggestion
+   * or rewrite) as settled so AI does not immediately re-check and propose a chain
+   * of follow-up nitpicks. Typing new text automatically clears this.
+   */
+  markSettled() {
+    this.settledText = this.text;
+    clearTimeout(this.timers.ai);
+    this.timers.ai = undefined;
   }
 
   /** Re-read the field. Returns true when the text changed. */
@@ -65,6 +82,7 @@ export class FieldSession {
     const old = this.text;
     if (old !== text && store.session === this) store.done = false;
     this.text = text;
+    if (this.settledText !== null && text !== this.settledText) this.settledText = null;
     rebaseEntries(store.history, this.historyField, old, text);
     this.local = rebase(this.local, old, text);
     this.aiResults = rebase(this.aiResults, old, text);
@@ -76,12 +94,14 @@ export class FieldSession {
 
   /** A dictionary word was removed: check again, keeping current marks until the results arrive. */
   refresh() {
+    this.settledText = null;
     this.remerge();
     this.schedule(true);
   }
 
   /** Settings or goals changed: drop AI results, ignore any check in flight, and check again. */
   recheck() {
+    this.settledText = null;
     this.invalidate('ai');
     this.aiResults = [];
     this.remerge();
@@ -146,10 +166,15 @@ export class FieldSession {
       this.timers.local = undefined;
       void this.runLocal();
     }, now ? 0 : LOCAL_DELAY);
+    if (this.settledText === this.text) {
+      this.timers.ai = undefined;
+      return;
+    }
+    const aiDelay = AI_DELAY_MS[store.settings.checkDelay ?? 'normal'];
     this.timers.ai = setTimeout(() => {
       this.timers.ai = undefined;
       void this.runAi();
-    }, now ? 0 : AI_DELAY);
+    }, now ? 0 : aiDelay);
   }
 
   /** Make any result still in flight arrive as stale, so it is ignored. */
@@ -174,7 +199,8 @@ export class FieldSession {
     this.applied.local = seq;
     if (seq === this.seq.local) this.linting = false;
     if (res.ok) {
-      const tells = detectAiTells(text, isConfigured(store.settings) && store.settings.aiChecks);
+      const helpers = store.settings.writingHelpers ?? { factCheck: true, aiTells: true };
+      const tells = helpers.aiTells ? detectAiTells(text, isConfigured(store.settings) && store.settings.aiChecks) : [];
       this.local = rebase([...res.data, ...tells], text, this.text);
     }
     this.remerge();

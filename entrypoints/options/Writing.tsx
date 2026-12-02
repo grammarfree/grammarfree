@@ -1,9 +1,9 @@
 import { useId } from 'preact/hooks';
 import { inertIf } from '../../src/pages/hooks';
-import { Select } from '../../src/pages/Select';
+import { Select, type SelectOption } from '../../src/pages/Select';
 import { CATEGORY_LABEL, CategoryName, Segmented, Switch } from '../../src/ui/components';
 import type { SettingsPatch } from '../../src/core/storage';
-import type { Category, Dialect, Goals, Settings } from '../../src/core/types';
+import type { Category, CheckDelay, Dialect, Goals, Settings, Strictness } from '../../src/core/types';
 import { Field } from './Section';
 
 type Tuning = Exclude<keyof Settings['categories'], never>;
@@ -14,18 +14,18 @@ const AUDIENCE: { value: Goals['audience']; label: string }[] = [
   { value: 'expert', label: 'Expert' },
 ];
 const FORMALITY: { value: Goals['formality']; label: string }[] = [
-  { value: 'informal', label: 'Informal' },
+  { value: 'informal', label: 'Casual' },
   { value: 'neutral', label: 'Neutral' },
   { value: 'formal', label: 'Formal' },
 ];
-const DOMAIN: { value: Goals['domain']; label: string }[] = [
-  { value: 'general', label: 'General' },
-  { value: 'academic', label: 'Academic' },
-  { value: 'business', label: 'Business' },
-  { value: 'technical', label: 'Technical' },
-  { value: 'casual', label: 'Casual' },
-  { value: 'creative', label: 'Creative' },
-  { value: 'email', label: 'Email' },
+const DOMAIN: SelectOption<Goals['domain']>[] = [
+  { value: 'general', label: 'Everyday writing', hint: 'Balanced for notes, messages, and posts' },
+  { value: 'email', label: 'Email', hint: 'Clear, polite, easy to scan' },
+  { value: 'business', label: 'Work & business', hint: 'Direct and professional' },
+  { value: 'academic', label: 'Academic', hint: 'Precise, formal, evidence-focused' },
+  { value: 'technical', label: 'Technical', hint: 'Exact, concise, jargon-friendly' },
+  { value: 'creative', label: 'Creative', hint: 'Preserves rhythm and voice' },
+  { value: 'casual', label: 'Social & casual', hint: 'Natural and conversational' },
 ];
 const INTENT: { value: Goals['intent']; label: string }[] = [
   { value: 'inform', label: 'Inform' },
@@ -33,18 +33,28 @@ const INTENT: { value: Goals['intent']; label: string }[] = [
   { value: 'convince', label: 'Convince' },
   { value: 'tell-a-story', label: 'Tell a story' },
 ];
-const DIALECTS: { value: Dialect; label: string }[] = [
-  { value: 'american', label: 'American' },
-  { value: 'british', label: 'British' },
-  { value: 'canadian', label: 'Canadian' },
-  { value: 'australian', label: 'Australian' },
-  { value: 'indian', label: 'Indian' },
+const DIALECTS: SelectOption<Dialect>[] = [
+  { value: 'american', label: 'American English', badge: 'US' },
+  { value: 'british', label: 'British English', badge: 'UK' },
+  { value: 'canadian', label: 'Canadian English', badge: 'CA' },
+  { value: 'australian', label: 'Australian English', badge: 'AU' },
+  { value: 'indian', label: 'Indian English', badge: 'IN' },
+];
+const STRICTNESS: { value: Strictness; label: string; hint: string }[] = [
+  { value: 'light', label: 'Light touch', hint: 'Mistakes and obvious clarity fixes only. Leaves your phrasing alone.' },
+  { value: 'balanced', label: 'Balanced', hint: 'Catches errors and trims wordiness without over-editing.' },
+  { value: 'thorough', label: 'Thorough', hint: 'Full editing pass for clarity, flow, word choice, and tone.' },
+];
+const CHECK_DELAY: { value: CheckDelay; label: string; hint: string }[] = [
+  { value: 'fast', label: 'Fast (1s)', hint: 'Checks quickly after you pause typing.' },
+  { value: 'normal', label: 'Normal (1.5s)', hint: 'Waits for a natural breath between sentences.' },
+  { value: 'relaxed', label: 'Relaxed (3s)', hint: 'Lets you finish a thought before AI suggestions appear.' },
 ];
 
 const TUNING: { key: Tuning; desc: string }[] = [
-  { key: 'clarity', desc: 'Shorter sentences and plainer wording.' },
-  { key: 'engagement', desc: 'Livelier word choice and less repetition.' },
-  { key: 'delivery', desc: 'Tone and phrasing that suit the reader.' },
+  { key: 'clarity', desc: 'Shorter sentences, less clutter, and plainer wording.' },
+  { key: 'engagement', desc: 'Stronger verbs, livelier words, and less repetition.' },
+  { key: 'delivery', desc: 'Tone and politeness that match your reader.' },
 ];
 
 function ToggleRow(props: {
@@ -52,11 +62,8 @@ function ToggleRow(props: {
   desc: string;
   checked: boolean;
   onChange: (v: boolean) => void;
-  /** A kind of suggestion: its name is drawn with that kind's underline, as a legend. */
   kind?: Category;
-  /** Unavailable for now: the whole row dims and leaves the tab order. */
   disabled?: boolean;
-  /** Always on: the row stays readable and only the switch is out of reach. */
   locked?: boolean;
 }) {
   return (
@@ -76,66 +83,53 @@ export function Writing({ settings, update }: { settings: Settings; update: (p: 
   const uid = useId();
   const setGoal = <K extends keyof Goals>(k: K, v: Goals[K]) => update((s) => ({ goals: { ...s.goals, [k]: v } }));
   const g = settings.goals;
+  const helpers = settings.writingHelpers ?? { factCheck: true, aiTells: true };
+  const strictness = settings.strictness ?? 'balanced';
+  const delay = settings.checkDelay ?? 'normal';
 
   return (
     <>
       <div class="group">
-        <h3>Goals</h3>
-        <p class="desc">These are defaults. You can change them per page in the assistant.</p>
-        <Field label="Audience" hint="Who will read this?">
+        <h3>Language &amp; editing style</h3>
+        <p class="desc">Control how selective grammarfree is and which English spelling it follows.</p>
+        <div class="writing-grid">
+          <Field label="English variety" htmlFor={`${uid}-dialect`}>
+            <Select id={`${uid}-dialect`} value={settings.dialect} options={DIALECTS} onChange={(v) => update({ dialect: v })} />
+          </Field>
+          <Field label="Default kind of writing" htmlFor={`${uid}-domain`}>
+            <Select id={`${uid}-domain`} value={g.domain} options={DOMAIN} onChange={(v) => setGoal('domain', v)} />
+          </Field>
+        </div>
+        <Field label="How selective should suggestions be?" hint={STRICTNESS.find((x) => x.value === strictness)?.hint}>
+          <Segmented label="Suggestion strength" value={strictness} options={STRICTNESS} onChange={(v) => update({ strictness: v })} />
+        </Field>
+      </div>
+
+      <div class="group">
+        <h3>Default writing goals</h3>
+        <p class="desc">Used everywhere by default. You can override these for any page in the assistant’s Rewrite tab.</p>
+        <Field label="Audience" hint="Who is reading this?">
           <Segmented label="Audience" value={g.audience} options={AUDIENCE} onChange={(v) => setGoal('audience', v)} />
         </Field>
-        <Field label="Formality" hint="How formal should it sound?">
+        <Field label="Formality" hint="How relaxed or formal should it sound?">
           <Segmented label="Formality" value={g.formality} options={FORMALITY} onChange={(v) => setGoal('formality', v)} />
         </Field>
-        <Field label="Domain" htmlFor={`${uid}-domain`} hint="What kind of writing is it?">
-          <div class="narrow">
-            <Select id={`${uid}-domain`} value={g.domain} options={DOMAIN} onChange={(v) => setGoal('domain', v)} />
-          </div>
+        <Field label="Purpose" hint="What do you want this writing to accomplish?">
+          <Segmented label="Purpose" value={g.intent} options={INTENT} onChange={(v) => setGoal('intent', v)} />
         </Field>
-        <Field label="Intent" hint="What should the writing do?">
-          <Segmented label="Intent" value={g.intent} options={INTENT} onChange={(v) => setGoal('intent', v)} />
-        </Field>
-      </div>
-
-      <div class="group">
-        <h3>English variety</h3>
-        <Field label="Spelling and usage" htmlFor={`${uid}-dialect`}>
-          <div class="narrow">
-            <Select id={`${uid}-dialect`} value={settings.dialect} options={DIALECTS} onChange={(v) => update({ dialect: v })} />
-          </div>
-        </Field>
-      </div>
-
-      <div class="group">
-        <h3>What to check</h3>
-        <div class="rows">
-          <ToggleRow
-            label="Instant checks on this device"
-            desc="Spelling and grammar from Harper. Works offline, costs nothing, runs as you type."
-            checked={settings.localChecks}
-            onChange={(v) => update({ localChecks: v })}
-          />
-          <ToggleRow
-            label="AI suggestions"
-            desc="Deeper fixes for clarity, tone and word choice from your connected AI."
-            checked={settings.aiChecks}
-            onChange={(v) => update({ aiChecks: v })}
-          />
-        </div>
       </div>
 
       <div class="group">
         <h3>Kinds of suggestion</h3>
         <p class="desc">
-          Each kind is underlined in its own colour and line style, shown here under its name. These switches choose what your AI looks for
-          {settings.aiChecks ? '.' : ', so they need AI suggestions turned on.'}
+          Each kind uses its own colour and stroke. Clarity, engagement, and delivery use your connected AI
+          {settings.aiChecks ? '.' : ' (turn on AI suggestions below to enable them).'}
         </p>
         <div class="rows">
           <ToggleRow
             kind="correctness"
             label={CATEGORY_LABEL.correctness}
-            desc="Spelling, grammar and punctuation. Always on."
+            desc="Spelling, grammar, and punctuation. Always on."
             checked
             locked
             onChange={() => undefined}
@@ -151,6 +145,58 @@ export function Writing({ settings, update }: { settings: Settings; update: (p: 
             />
           ))}
         </div>
+      </div>
+
+      <div class="group">
+        <h3>Extra writing helpers</h3>
+        <div class="rows">
+          <ToggleRow
+            label="Flag checkable claims (Fact check)"
+            desc="Gently highlights dates, stats, or factual claims that look uncertain so you can double-check them."
+            checked={helpers.factCheck}
+            disabled={!settings.aiChecks}
+            onChange={(v) => update((s) => ({ writingHelpers: { ...s.writingHelpers, factCheck: v } }))}
+          />
+          <ToggleRow
+            label="Catch generic, robotic phrasing"
+            desc="Spots stock filler phrases like “delve into” or “in today’s fast-paced landscape” and offers plain wording."
+            checked={helpers.aiTells}
+            onChange={(v) => update((s) => ({ writingHelpers: { ...s.writingHelpers, aiTells: v } }))}
+          />
+        </div>
+      </div>
+
+      <div class="group">
+        <h3>How checking behaves</h3>
+        <div class="rows">
+          <ToggleRow
+            label="Instant checks on this device"
+            desc="Offline spelling and grammar from Harper as you type."
+            checked={settings.localChecks}
+            onChange={(v) => update({ localChecks: v })}
+          />
+          <ToggleRow
+            label="AI suggestions"
+            desc="Clarity, tone, and wording tips from your connected AI after you pause."
+            checked={settings.aiChecks}
+            onChange={(v) => update({ aiChecks: v })}
+          />
+          <ToggleRow
+            label="Rewrite &amp; synonym bar on text selection"
+            desc="Shows quick rewrite options when you highlight a sentence, or synonyms when you double-click a word."
+            checked={settings.selectionToolbar ?? true}
+            onChange={(v) => update({ selectionToolbar: v })}
+          />
+          <ToggleRow
+            label="Hide browser’s duplicate red spellcheck lines"
+            desc="Turns off Chrome’s built-in dotted red underline inside active boxes so only grammarfree’s line shows."
+            checked={settings.suppressNativeSpellcheck ?? true}
+            onChange={(v) => update({ suppressNativeSpellcheck: v })}
+          />
+        </div>
+        <Field label="Pause before AI checks" hint={CHECK_DELAY.find((x) => x.value === delay)?.hint}>
+          <Segmented label="Pause before AI checks" value={delay} options={CHECK_DELAY} onChange={(v) => update({ checkDelay: v })} />
+        </Field>
       </div>
     </>
   );

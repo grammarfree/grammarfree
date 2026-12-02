@@ -238,8 +238,8 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 17rem); gap: 40px clamp(32px, 5vw, 64px); margin-top: clamp(48px, 7vw, 80px); }
 
 /* The text box: a page surface with a border. With grammarfree installed, the real underlines appear here. */
-.demo-sheet { position: relative; padding: clamp(20px, 3.5vw, 36px) clamp(20px, 4vw, 44px) 72px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper); }
-.demo-sheet:focus-within { border-color: var(--gf-focus); outline: 2px solid var(--gf-focus); outline-offset: 2px; }
+.demo-sheet { position: relative; padding: clamp(20px, 3.5vw, 36px) clamp(20px, 4vw, 44px) 72px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper); transition: border-color var(--gf-dur) var(--gf-ease), box-shadow var(--gf-dur) var(--gf-ease); }
+.demo-sheet:focus-within { border-color: color-mix(in srgb, var(--gf-focus) 55%, var(--gf-rule)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-focus) 10%, transparent); }
 .demo-label { display: block; margin-bottom: 14px; font: 600 0.875rem/1.3 var(--gf-ui); color: var(--gf-graphite); }
 .demo-text { font: 400 clamp(1.1875rem, 1.05rem + 0.6vw, 1.4375rem)/1.7 var(--gf-text); color: var(--gf-ink); caret-color: var(--gf-focus); overflow-wrap: break-word; }
 .demo-text p + p { margin-top: 0.6em; }
@@ -317,27 +317,72 @@ mark.mk[data-done]::after { display: none; }
 .art-stack .card-actions { margin-top: 8px; }
 @media (max-width: 62rem) { .moves { grid-template-columns: minmax(0, 1fr); max-width: 34rem; } }
 
-/* Four kinds of suggestion, one cell each, ruled like a page. */
-.kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 52px; padding: 0; list-style: none;
-  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-rule); overflow: hidden; }
-.kind { display: flex; flex-direction: column; padding: 28px 24px 26px; background: var(--gf-paper); }
-.kind-stroke { display: block; width: 72px; height: 9px; background: var(--c);
+/* Four kinds of suggestion: crisp individual cards with subtle lift and clickable samples. */
+.kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 44px; padding: 0; list-style: none; }
+.kind {
+  display: flex; flex-direction: column; padding: 24px 22px 22px;
+  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper);
+  transition: transform 180ms var(--gf-ease), border-color 180ms var(--gf-ease), box-shadow 180ms var(--gf-ease);
+}
+.kind:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c, var(--gf-ink)) 42%, var(--gf-rule)); box-shadow: 0 8px 24px rgb(0 0 0 / 0.06); }
+.kind-stroke { display: block; width: 64px; height: 8px; background: var(--c);
   -webkit-mask: var(--s) repeat-x 0 50% / auto 100%; mask: var(--s) repeat-x 0 50% / auto 100%; }
-.kind h3 { margin-top: 20px; }
-.kind-line { margin-top: 2px; font-size: 0.9375rem; color: var(--gf-graphite); }
-.kind p:not(.kind-line, .sample) { margin-top: 12px; color: var(--gf-graphite); }
-.kind .sample { margin-top: auto; padding-top: 22px; font: 400 1.0625rem/1.6 var(--gf-text); color: var(--gf-ink); }
-.kind .sample::before { content: ''; display: block; margin-bottom: 16px; border-top: 1px solid var(--gf-rule); }
+.kind h3 { margin-top: 16px; }
+.kind-line { margin-top: 2px; font-size: 0.875rem; color: var(--gf-graphite); }
+.kind p:not(.kind-line, .sample) { margin-top: 10px; font-size: 0.9375rem; color: var(--gf-graphite); }
+.kind .sample { margin-top: auto; padding-top: 18px; font: 400 1.0625rem/1.6 var(--gf-text); color: var(--gf-ink); }
+.kind .sample::before { content: ''; display: block; margin-bottom: 14px; border-top: 1px solid var(--gf-rule); }
+.kind .sample-fix {
+  display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+}
+.kind .sample-fix[data-fixed] { color: var(--gf-engagement); font-weight: 600; }
 @media (max-width: 62rem) { .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 36rem) { .kinds { grid-template-columns: minmax(0, 1fr); } }
 
-/* The buddy's moods. */
-.moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 40px 24px; margin-top: 52px; padding: 0; list-style: none; }
+/* Real product screenshots strip (home + docs). */
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 40px; }
+.shot { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.shot-frame {
+  overflow: hidden; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-wash);
+  transition: transform 200ms var(--gf-ease), box-shadow 200ms var(--gf-ease);
+}
+.shot:hover .shot-frame { transform: translateY(-3px); box-shadow: var(--gf-shadow); }
+.shot-frame img { display: block; width: 100%; height: auto; }
+.shot figcaption { font-size: 0.9375rem; color: var(--gf-graphite); }
+.shot figcaption strong { color: var(--gf-ink); }
+@media (max-width: 56rem) { .shots { grid-template-columns: minmax(0, 1fr); } }
+
+/* Visual figures inside documentation pages. */
+.doc-shot { margin: 24px 0; }
+.doc-shot .shot-frame { max-width: 100%; }
+.doc-shot figcaption { margin-top: 10px; font-size: 0.875rem; color: var(--gf-graphite); }
+
+/* Interactive hero card buttons & clickable marks. */
+.demo-text mark.mk { cursor: pointer; }
+.demo-card button.fake-btn { font: inherit; cursor: pointer; border: 1px solid transparent; }
+.demo-card button.fake-btn.primary { background: var(--gf-ink); color: var(--gf-paper); }
+.demo-card button.fake-btn.primary:hover { opacity: 0.88; }
+.demo-card button.fake-btn.quiet { background: var(--gf-paper); border-color: var(--gf-rule); color: var(--gf-ink); }
+.demo-card button.fake-btn.quiet:hover { background: var(--gf-wash); }
+.demo-card button.fake-btn.ghost { background: transparent; color: var(--gf-graphite); }
+.demo-card button.fake-btn.ghost:hover { background: var(--gf-wash); color: var(--gf-ink); }
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.demo-bar .demo-label { margin-bottom: 0; }
+.demo-reset { padding: 3px 10px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-pill); background: var(--gf-wash); color: var(--gf-ink); font: 600 0.8125rem/1.3 var(--gf-ui); cursor: pointer; }
+.demo-reset:hover { border-color: var(--gf-ink); }
+
+/* The buddy's moods: interactive cards with subtle motion. */
+.moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 44px; padding: 0; list-style: none; }
+.mood {
+  padding: 20px 16px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper);
+  transition: transform 180ms var(--gf-ease), border-color 180ms var(--gf-ease), background-color 180ms var(--gf-ease);
+}
+.mood:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--gf-ink) 28%, var(--gf-rule)); background: var(--gf-wash); }
 .mood-art { position: relative; display: inline-block; }
-.mood .gf-buddy { width: 68px; height: 68px; }
+.mood .gf-buddy { width: 64px; height: 64px; }
 .mood .buddy-tag { top: -2px; right: -10px; }
-.mood h3 { margin-top: 16px; font-size: 1.0625rem; }
-.mood p { margin-top: 4px; font-size: 0.9375rem; color: var(--gf-graphite); }
+.mood h3 { margin-top: 14px; font-size: 1rem; }
+.mood p { margin-top: 4px; font-size: 0.875rem; color: var(--gf-graphite); }
 @media (max-width: 62rem) { .moods { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 36rem) { .moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -495,13 +540,14 @@ td.here { color: var(--gf-ink); }
 .surface-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .surface-head h2 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.01em; }
 .surface-hint { max-width: 60ch; margin-top: 4px; font-size: 0.9375rem; color: var(--gf-graphite); }
-.surface-body { margin-top: 16px; overflow: hidden; background: var(--gf-paper); border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); }
+.surface-body { margin-top: 16px; overflow: hidden; background: var(--gf-paper); border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); transition: border-color var(--gf-dur) var(--gf-ease), box-shadow var(--gf-dur) var(--gf-ease); }
+.surface-body:focus-within { border-color: color-mix(in srgb, var(--gf-focus) 55%, var(--gf-rule)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-focus) 10%, transparent); }
 
-/* Fields hold the visitor's words. */
+/* Fields hold the visitor's words. Calm, normal focus rings — no harsh neon boxes. */
 .field { width: 100%; padding: 10px 12px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); background: var(--gf-paper); color: var(--gf-ink);
-  font: 400 1.0625rem/1.55 var(--gf-text); }
-.field:hover { border-color: color-mix(in srgb, var(--gf-ink) 30%, var(--gf-rule)); }
-.field:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: 1px; border-color: var(--gf-focus); }
+  font: 400 1.0625rem/1.55 var(--gf-text); transition: border-color var(--gf-dur) var(--gf-ease), box-shadow var(--gf-dur) var(--gf-ease); }
+.field:hover { border-color: color-mix(in srgb, var(--gf-ink) 26%, var(--gf-rule)); }
+.field:focus, .field:focus-visible { outline: none; border-color: var(--gf-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-focus) 16%, transparent); }
 /* Text boxes grow with their words, as composers do, and only scroll once they're very long.
    No resize grip: the buddy sits in that corner. */
 textarea.field { display: block; resize: none; field-sizing: content; max-height: 70vh; }
@@ -510,7 +556,7 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
 /* Fields that sit flush inside a surface, the way an email or post composer draws them. */
 .flush { border: 0; border-radius: 0; }
 .flush:hover { border-color: transparent; }
-.flush:focus-visible { outline-offset: -2px; }
+.flush:focus, .flush:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
 
 .mail-row { display: flex; align-items: center; gap: 12px; padding-left: 16px; border-bottom: 1px solid var(--gf-rule); }
 .mail-row label { flex: none; width: 4.5em; font: 600 0.875rem/1 var(--gf-ui); color: var(--gf-graphite); }
@@ -519,19 +565,52 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
 
 .doc { min-height: 20rem; padding: clamp(20px, 4vw, 40px) clamp(20px, 5vw, 56px); font: 400 1.125rem/1.65 var(--gf-text); color: var(--gf-ink); overflow-wrap: break-word; }
 .doc:focus { outline: none; }
-.surface-body:has(.doc:focus-visible) { outline: 2px solid var(--gf-focus); outline-offset: 2px; }
 .doc > * + * { margin-top: 0.7em; }
 .doc h3 { font: 750 1.625rem/1.25 var(--gf-text); letter-spacing: -0.02em; }
 .doc h4 { margin-top: 1.4em; font: 700 1.1875rem/1.35 var(--gf-text); }
 .doc ul { padding-left: 1.3em; }
 .doc li + li { margin-top: 0.35em; }
 
-.post-from { display: flex; align-items: center; gap: 10px; padding: 14px 16px 0; font: 600 0.875rem/1.3 var(--gf-ui); color: var(--gf-graphite); }
-.post-from i { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border: 1px solid var(--gf-rule); border-radius: 50%; background: var(--gf-wash);
-  color: var(--gf-ink); font: normal 700 11px/1 var(--gf-ui); }
-.post-text { padding: 10px 16px 16px; min-height: 10rem; }
-.post-foot { display: flex; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--gf-rule); font: 600 0.875rem/1.3 var(--gf-ui); color: var(--gf-graphite); font-variant-numeric: tabular-nums; }
-.post-foot [data-over] { color: var(--gf-ink); font-weight: 750; }
+.post-from { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; font: 600 0.875rem/1.3 var(--gf-ui); color: var(--gf-ink); }
+.post-from i { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1px solid var(--gf-rule); border-radius: 50%; background: var(--gf-wash);
+  color: var(--gf-ink); font: normal 700 12px/1 var(--gf-ui); }
+.post-handle { display: block; font-weight: 400; font-size: 0.8125rem; color: var(--gf-graphite); }
+.post-text { padding: 10px 16px 14px; min-height: 9rem; }
+.post-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--gf-rule); background: var(--gf-wash); }
+.post-tags-label { font: 600 0.75rem/1 var(--gf-ui); color: var(--gf-graphite); margin-right: 4px; }
+.hashtag-chip {
+  padding: 4px 10px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-pill);
+  background: var(--gf-paper); color: var(--gf-ink); font: 600 0.8125rem/1.2 var(--gf-ui); cursor: pointer;
+  transition: background-color var(--gf-dur) var(--gf-ease), border-color var(--gf-dur) var(--gf-ease), color var(--gf-dur) var(--gf-ease);
+}
+.hashtag-chip:hover { border-color: var(--gf-focus); color: var(--gf-focus); }
+.hashtag-chip[aria-pressed='true'] { background: var(--gf-ink); border-color: var(--gf-ink); color: var(--gf-paper); }
+.post-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--gf-rule); font: 600 0.875rem/1.3 var(--gf-ui); color: var(--gf-graphite); font-variant-numeric: tabular-nums; }
+.post-foot [data-over] { color: var(--gf-correctness); font-weight: 750; }
+
+/* Built-in interactive preview on /try when the extension is not installed yet. */
+.try-preview-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px;
+  border-top: 1px solid var(--gf-rule); background: var(--gf-wash);
+}
+.try-preview-bar[hidden] { display: none; }
+.try-preview-label { font: 600 0.75rem/1 var(--gf-ui); color: var(--gf-graphite); margin-right: 4px; }
+.try-issue-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-pill); background: var(--gf-paper); color: var(--gf-ink);
+  font: 500 0.8125rem/1.25 var(--gf-ui); cursor: pointer;
+  transition: border-color var(--gf-dur) var(--gf-ease), transform var(--gf-dur) var(--gf-ease);
+}
+.try-issue-chip:hover { border-color: var(--c, var(--gf-ink)); transform: translateY(-1px); }
+.try-issue-chip .gf-mark { width: 12px; }
+.try-issue-chip[data-done] { opacity: 0.55; text-decoration: line-through; }
+.try-popover {
+  position: fixed; z-index: 20; width: min(336px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card);
+  background: var(--gf-paper); box-shadow: var(--gf-shadow);
+}
+.try-popover[hidden] { display: none; }
+.try-popover .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; padding: 20px; }
 .form-grid .span { grid-column: 1 / -1; }
@@ -540,7 +619,7 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
 .skipped .surface-body { padding: 16px; background: var(--gf-wash); }
 .skipped .field { min-height: 6rem; }
 
-.frame { display: block; width: 100%; height: 300px; border: 0; }
+.frame { display: block; width: 100%; height: 380px; border: 0; }
 
 .tips { align-self: start; padding: 22px 26px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-wash); }
 .tips h2 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.01em; }

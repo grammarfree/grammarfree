@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RewriteMode } from '../../core/types';
 import { allStyles } from '../../core/styles';
 import { Button, Proof } from '../../ui/components';
+import { Select } from '../../ui/Select';
 import { replaceSelection, rewriteSelection, setPageStyle, synonymsForSelection } from '../actions';
 import { rangeRects } from '../geometry';
 import { store } from '../store';
@@ -109,21 +110,16 @@ export function Toolbar() {
                 <button type="button" class="tp-btn" onMouseDown={keepFocus} onClick={() => void rewriteSelection(m.mode)}>{m.short}</button>
               ))}
             </div>
-            <label class="tp-style-pick">
+            <div class="tp-style-pick">
               <span>Style</span>
-              <span class="select-wrap">
-                <select
-                  class="select"
-                  value={writing?.id ?? ''}
-                  onChange={(e) => setPageStyle(e.currentTarget.value || null)}
-                >
-                  <option value="">None</option>
-                  {allStyles(store.settings).map((x) => (
-                    <option value={x.id}>{x.name}</option>
-                  ))}
-                </select>
-              </span>
-            </label>
+              <Select
+                compact
+                ariaLabel="Writing style"
+                value={writing?.id ?? ''}
+                options={[{ value: '', label: 'None' }, ...allStyles(store.settings).map((x) => ({ value: x.id, label: x.name }))]}
+                onChange={(v) => setPageStyle(v || null)}
+              />
+            </div>
             <form
               class="tp-ask"
               onSubmit={(e) => {

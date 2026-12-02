@@ -3,6 +3,7 @@ import { isConfigured, send } from '../../core/storage';
 import type { Result, RewriteMode } from '../../core/types';
 import { allStyles } from '../../core/styles';
 import { Button, Proof } from '../../ui/components';
+import { Select } from '../../ui/Select';
 import { change, MODE_LABEL, openSettings, setPageStyle } from '../actions';
 import { store } from '../store';
 import { adapterFor } from '../sites';
@@ -19,14 +20,14 @@ export function StylePicker() {
     <div class="style-pick">
       <label for="gf-style">Writing style</label>
       <div class="style-pick-row">
-        <span class="select-wrap">
-          <select id="gf-style" class="select" value={id ?? ''} onChange={(e) => setPageStyle(e.currentTarget.value || null)}>
-            <option value="">None</option>
-            {allStyles(store.settings).map((x) => (
-              <option value={x.id}>{x.name}</option>
-            ))}
-          </select>
-        </span>
+        <div class="select-wrap">
+          <Select
+            id="gf-style"
+            value={id ?? ''}
+            options={[{ value: '', label: 'None' }, ...allStyles(store.settings).map((x) => ({ value: x.id, label: x.name, hint: x.description }))]}
+            onChange={(v) => setPageStyle(v || null)}
+          />
+        </div>
         {host && (
           id === siteDefault ? (
             <span class="hint">Default on {host}</span>

@@ -6,7 +6,7 @@ html { scroll-behavior: smooth; }
 .side { position: sticky; top: 40px; }
 .side nav ul { list-style: none; margin: 28px -10px 0; padding: 0; display: grid; gap: 2px; }
 .side a {
-  display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: var(--gf-r-control);
+  display: inline-flex; width: fit-content; align-items: center; height: 32px; padding: 0 10px; border-radius: var(--gf-r-control);
   font-weight: 600; color: var(--gf-graphite); text-decoration: none;
   transition: background-color var(--gf-dur) var(--gf-ease), color var(--gf-dur) var(--gf-ease);
 }
@@ -170,3 +170,30 @@ h3 { font: 750 var(--gf-fs-md)/1.4 var(--gf-ui); letter-spacing: -0.01em; }
 .more-ways { margin-top: 20px; }
 .more-ways > summary { cursor: pointer; width: fit-content; font-size: var(--gf-fs-sm); font-weight: 600; color: var(--gf-graphite); border-radius: var(--gf-r-tag); }
 .conn-other { border-top: 0; }
+
+/* Friendly visual provider picker cards for everyday users */
+.provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.provider-card {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper); color: var(--gf-ink);
+  cursor: pointer; transition: border-color var(--gf-dur) var(--gf-ease), background-color var(--gf-dur) var(--gf-ease), box-shadow var(--gf-dur) var(--gf-ease);
+}
+.provider-card:hover { background: var(--gf-wash); border-color: color-mix(in srgb, var(--gf-ink) 20%, var(--gf-rule)); }
+.provider-card[aria-pressed='true'] {
+  border-color: var(--gf-ink); background: var(--gf-wash);
+  box-shadow: 0 0 0 1px var(--gf-ink);
+}
+.provider-card-icon { flex: none; margin-top: 1px; display: inline-flex; }
+.provider-card-body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.provider-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.provider-card-name { font: 650 var(--gf-fs-sm)/1.25 var(--gf-ui); color: var(--gf-ink); }
+.provider-card-desc { font: 400 var(--gf-fs-xs)/1.4 var(--gf-ui); color: var(--gf-graphite); }
+.provider-setup { margin-top: 16px; padding: 18px 20px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-wash); }
+.provider-setup .input, .provider-setup .gf-select-trigger { background: var(--gf-paper); }
+.provider-setup-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.provider-setup-head h3 { font-size: var(--gf-fs-lg); }
+.provider-setup-head .conn-badge { margin-left: auto; background: var(--gf-paper); border: 1px solid var(--gf-rule); }
+.writing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+@media (max-width: 600px) {
+  .provider-grid, .writing-grid { grid-template-columns: 1fr; }
+}

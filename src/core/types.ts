@@ -110,6 +110,14 @@ export interface FalsePositive {
   context: string;
 }
 
+export type Strictness = 'light' | 'balanced' | 'thorough';
+export type CheckDelay = 'fast' | 'normal' | 'relaxed';
+
+export interface WritingHelpers {
+  factCheck: boolean;
+  aiTells: boolean;
+}
+
 export interface Settings {
   /** Schema version of the stored settings (SETTINGS_VERSION in storage.ts). */
   version: number;
@@ -120,6 +128,16 @@ export interface Settings {
   dialect: Dialect;
   /** Categories the AI should look for. Correctness is always on. */
   categories: Record<Exclude<Category, 'correctness'>, boolean>;
+  /** How selective AI suggestions are: light (mistakes & clear wins), balanced, or thorough. */
+  strictness: Strictness;
+  /** How long to wait after typing pauses before running an AI check. */
+  checkDelay: CheckDelay;
+  /** Extra writing helpers: fact check and machine-made phrasing ("sounds generic"). */
+  writingHelpers: WritingHelpers;
+  /** Show the floating rewrite & synonym bar when selecting text in a field. */
+  selectionToolbar: boolean;
+  /** Hide the browser's built-in red spellcheck line while grammarfree is checking a field. */
+  suppressNativeSpellcheck: boolean;
   /** On-device Harper checks: instant, free, offline. */
   localChecks: boolean;
   /** AI checks through the configured provider. */

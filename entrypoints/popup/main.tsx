@@ -8,20 +8,21 @@ import { bootPage } from '../../src/pages/boot';
 import { CONN_LABEL, connState, loadLastTest, type LastTest } from '../../src/pages/connection';
 import { untilLabel, useNow } from '../../src/pages/pause';
 import { useSettings } from '../../src/pages/hooks';
-import { Select } from '../../src/pages/Select';
+import { Select, type SelectOption } from '../../src/pages/Select';
 import { UpdateBanner } from '../../src/pages/UpdateBanner';
 import { Buddy } from '../../src/ui/Buddy';
 import { Button, Switch } from '../../src/ui/components';
+import { ProviderIcon } from '../../src/ui/ProviderIcons';
 import './popup.css';
 
 bootPage();
 
-const DIALECTS: { value: Dialect; label: string }[] = [
-  { value: 'american', label: 'American English' },
-  { value: 'british', label: 'British English' },
-  { value: 'canadian', label: 'Canadian English' },
-  { value: 'australian', label: 'Australian English' },
-  { value: 'indian', label: 'Indian English' },
+const DIALECTS: SelectOption<Dialect>[] = [
+  { value: 'american', label: 'American', badge: 'US' },
+  { value: 'british', label: 'British', badge: 'UK' },
+  { value: 'canadian', label: 'Canadian', badge: 'CA' },
+  { value: 'australian', label: 'Australian', badge: 'AU' },
+  { value: 'indian', label: 'Indian', badge: 'IN' },
 ];
 
 type Site = { kind: 'site'; host: string } | { kind: 'own' } | { kind: 'unsupported' };
@@ -193,20 +194,17 @@ function App() {
           <div class="grow">
             <p>AI suggestions</p>
             {configured ? (
-              <p class="note">
+              <p class="note provider-line">
+                <ProviderIcon kind={settings.provider.kind} size={14} />
+                <span>{info.label}</span>
                 {conn && (
                   <span class="conn-badge" data-state={conn} title={CONN_LABEL[conn]}>
                     <span class="conn-dot" aria-hidden="true" />
-                    <span class="gf-visually-hidden">{CONN_LABEL[conn]}: </span>
+                    <span class="gf-visually-hidden">{CONN_LABEL[conn]}</span>
                   </span>
                 )}
-                {info.label}
-                {settings.provider.model && <span class="model">, {settings.provider.model}</span>}
                 {conn === 'error' && (
-                  <>
-                    {' '}
-                    <button type="button" class="link" onClick={openSettings}>Not connecting. Fix</button>
-                  </>
+                  <button type="button" class="link" onClick={openSettings}>Fix</button>
                 )}
               </p>
             ) : (
@@ -226,7 +224,7 @@ function App() {
           <label class="grow" for="popup-dialect">
             English variety
           </label>
-          <Select id="popup-dialect" value={settings.dialect} options={DIALECTS} onChange={(dialect) => change({ dialect })} />
+          <Select id="popup-dialect" compact align="right" value={settings.dialect} options={DIALECTS} onChange={(dialect) => change({ dialect })} />
         </div>
 
         <div class="row">
@@ -234,7 +232,7 @@ function App() {
             {host ? 'Writing style here' : 'Writing style'}
             <span class="note block">For rewrites and drafts.</span>
           </label>
-          <Select id="popup-style" value={styleValue} options={styleOptions} onChange={pickStyle} />
+          <Select id="popup-style" compact align="right" value={styleValue} options={styleOptions} onChange={pickStyle} />
         </div>
 
         <div class="row">
