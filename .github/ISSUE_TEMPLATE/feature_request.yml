@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest an improvement to the extension, buddy, or website
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Writing checks & suggestions
+        - Assistant panel / rewrites / styles
+        - AI providers & settings
+        - Buddy & visual polish
+        - Website & documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the writing workflow or friction point you're running into.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How would you expect this to work?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or extra context
+      description: Optional links, examples, or privacy considerations.

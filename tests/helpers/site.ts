@@ -13,9 +13,10 @@ export interface StagedSite {
   stop(): Promise<void>;
 }
 
-export async function stageAndServe(): Promise<StagedSite> {
+export async function stageAndServe(options: { noLab?: boolean } = {}): Promise<StagedSite> {
   const dir = mkdtempSync(join(tmpdir(), 'gf-site-'));
-  execFileSync(process.execPath, ['scripts/stage-site.mjs', '--out', dir], { stdio: 'pipe' });
+  const args = ['scripts/stage-site.mjs', '--out', dir, ...(options.noLab ? ['--no-lab'] : [])];
+  execFileSync(process.execPath, args, { stdio: 'pipe' });
   const server: ChildProcess = spawn(process.execPath, ['scripts/serve-site.mjs'], {
     env: { ...process.env, PORT: '0', SITE_DIR: dir },
     stdio: ['ignore', 'pipe', 'pipe'],

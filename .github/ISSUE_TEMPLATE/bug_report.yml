@@ -1,0 +1,68 @@
+name: Bug report
+description: Report something that isn't working in the extension or website
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please remove any API keys or private writing before submitting. When possible, try reproducing the issue on [grammarfree.co/try](https://grammarfree.co/try).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did this happen?
+      options:
+        - Chrome extension (in-page underlines / cards / buddy / panel)
+        - Chrome extension (popup / settings / AI provider)
+        - Website (grammarfree.co / docs / notes)
+        - Build / development setup
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: grammarfree & Chrome version
+      placeholder: "e.g. grammarfree 0.1.0 (GitHub Release), Chrome 136 on macOS"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider in use
+      options:
+        - None (Harper on-device only)
+        - ChatGPT (Continue with ChatGPT)
+        - Google Gemini
+        - Chrome built-in AI
+        - Ollama
+        - LM Studio
+        - OpenAI-compatible
+        - Anthropic
+        - Not applicable
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Type ...
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Screenshots or extra context
+      description: Optional. Make sure no API keys or private text appear in screenshots or logs.

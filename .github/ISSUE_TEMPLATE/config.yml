@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation & Setup Guide
+    url: https://grammarfree.co/docs/
+    about: Read guides on providers, checks, styles, privacy, and troubleshooting.
+  - name: Troubleshooting & FAQ
+    url: https://grammarfree.co/docs/troubleshooting
+    about: Step-by-step fixes for missing underlines, local AI setup, and provider limits.
+  - name: Security Vulnerability Report
+    url: https://github.com/grammarfree/grammarfree/security/advisories/new
+    about: Report a security issue privately instead of opening a public issue.

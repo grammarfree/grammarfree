@@ -33,11 +33,12 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage;
     const site = yield* Cloudflare.Website.StaticSite('Site', {
-      // Stages site/ into .output/site and bundles the buddy there. Alchemy
-      // deletes its outdir on destroy, so the outdir must never be site/.
-      // Alchemy runs the command without a shell, so chaining lives in the
-      // package script rather than here.
-      command: 'pnpm site:stage',
+      // Stages site/ into .output/site and bundles the buddy there. Production
+      // omits the dev-only buddy lab (buddy-lab.html + buddy-lab.js); PR previews
+      // keep it for visual review. Alchemy deletes its outdir on destroy, so the
+      // outdir must never be site/. Alchemy runs the command without a shell, so
+      // chaining lives in the package script rather than here.
+      command: stage === 'prod' ? 'pnpm site:stage:prod' : 'pnpm site:stage',
       outdir: '.output/site',
       ...(stage === 'prod'
         ? {

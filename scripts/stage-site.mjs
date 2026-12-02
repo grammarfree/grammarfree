@@ -13,7 +13,8 @@
 // `vite build --config site.vite.config.ts`; `pnpm build:site` runs both.
 //
 // Alchemy removes its outdir on destroy, so the output must be disposable. `--out <dir>` stages
-// somewhere else (the tests use a temporary directory).
+// somewhere else (the tests use a temporary directory). `--no-lab` (or GF_SITE_NO_LAB=1) omits
+// dev-only buddy-lab.html for clean production website deploys.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -24,6 +25,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = join(root, 'site');
 const at = process.argv.indexOf('--out');
 const target = at > 0 && process.argv[at + 1] ? resolve(process.argv[at + 1]) : join(root, '.output', 'site');
+const noLab = process.argv.includes('--no-lab') || process.env.GF_SITE_NO_LAB === '1';
 
 // Never empty the sources or the repository by mistake.
 const within = (dir, parent) => dir === parent || dir.startsWith(parent + sep);
@@ -122,15 +124,50 @@ function stageCss(css) {
 
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
-const skip = new Set(['_partials', 'fonts', 'buddy.js', 'buddy-lab.js']);
+const skip = new Set(['_partials', 'fonts', 'buddy.css', 'buddy.js', 'buddy-lab.js', ...(noLab ? ['buddy-lab.html'] : [])]);
 for (const entry of readdirSync(source)) {
   if (!skip.has(entry)) cpSync(join(source, entry), join(target, entry), { recursive: true });
 }
 cpSync(join(root, 'public', 'fonts'), join(target, 'fonts'), { recursive: true });
+const indexableRoutes = [];
 for (const page of readdirSync(target, { recursive: true, encoding: 'utf8' }).filter((p) => p.endsWith('.html'))) {
   const file = join(target, page);
-  writeFileSync(file, stagePage(readFileSync(file, 'utf8'), page));
+  const staged = stagePage(readFileSync(file, 'utf8'), page);
+  writeFileSync(file, staged);
+  if (page !== '404.html' && !/<meta\s+name="robots"[^>]*noindex/i.test(staged)) {
+    indexableRoutes.push(routeOf(page));
+  }
 }
+indexableRoutes.sort((a, b) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b)));
+writeFileSync(
+  join(target, 'sitemap.xml'),
+  '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    indexableRoutes.map((route) => `  <url><loc>${ORIGIN}${route}</loc></url>`).join('\n') +
+    '\n</urlset>\n',
+);
+writeFileSync(
+  join(target, 'robots.txt'),
+  ['User-agent: *', 'Allow: /', 'Disallow: /frame', 'Disallow: /buddy-lab', '', `Sitemap: ${ORIGIN}/sitemap.xml`, ''].join('\n'),
+);
+writeFileSync(
+  join(target, '_headers'),
+  [
+    '/*',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  X-Frame-Options: DENY',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
+    '',
+    '/frame',
+    '  ! X-Frame-Options',
+    '  X-Frame-Options: SAMEORIGIN',
+    '',
+    '/fonts/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+  ].join('\n'),
+);
 writeFileSync(join(target, 'site.css'), stageCss(readFileSync(join(source, 'site.css'), 'utf8')));
 if (!existsSync(join(target, 'fonts', 'atkinson-latin-normal.woff2'))) throw new Error('stage-site: public/fonts is missing the site font');
-process.stdout.write(`site staged at ${relative(process.cwd(), target) || '.'}\n`);
+process.stdout.write(`site staged at ${relative(process.cwd(), target) || '.'}${noLab ? ' (prod, no buddy-lab)' : ''}\n`);

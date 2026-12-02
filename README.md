@@ -1,93 +1,123 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/avatar-512.png" alt="grammarfree" width="96" height="96">
 
 # grammarfree
 
-A calm, bring-your-own-AI writing assistant for Chrome. No account, no server, no telemetry: spelling and grammar run on your own computer with [Harper](https://writewithharper.com), and optional clarity, tone and rewrite suggestions go straight from your browser to the AI provider you pick.
+**Clear writing. Still your voice.**
 
-**Website:** [grammarfree.co](https://grammarfree.co) · **Releases:** [github.com/grammarfree/grammarfree/releases](https://github.com/grammarfree/grammarfree/releases) · **Support:** [support@grammarfree.co](mailto:support@grammarfree.co)
+A Chrome extension that checks spelling, grammar, clarity, engagement, and tone in any text box — locally with [Harper](https://writewithharper.com) on your device, and optionally with the AI provider you choose. No grammarfree account and no grammarfree server.
 
----
+[![CI](https://github.com/grammarfree/grammarfree/actions/workflows/ci.yml/badge.svg)](https://github.com/grammarfree/grammarfree/actions/workflows/ci.yml)
+[![Extension E2E](https://github.com/grammarfree/grammarfree/actions/workflows/ext-e2e.yml/badge.svg)](https://github.com/grammarfree/grammarfree/actions/workflows/ext-e2e.yml)
+[![Latest Release](https://img.shields.io/github/v/release/grammarfree/grammarfree?label=release&color=2b2a22)](https://github.com/grammarfree/grammarfree/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/grammarfree/grammarfree?color=2b2a22)](LICENSE)
+[![Website](https://img.shields.io/badge/website-grammarfree.co-ffe15a?labelColor=2b2a22)](https://grammarfree.co)
 
-## Install
+[Website](https://grammarfree.co) · [Get started](https://grammarfree.co/start) · [Documentation](https://grammarfree.co/docs/) · [Try it](https://grammarfree.co/try) · [Notes](https://grammarfree.co/notes) · [Releases](https://github.com/grammarfree/grammarfree/releases)
 
-### Option 1: GitHub Releases (available now)
-1. Download the latest `grammarfree-*-chrome.zip` from [Releases](https://github.com/grammarfree/grammarfree/releases/latest) and unzip it to a folder you keep.
-2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
-3. Click **Load unpacked** and select the unzipped folder.
-
-**Updates:** Manual GitHub installs check `api.github.com/repos/grammarfree/grammarfree/releases/latest` at most once a day (sending no writing, settings or identifier) and show a quiet notice in the toolbar popup and Settings whenever a newer stable release ships. Replace the folder contents with the new zip and click the reload button on grammarfree's card in `chrome://extensions`.
-
-### Option 2: Chrome Web Store
-grammarfree is in review on the Chrome Web Store. Once live, Chrome handles installation and automatic updates silently (Store installs never query GitHub for updates).
+</div>
 
 ---
+
+<p align="center">
+  <img src="docs/images/suggestion-card.png" alt="Inline suggestion card showing diff preview, Accept and Dismiss actions, and the sticky-note buddy" width="820">
+</p>
 
 ## What it does
 
-- **Underlines as you type** in text areas, text inputs and rich editors, each kind with its own colour and hand-drawn stroke: a squiggle for correctness, a pencil line for clarity, dots for engagement, dashes for delivery. Spelling and grammar run locally inside the extension with Harper: instant, free and offline.
-- **Suggestion cards** when you click or select an underlined word: the fix and alternatives right under the word, a one-line reason, Dismiss, and Undo afterwards. Full keyboard flow: `Tab` into the card, `Enter` accepts, `Delete` dismisses, arrows move between suggestions, `Escape` returns to typing.
-- **The buddy**, a procedural origami sticky note in the corner of a field whose face and folds react to your writing. Point at it for counts per kind; click it (or press `Alt+Shift+G` / `Option+Shift+G`) for the assistant panel:
-  - *Review*: every suggestion with accept and dismiss on each row, filters by type, Fix all for unambiguous mistakes, a score header, and a collapsible *Done* history list with Undo or Restore.
-  - *Rewrite*: improve, shorten, simplify, formal, friendlier, more confident, expand, fix mistakes only, or your own instruction, a one-step rewrite in your writing style, and collapsible *Page goals* (audience, formality, intent and domain, savable as defaults). In an empty field it drafts from a description.
-  - *Insights*: a writing score, word counts, reading and speaking time, readability, and optional AI tone reading.
-- **Selection toolbar**: select text to rewrite just that part; select a single word for contextual synonyms.
-- **Writing styles**: built-in styles and your own (tone, formality, length, audience, goal, example, instructions), with a live prompt preview, JSON import/export, a default, and per-site defaults.
-- **Settings & popup**: per-site switches, timed pauses (`1 hour`, `until tomorrow`, `until I resume`), English dialect, personal dictionary, buddy paper colour and motion level (`Lively`, `Calm`, `Still`, or hidden), and local false-positive reports.
+- **On-device checks out of the box** — [Harper](https://writewithharper.com) checks spelling, grammar, and basic style directly inside the extension with no API key and no network calls.
+- **Bring your own AI** — Connect your ChatGPT account (no API key needed), a free Google Gemini key, Chrome built-in AI (Gemini Nano), local Ollama / LM Studio, Anthropic, or any OpenAI-compatible API. Requests go straight from your browser to your provider.
+- **Four distinct suggestion kinds** — Correctness (red squiggle), Clarity (blue line), Engagement (green dots), and Delivery (purple dashes), identifiable by both colour and stroke.
+- **Three-tab assistant panel (`Alt+Shift+G` / `Option+Shift+G`)**:
+  - **Review** — All suggestions grouped by kind, **Fix all**, writing score, and a collapsible **Done** history with Undo and Restore.
+  - **Rewrite** — Whole-field rewrites, drafting from scratch, custom writing styles, and collapsible **Page goals** (audience, formality, domain, intent).
+  - **Insights** — Local word/sentence counts, reading & speaking time, readability, and on-demand AI tone reading.
+- **Inline selection toolbar** — Highlight a single word for contextual synonyms, or highlight a sentence to rewrite just that passage.
+- **The sticky-note buddy** — A small paper companion in the corner of your active field that reflects writing state through expression and origami folds, stays out of your way, and supports Lively, Calm, or Still motion.
 
-Not included: plagiarism checks, citations, mobile browsers, and direct edits in Google Docs (Docs draws text on a canvas, so checks there are read-only in the assistant panel without underlines or in-place replacement).
+<details>
+<summary>More screenshots (Assistant panel &amp; Settings)</summary>
 
-Fields marked `spellcheck="false"`, `data-gramm="false"`, `data-enable-grammarly="false"`, or inside `[data-grammarfree="off"]` are skipped.
+<p align="center">
+  <img src="docs/images/assistant-panel.png" alt="grammarfree assistant panel showing Review tab, score summary, and suggestions" width="820">
+</p>
+<p align="center">
+  <img src="docs/images/settings.png" alt="grammarfree Settings page showing AI provider connection and preferences" width="820">
+</p>
 
----
+</details>
 
-## Providers
+## Install
 
-| Provider | Needs |
-| --- | --- |
-| ChatGPT (recommended) | Continue with ChatGPT; uses your ChatGPT plan, no API key |
-| Google Gemini (free key) | Free API key from aistudio.google.com/apikey, no card |
-| Chrome built-in AI (Gemini Nano) | Recent desktop Chrome with the Prompt API; on-device |
-| Ollama | `OLLAMA_ORIGINS="chrome-extension://*"` when starting Ollama |
-| LM Studio | Local server on, CORS enabled |
-| OpenAI / OpenRouter / Groq / any OpenAI-compatible | API key and base URL |
-| Anthropic | API key |
+### Chrome Web Store
 
-Keys and ChatGPT sign-in tokens stay in `chrome.storage.local` (restricted to trusted extension contexts so web-page content scripts never read them directly) and are only sent to the configured endpoint.
+grammarfree is currently in review on the Chrome Web Store. Once approved, Chrome will install and update it automatically.
 
----
+### Install from GitHub Releases (available now)
+
+1. Download the latest `grammarfree-*-chrome.zip` from [**GitHub Releases**](https://github.com/grammarfree/grammarfree/releases/latest) and unzip it to a folder you keep.
+2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+
+**Updates:** Manual GitHub Release installs check GitHub's public `releases/latest` endpoint at most once a day (sending no writing, settings, or identifier) and show a quiet notice in the toolbar menu and Settings when a newer release ships. Chrome Web Store installs never make this request.
+
+## Supported AI providers
+
+| Provider | What you need | Where your text goes |
+| :--- | :--- | :--- |
+| **None (Harper only)** | Nothing | Stays on your device |
+| **ChatGPT** *(recommended)* | ChatGPT account (`Continue with ChatGPT`, no API key) | OpenAI |
+| **Google Gemini** | API key from Google AI Studio | Google |
+| **Chrome built-in AI** | Recent desktop Chrome with Gemini Nano | Stays on your device |
+| **Ollama / LM Studio** | Local server running on your computer | Stays on your device |
+| **OpenAI-compatible** | Base URL + API key (OpenAI, OpenRouter, Groq, Together, …) | That service |
+| **Anthropic** | Anthropic API key | Anthropic |
+
+## Privacy & security
+
+- **No grammarfree account, no relay server, no analytics, no telemetry.**
+- Settings, API keys, ChatGPT tokens, dictionary, writing styles, and local reports live in Chrome's local extension storage (`TRUSTED_CONTEXTS` only — web pages and content scripts cannot read stored credentials directly) and are never synced.
+- Password, email, number, read-only, disabled, and opted-out fields (`data-grammarfree="off"`, `spellcheck="false"`, `data-gramm="false"`) are always skipped.
+- Full details: [Privacy policy](https://grammarfree.co/privacy) · [Data-flow guide](https://grammarfree.co/docs/privacy) · [Security policy](SECURITY.md)
+
+## Repository structure
+
+This repository contains both the **Chrome extension** and the **public website** (`https://grammarfree.co`) in one workspace so they share a single source of truth for design tokens (`src/ui/tokens.css`), fonts (`public/fonts/`), the buddy engine (`src/ui/buddy/`), and end-to-end extension tests against `/try`:
+
+| Path | Role |
+| :--- | :--- |
+| `entrypoints/` | Extension service worker (`background.ts`), content script, popup, options, and welcome pages |
+| `src/core/` | Check engine, Harper integration, AI providers, settings, styles, and release update checker |
+| `src/content/` | In-page underlines, cards, selection toolbar, assistant panel, and buddy placement |
+| `src/ui/` | Shared design tokens and the paper buddy + toolbar icon engine |
+| `src/pages/` | Shared UI for popup, options, and welcome pages |
+| `site/` | Public website sources staged to `.output/site` (`grammarfree.co`) |
+| `src/lab/` | Dev-only Buddy Lab for visual testing (excluded from production `grammarfree.co` deploys) |
+| `tests/` | Vitest unit, contract, and staged-site suites |
+| `scripts/` | Site staging, extension E2E runner, icon generation, and buddy measurement tools |
 
 ## Develop
 
-Requires Node.js 24 and pnpm 10 (or [mise](https://mise.jdx.dev)).
+Requires [mise](https://mise.jdx.dev) (Node 24 + pnpm 10).
 
 ```sh
+mise install
 pnpm install
-mise run check        # typecheck, tests, extension build, site build
-pnpm build            # builds .output/chrome-mv3 (load unpacked in chrome://extensions)
-pnpm zip              # builds .output/grammarfree-<version>-chrome.zip
-pnpm site:dev         # builds and serves the website at http://127.0.0.1:4173
-pnpm test:ext         # runs headless Chromium E2E test with the extension loaded on /try
 ```
 
-Layout:
-- `src/core`: prompts, parsing, check engine, Harper local checker, providers, ChatGPT OAuth, update checker
-- `src/content`: field detection, site adapters, text/geometry model, sessions, in-page UI (`ui/`)
-- `src/ui`: shared design tokens, controls, and the origami buddy engine (`buddy/`)
-- `src/lab`: Buddy Lab workbench (test/dev and `/buddy-lab` only, excluded from production extension builds)
-- `entrypoints`: background service worker, content script, options, popup, and welcome pages
-- `site`: public website sources (staged into `.output/site` and deployed to `grammarfree.co`)
-- `docs`: design notes, architecture decisions, and distribution guide
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm build` | Build the Chrome extension into `.output/chrome-mv3` |
+| `pnpm dev` | Run WXT in watch mode |
+| `pnpm site:dev` | Build and serve the local site at `http://127.0.0.1:4173` (includes dev Buddy Lab) |
+| `pnpm build:site:prod` | Build the clean production site (excludes Buddy Lab) |
+| `pnpm test` | Run Vitest unit and buddy contract suites |
+| `pnpm test:ext` | Run headless Chromium end-to-end test against `/try` |
+| `mise run check` | Full verification: type checks, tests, extension build, and site build |
+| `pnpm zip` | Package a release zip into `.output/grammarfree-<version>-chrome.zip` |
 
----
-
-## Releasing
-
-```sh
-pnpm version patch -m "chore: release %s"   # or minor / major
-git push --follow-tags
-```
-
-Pushing a `vX.Y.Z` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which verifies the tag is on `main`, runs typecheck and tests, builds `grammarfree-<version>-chrome.zip`, attaches it to a GitHub Release, and submits to the Chrome Web Store when store credentials are configured. See [docs/distribution.md](docs/distribution.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines, commit conventions, and buddy verification tools.
 
 ## License
 

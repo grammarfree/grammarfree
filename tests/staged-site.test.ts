@@ -120,4 +120,36 @@ describe('links', () => {
       expect(await response.text(), path).toContain('class="site-head"');
     }
   });
+
+  it('generates sitemap.xml, robots.txt and _headers without noindex pages', () => {
+    const sitemap = readFileSync(join(site.dir, 'sitemap.xml'), 'utf8');
+    expect(sitemap).toContain('<loc>https://grammarfree.co/</loc>');
+    expect(sitemap).toContain('<loc>https://grammarfree.co/notes</loc>');
+    expect(sitemap).toContain('<loc>https://grammarfree.co/docs/</loc>');
+    expect(sitemap).not.toContain('buddy-lab');
+    expect(sitemap).not.toContain('/frame');
+    expect(sitemap).not.toContain('404');
+
+    const robots = readFileSync(join(site.dir, 'robots.txt'), 'utf8');
+    expect(robots).toContain('Sitemap: https://grammarfree.co/sitemap.xml');
+    expect(robots).toContain('Disallow: /buddy-lab');
+
+    const headers = readFileSync(join(site.dir, '_headers'), 'utf8');
+    expect(headers).toContain('X-Content-Type-Options: nosniff');
+    expect(headers).toContain('/fonts/*');
+    expect(headers).toContain('X-Frame-Options: SAMEORIGIN');
+  });
+
+  it('omits dev-only buddy-lab when staged with --no-lab for production', async () => {
+    const prod = await stageAndServe({ noLab: true });
+    try {
+      expect(readdirSync(prod.dir)).not.toContain('buddy-lab.html');
+      const lab = await fetch(prod.base + '/buddy-lab', { redirect: 'manual' });
+      expect(lab.status).toBe(404);
+      const home = await fetch(prod.base + '/');
+      expect(home.status).toBe(200);
+    } finally {
+      await prod.stop();
+    }
+  });
 });
