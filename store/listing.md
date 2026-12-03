@@ -6,6 +6,7 @@ Copy for each field in the developer dashboard. Paste the text inside the code b
 
 - The name and the 132-character summary come from the manifest in `wxt.config.ts`, not from the dashboard. Name: `grammarfree`. Summary, 85 characters: `Grammar, clarity and tone suggestions from the AI you choose. No account, no server.`
 - Google's guidance for test versions asks for a beta label at the end of the name and a beta notice in the description. The description below has the notice. To label the name, change `name` in `wxt.config.ts` to `grammarfree beta` before the first upload, and change it back for the public release.
+- Keep provider and product names out of the description. The store rejected 0.1.0 for keyword stuffing (Yellow Argon) over a list of AI providers. Name a provider only where the privacy text needs it, and link to https://grammarfree.co/docs/providers for the full list.
 - Visibility is not part of the listing. Set it to Private in the Distribution tab (see [docs/distribution.md](../docs/distribution.md)).
 
 ## Store listing tab
@@ -15,21 +16,21 @@ Copy for each field in the developer dashboard. Paste the text inside the code b
 ```text
 This extension is for beta testing. Features and wording may change between versions.
 
-grammarfree checks what you write in web page text fields and suggests fixes. Spelling and grammar are checked on your own computer. Clarity, engagement and tone suggestions come from an AI provider you choose and connect yourself. There is no grammarfree account and no grammarfree server.
+grammarfree checks what you write in web page text fields and suggests fixes. Spelling and grammar are checked on your own computer. Clarity, engagement and tone suggestions come from an AI provider you choose and connect yourself. You don't create an account, and your writing never passes through a server of ours.
 
 What it does
 - Underlines suggestions as you type in text areas, text inputs and rich editors. Each kind has its own colour and line: a squiggle for mistakes, a pencil line for clarity, dots for engagement, dashes for delivery.
 - Click or select an underlined word to see its fix right under the word: accept it, pick an alternative, or dismiss it. Accepted fixes undo with Ctrl+Z (⌘Z on Mac), like your own typing.
 - A small sticky note in the corner of the field shows how your writing is going. Click it, or press Alt+Shift+G, to open the assistant. Review lists every suggestion with accept and dismiss on each row, fixes unambiguous mistakes in one step, and keeps recent page changes in a collapsible Done list with Undo. Rewrite improves, shortens, simplifies or changes the tone of your text, holds per-page writing goals, or follows your own instruction, and in an empty field it writes a first draft from a description. Insights shows a writing score, reading time, readability and the tone your text gives off.
 - Rewrites just the part you select. Select one word to see synonyms that fit the sentence.
-- Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn grammarfree off per site from the toolbar popup.
+- Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn checking off per site from the toolbar popup.
 
 Your AI, your choice
-Continue with ChatGPT to use your own ChatGPT plan with no API key, or connect Google Gemini (free API key), Chrome's built-in AI, Ollama or LM Studio on your own machine, Anthropic, or any OpenAI-compatible service such as OpenAI, OpenRouter or Groq. Spelling and grammar checks keep working with no AI connected.
+Sign in with your own ChatGPT plan and skip the API key, paste a key from an AI service you already use, or run a model on your own computer. See https://grammarfree.co/docs/providers for the supported providers. Spelling and grammar checks keep working with no AI connected.
 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
-- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose and to no one else. With Chrome's built-in AI, Ollama or LM Studio, it stays on your computer.
+- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose and to no one else. With a model that runs on your own computer, it stays there.
 - Your settings, dictionary, API key and ChatGPT sign-in stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
 - No analytics, no tracking, no ads.
 - Password fields, read-only and disabled fields, and fields marked spellcheck="false" are never checked.
@@ -88,6 +89,12 @@ Saves the user's settings, writing styles, personal dictionary, per-site off swi
 
 ```text
 When the user opens the toolbar popup, the extension reads the address of the tab they are looking at, so it can show and change that site's on or off switch. It is used only after that click and only for that tab.
+```
+
+`contextMenus`
+
+```text
+Adds one item, "Check with grammarfree", to the right-click menu in editable text fields. Choosing it checks that field straight away. The item appears only in text fields and reads nothing until the user chooses it.
 ```
 
 `alarms`
