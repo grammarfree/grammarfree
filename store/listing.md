@@ -16,17 +16,17 @@ Copy for each field in the developer dashboard. Paste the text inside the code b
 ```text
 This extension is for beta testing. Features and wording may change between versions.
 
-grammarfree checks what you write in web page text fields and suggests fixes. Spelling and grammar are checked on your own computer. Clarity, engagement and tone suggestions come from an AI provider you choose and connect yourself. There is no grammarfree account and no grammarfree server.
+grammarfree checks what you write in web page text fields and suggests fixes. Spelling and grammar are checked on your own computer. Clarity, engagement and tone suggestions come from an AI provider you choose and connect yourself. You don't create an account, and your writing never passes through a server of ours.
 
 What it does
 - Underlines suggestions as you type in text areas, text inputs and rich editors. Each kind has its own colour and line: a squiggle for mistakes, a pencil line for clarity, dots for engagement, dashes for delivery.
 - Click or select an underlined word to see its fix right under the word: accept it, pick an alternative, or dismiss it. Accepted fixes undo with Ctrl+Z (⌘Z on Mac), like your own typing.
 - A small sticky note in the corner of the field shows how your writing is going. Click it, or press Alt+Shift+G, to open the assistant. Review lists every suggestion with accept and dismiss on each row, fixes unambiguous mistakes in one step, and keeps recent page changes in a collapsible Done list with Undo. Rewrite improves, shortens, simplifies or changes the tone of your text, holds per-page writing goals, or follows your own instruction, and in an empty field it writes a first draft from a description. Insights shows a writing score, reading time, readability and the tone your text gives off.
 - Rewrites just the part you select. Select one word to see synonyms that fit the sentence.
-- Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn grammarfree off per site from the toolbar popup.
+- Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn checking off per site from the toolbar popup.
 
 Your AI, your choice
-Sign in with your own ChatGPT plan and skip the API key, paste a key from an AI service you already use, or run a model on your own computer. The supported providers are listed at https://grammarfree.co/docs/providers. Spelling and grammar checks keep working with no AI connected.
+Sign in with your own ChatGPT plan and skip the API key, paste a key from an AI service you already use, or run a model on your own computer. See https://grammarfree.co/docs/providers for the supported providers. Spelling and grammar checks keep working with no AI connected.
 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
@@ -89,6 +89,12 @@ Saves the user's settings, writing styles, personal dictionary, per-site off swi
 
 ```text
 When the user opens the toolbar popup, the extension reads the address of the tab they are looking at, so it can show and change that site's on or off switch. It is used only after that click and only for that tab.
+```
+
+`contextMenus`
+
+```text
+Adds one item, "Check with grammarfree", to the right-click menu in editable text fields. Choosing it checks that field straight away. The item appears only in text fields and reads nothing until the user chooses it.
 ```
 
 `alarms`
