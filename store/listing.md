@@ -6,6 +6,7 @@ Copy for each field in the developer dashboard. Paste the text inside the code b
 
 - The name and the 132-character summary come from the manifest in `wxt.config.ts`, not from the dashboard. Name: `grammarfree`. Summary, 85 characters: `Grammar, clarity and tone suggestions from the AI you choose. No account, no server.`
 - Google's guidance for test versions asks for a beta label at the end of the name and a beta notice in the description. The description below has the notice. To label the name, change `name` in `wxt.config.ts` to `grammarfree beta` before the first upload, and change it back for the public release.
+- Keep provider and product names out of the description. The store rejected 0.1.0 for keyword stuffing (Yellow Argon) over a list of AI providers. Name a provider only where the privacy text needs it, and link to https://grammarfree.co/docs/providers for the full list.
 - Visibility is not part of the listing. Set it to Private in the Distribution tab (see [docs/distribution.md](../docs/distribution.md)).
 
 ## Store listing tab
@@ -25,11 +26,11 @@ What it does
 - Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn grammarfree off per site from the toolbar popup.
 
 Your AI, your choice
-Continue with ChatGPT to use your own ChatGPT plan with no API key, or connect Google Gemini (free API key), Chrome's built-in AI, Ollama or LM Studio on your own machine, Anthropic, or any OpenAI-compatible service such as OpenAI, OpenRouter or Groq. Spelling and grammar checks keep working with no AI connected.
+Sign in with your own ChatGPT plan and skip the API key, paste a key from an AI service you already use, or run a model on your own computer. The supported providers are listed at https://grammarfree.co/docs/providers. Spelling and grammar checks keep working with no AI connected.
 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
-- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose and to no one else. With Chrome's built-in AI, Ollama or LM Studio, it stays on your computer.
+- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose and to no one else. With a model that runs on your own computer, it stays there.
 - Your settings, dictionary, API key and ChatGPT sign-in stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
 - No analytics, no tracking, no ads.
 - Password fields, read-only and disabled fields, and fields marked spellcheck="false" are never checked.
