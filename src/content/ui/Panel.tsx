@@ -1,20 +1,17 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { labelForKind } from '../../core/local/map';
-import { PROVIDERS } from '../../core/providers';
-import { CATEGORIES, type ReviewFilter, type Suggestion } from '../../core/types';
+import type { Suggestion } from '../../core/types';
 import { Buddy } from '../../ui/Buddy';
-import { Button, CATEGORY_LABEL, CategoryMark, Proof } from '../../ui/components';
+import { Button, CategoryMark, Proof } from '../../ui/components';
 import {
   accept, acceptAll, addToDictionary, autoFixable, canLearn, closePanel, dismiss, expand, openSettings, reveal, turnOnAi,
-  visibleInPanel,
 } from '../actions';
-import { kindCounts, matchesFilter, moodFor, summarize } from '../mood';
+import { kindCounts, moodFor } from '../mood';
 import { store, type Tab } from '../store';
 import { adapterFor } from '../sites';
 import { HistoryTab } from './HistoryTab';
 import { CheckIcon, Close } from './icons';
-import { InsightsTab, ScoreSummary } from './InsightsTab';
+import { InsightsTab } from './InsightsTab';
 import { PageGoals } from './PageGoals';
 import { RewriteTab } from './RewriteTab';
 
@@ -32,20 +29,6 @@ const TABS: { id: Shown; label: string; hint: string }[] = [
 
 const shownTab = (tab: Tab): Shown => (tab === 'history' ? 'review' : tab === 'goals' ? 'rewrite' : tab);
 
-/** Suggestions with a name of their own in the filter row, after the four kinds. */
-const WRITING_FILTERS: { id: 'fact' | 'ai-tell'; label: string }[] = [
-  { id: 'fact', label: 'Fact check' },
-  { id: 'ai-tell', label: 'Sounds generic' },
-];
-
-/** A suggestion's own label: what Harper calls it, or the AI helper that raised it. */
-export function tagOf(s: Pick<Suggestion, 'kind' | 'lint' | 'name'>): string | undefined {
-  if (s.kind === 'fact') return 'Fact check';
-  if (s.kind === 'ai-tell') return 'Sounds generic';
-  if (s.name) return 'Name?';
-  return s.lint ? labelForKind(s.lint) : undefined;
-}
-
 const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 function selectTab(tab: Tab) {
@@ -53,13 +36,12 @@ function selectTab(tab: Tab) {
   store.update();
 }
 
-/** The header's one line: what there is to look at, or how the check is going. */
+/** The header's one line: how many suggestions there are, or how the check is going. */
 function headline(): string {
   const session = store.session;
   if (!session) return 'Ready when you are';
-  const counts = kindCounts(session.suggestions);
-  const sum = summarize(counts);
-  if (sum) return sum;
+  const n = session.suggestions.length;
+  if (n) return n === 1 ? '1 suggestion' : `${n} suggestions`;
   if (session.busy) return 'Reading what you wrote…';
   if (session.paused) return 'Taking a break on this page';
   return session.text.trim() ? 'All clear, nicely done' : 'Start writing and I’ll look along';
@@ -86,16 +68,12 @@ export function Panel() {
     requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`#gf-tab-${next}`)?.focus());
   };
 
-  const n = session?.suggestions.length ?? 0;
   const mood = session ? moodFor({ paused: session.paused, busy: session.busy, counts: kindCounts(session.suggestions), error: store.aiFailed(), done: store.done }) : 'clear';
   return (
     <aside ref={ref} class="panel" aria-label="Writing assistant">
       <header class="panel-head">
         <Buddy mood={mood} size={30} />
-        <div class="panel-title">
-          <span class="panel-name">grammarfree</span>
-          <p class="panel-summary" aria-live="polite">{headline()}</p>
-        </div>
+        <p class="panel-summary" aria-live="polite">{headline()}</p>
         <button type="button" class="icon-btn" aria-label="Close the writing assistant" onMouseDown={keepFocus} onClick={closePanel}>
           <Close />
         </button>
@@ -114,7 +92,6 @@ export function Panel() {
             onClick={() => selectTab(t.id)}
           >
             {t.label}
-            {t.id === 'review' && n > 0 && <span class="tab-count">{n}</span>}
           </button>
         ))}
       </div>
@@ -126,7 +103,6 @@ export function Panel() {
           </>
         ) : tab === 'review' ? (
           <>
-            <ScoreSummary onMore={() => selectTab('insights')} />
             <ReviewTab />
             <Done open={store.panel.tab === 'history'} />
           </>
@@ -139,7 +115,7 @@ export function Panel() {
           <InsightsTab />
         )}
       </div>
-      {session && <Status />}
+      {session && <Status tab={tab} />}
     </aside>
   );
 }
@@ -151,7 +127,7 @@ function Done({ open }: { open: boolean }) {
   return (
     <details class="fold done" open={open}>
       <summary>
-        Done <span class="filter-n">{n}</span>
+        Done <span class="done-n">{n}</span>
       </summary>
       <HistoryTab />
     </details>
@@ -182,22 +158,10 @@ function ReviewTab() {
       <Empty art={<Buddy mood="clear" size={56} />} title="All clear" body="Everything checked so far reads well. Want a different feel? Try Rewrite for tone or length." />
     );
   }
-  if (store.panel.filter !== 'all' && !all.some((s) => matchesFilter(s, store.panel.filter))) store.panel.filter = 'all';
-  const filter = store.panel.filter;
-  const list = visibleInPanel();
+  const list = all;
   const canEdit = adapterFor()?.id !== 'docs';
   const fixable = canEdit ? autoFixable(all) : [];
-  const chips: { id: Exclude<ReviewFilter, 'all'>; n: number }[] = [
-    ...CATEGORIES.map((c) => ({ id: c as Exclude<ReviewFilter, 'all'>, n: all.filter((s) => matchesFilter(s, c)).length })),
-    ...WRITING_FILTERS.map((f) => ({ id: f.id, n: all.filter((s) => matchesFilter(s, f.id)).length })),
-  ].filter((c) => c.n > 0);
   const expanded = store.panel.expanded === null ? list[0]?.id : store.panel.expanded;
-
-  const setFilter = (f: typeof filter) => {
-    store.panel.filter = f;
-    store.panel.expanded = null;
-    store.update();
-  };
 
   /** Keep keyboard focus in the list after a row goes away: on the row now at the same place. */
   const refocus = (index: number) => {
@@ -238,47 +202,38 @@ function ReviewTab() {
 
   return (
     <>
-      <div class="review-head">
-        {chips.length > 1 && (
-          <div class="filters" role="group" aria-label="Show suggestions by kind">
-            <button type="button" class="filter" aria-pressed={filter === 'all'} onMouseDown={keepFocus} onClick={() => setFilter('all')}>
-              All <span class="filter-n">{all.length}</span>
-            </button>
-            {chips.map(({ id, n }) => (
-              <button type="button" class="filter" aria-pressed={filter === id} data-filter={id} onMouseDown={keepFocus} onClick={() => setFilter(id)}>
-                {id !== 'fact' && id !== 'ai-tell' && <CategoryMark category={id} />}
-                {id === 'fact' ? 'Fact check' : id === 'ai-tell' ? 'Sounds generic' : CATEGORY_LABEL[id]} <span class="filter-n">{n}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {fixable.length >= 2 && (
-          <Button variant="primary" size="sm" onClick={() => acceptAll()}>
-            Fix {fixable.length} mistakes
-          </Button>
-        )}
-      </div>
       {!canEdit && <p class="hint note-docs">Google Docs is read-only here for now, so make these changes in your document.</p>}
       <ul class="rows" ref={listRef} aria-label="Suggestions">
         {list.map((s, i) => (
           <Row key={s.id} s={s} open={s.id === expanded} tabbable={s.id === expanded} text={session.text} onKey={(e) => onKey(e, s, i)} />
         ))}
       </ul>
-      <p class="hint keys foot">
-        {canEdit && <><kbd>Enter</kbd> accept </>} <kbd>Del</kbd> dismiss <kbd>↑</kbd> <kbd>↓</kbd> move <kbd>Esc</kbd> close
-      </p>
+      {fixable.length >= 2 && (
+        <div class="fix-all">
+          <Button variant="quiet" size="sm" onClick={() => acceptAll()}>
+            Fix {fixable.length} spelling and grammar mistakes
+          </Button>
+        </div>
+      )}
     </>
   );
 }
 
+/**
+ * One suggestion: its kind's mark and the change, in place. Opening it adds why, and
+ * every way to act on it. Closed rows keep Accept and Dismiss on hover and focus.
+ */
 function Row(props: { s: Suggestion; open: boolean; tabbable: boolean; text: string; onKey: (e: KeyboardEvent) => void }) {
   const { s, open, text } = props;
   const [primary, ...alts] = s.replacements;
   const canEdit = adapterFor()?.id !== 'docs';
+  const fixes = canEdit && primary !== undefined;
   const mark = (on: boolean) => {
     store.highlight = on ? s.id : store.panel.expanded || null;
     store.update();
   };
+  // A row with no fix already names the problem; one with a fix says why only once opened.
+  const why = s.explanation && s.explanation !== s.title ? s.explanation : primary !== undefined ? s.title : '';
   return (
     <li class="row" data-open={open || undefined} data-kind={s.category} onMouseEnter={() => mark(true)} onMouseLeave={() => mark(false)}>
       <div class="row-main">
@@ -298,82 +253,91 @@ function Row(props: { s: Suggestion; open: boolean; tabbable: boolean; text: str
           onBlur={() => mark(false)}
         >
           <CategoryMark category={s.category} />
-          <span class="row-head">
-            <span class="row-title">{s.title}</span>
-            {tagOf(s) && <span class="row-tag">{tagOf(s)}</span>}
+          <span class="row-text">
+            <Proof inline context={false} text={text} start={s.start} end={s.end} replacement={primary} category={s.category} />
+            {primary === undefined ? <span class="row-title">{s.title}</span> : <span class="gf-visually-hidden">{`, ${s.title}`}</span>}
           </span>
-          <Proof inline context={false} text={text} start={s.start} end={s.end} replacement={primary} category={s.category} />
         </button>
-        <div class="row-acts">
-          {canEdit && primary !== undefined && (
+        {!open && (
+          <div class="row-acts">
+            {fixes && (
+              <button
+                type="button"
+                class="icon-btn row-ok"
+                aria-label={primary ? `Accept: replace with ${primary}` : 'Accept: remove it'}
+                title="Accept"
+                tabIndex={-1}
+                onMouseDown={keepFocus}
+                onClick={() => accept(s.id)}
+              >
+                <CheckIcon />
+              </button>
+            )}
             <button
               type="button"
-              class="icon-btn row-ok"
-              aria-label={primary ? `Accept: replace with ${primary}` : 'Accept: remove it'}
-              title="Accept"
+              class="icon-btn row-no"
+              aria-label="Dismiss"
+              title="Dismiss"
               tabIndex={-1}
               onMouseDown={keepFocus}
-              onClick={() => accept(s.id)}
+              onClick={() => dismiss(s.id)}
             >
-              <CheckIcon />
+              <Close />
             </button>
-          )}
-          <button
-            type="button"
-            class="icon-btn row-no"
-            aria-label="Dismiss"
-            title="Dismiss"
-            tabIndex={-1}
-            onMouseDown={keepFocus}
-            onClick={() => dismiss(s.id)}
-          >
-            <Close />
-          </button>
-        </div>
+          </div>
+        )}
       </div>
       {open && (
         <div class="row-detail">
-          <Proof text={text} start={s.start} end={s.end} replacement={primary} category={s.category} />
-          {s.explanation && <p class="why-text">{s.explanation}</p>}
-          {((canEdit && alts.length > 0) || canLearn(s)) && (
-            <div class="alts">
-              {canEdit && alts.length > 0 && <span>Or use</span>}
-              {canEdit && alts.map((a) => (
-                <Button key={a} variant="quiet" size="sm" class="chip" onClick={() => accept(s.id, a)}>
-                  {a || 'Remove it'}
-                </Button>
-              ))}
+          {(why || canLearn(s)) && (
+            <p class="why-text">
+              {why}
               {canLearn(s) && (
-                <Button variant="ghost" size="sm" onClick={() => void addToDictionary(s.id)}>Add to dictionary</Button>
+                <>
+                  {why && ' '}
+                  <button type="button" class="more" onMouseDown={keepFocus} onClick={() => void addToDictionary(s.id)}>
+                    Add to dictionary
+                  </button>
+                </>
               )}
-            </div>
+            </p>
           )}
+          <div class="row-do">
+            {fixes && (
+              <Button variant="primary" size="sm" aria-label={primary ? `Accept: replace with ${primary}` : 'Accept: remove it'} onClick={() => accept(s.id)}>
+                <CheckIcon size={14} />
+                {primary ? 'Accept' : 'Remove'}
+              </Button>
+            )}
+            {canEdit && alts.map((a) => (
+              <Button key={a} variant="quiet" size="sm" class="chip" aria-label={a ? `Replace with ${a}` : 'Remove it'} onClick={() => accept(s.id, a)}>
+                {a || 'Remove it'}
+              </Button>
+            ))}
+            <Button variant="ghost" size="sm" class="row-dismiss" onClick={() => dismiss(s.id)}>Dismiss</Button>
+          </div>
         </div>
       )}
     </li>
   );
 }
 
-function Status() {
+/** The footer speaks up only when the AI check needs something: turning on, connecting, or a retry. */
+function Status({ tab }: { tab: Shown }) {
   const session = store.session!;
   const ai = session.ai;
-  const label = PROVIDERS[store.settings.provider.kind].label;
   let text: string;
   let action: ComponentChildren = null;
   switch (ai.state) {
     case 'off':
-      text = 'Spelling and grammar are checked on this device. Turn on AI for clarity and tone.';
+      text = 'Turn on AI for wording and tone tips.';
       action = <Button variant="ghost" size="sm" onClick={turnOnAi}>Turn on</Button>;
       break;
     case 'unconfigured':
-      text = 'Want clearer wording and tone tips? Connect an AI provider in settings.';
+      // Rewrite asks for an AI in its own body; saying it twice is noise.
+      if (tab === 'rewrite') return null;
+      text = 'Wording and tone tips need an AI.';
       action = <Button variant="ghost" size="sm" onClick={openSettings}>Connect AI</Button>;
-      break;
-    case 'checking':
-      text = `${label} is reading your text…`;
-      break;
-    case 'done':
-      text = `All checked with ${label}`;
       break;
     case 'error':
       text = ai.message;
@@ -385,7 +349,7 @@ function Status() {
       );
       break;
     default:
-      text = `AI suggestions from ${label}`;
+      return null;
   }
   return (
     <footer class="status" data-state={ai.state} aria-live="polite">

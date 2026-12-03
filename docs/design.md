@@ -232,19 +232,27 @@ until one is, rather than cover a word.
 - **The buddy** is a small sticky note by the field, off its text, whose face
   shows the state: content when clear, busy with its pad while checking, curious
   when there are suggestions, surprised when there are mistakes, asleep when
-  paused. A small tag shows the count in the most pressing kind's colour.
-  Hovering peels it into a pill with the count per kind; clicking opens the
-  assistant.
+  paused. A small tag pinned to its top-right corner shows the count in the
+  most pressing kind's colour; clicking opens the assistant. It is sized to
+  the field: 22px by a single line, 28px by a short box, 34px by a roomy one,
+  as on the site's demo.
 - **The assistant panel** floats at the right edge of the window, over the
   page rather than pushing it aside, with three tabs: Review, Rewrite and
-  Insights. Review opens with the score folded into a disclosure, then the
-  suggestions; rows carry accept and dismiss buttons on the row itself, Enter
-  accepts and Delete dismisses the focused row. A Done fold at its foot lists
+  Insights. The header says how many suggestions there are, and nothing else.
+  Review is a plain list: each row is the kind's mark and the change in
+  place, with Accept and Dismiss showing on hover or focus. Opening a row adds
+  why (with an Add to dictionary link for a word it can learn), then Accept,
+  the other fixes and Dismiss. Enter
+  accepts and Delete dismisses the focused row. "Fix N spelling and grammar
+  mistakes" sits under the list when two or more have one clear fix. The
+  footer appears only when the AI check needs something (turning on,
+  connecting, a retry), and not on Rewrite, which asks for an AI itself. The score lives in Insights. A Done fold at its foot lists
   every change made on the page (fixes, rewrites, synonyms, dismissals) with
   Undo or Restore. A failed check says why and offers Try again. Rewrite has a
   style picker and one primary button that rewrites in that style, and a fold
   with this page's goals; the goals for every page are in settings, one link
-  away. Insights shows how the piece reads.
+  away. Insights shows the score, length, reading and speaking time, and
+  readability; tone joins them once an AI is connected.
 - **Hiding the buddy** (settings or popup) removes it from every field.
   Underlines, cards and the shortcuts still work.
 

@@ -238,13 +238,6 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 .card-actions .fake-btn.ghost { margin-left: auto; }
 .card-reason { margin: 10px 4px 0 0; text-wrap: pretty; }
 
-/* The buddy peeled into a pill: the count for each kind. */
-.gf-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 14px 5px 6px; border-radius: var(--gf-r-pill);
-  background: var(--gf-paper); box-shadow: var(--gf-shadow); font: 650 var(--gf-fs-sm)/1 var(--gf-ui); color: var(--gf-ink); font-variant-numeric: tabular-nums; }
-.gf-pill .gf-buddy { width: 28px; height: 28px; }
-.pill-count { display: inline-flex; align-items: center; gap: 6px; }
-.pill-count .gf-mark { width: 16px; }
-.pill-clear { color: var(--gf-graphite); font-weight: 600; }
 
 
 /* ---- Home: calm, airy editorial hero -------------------------------------------------- */
@@ -308,7 +301,7 @@ mark.mk[data-active] { background: color-mix(in srgb, var(--c) var(--wash-open),
 
 /* Once grammarfree itself is running on the page, the preview chrome steps aside cleanly with zero layout jump. */
 .demo[data-live] mark.mk { background: none; }
-.demo[data-live] mark.mk::after, .demo[data-live] .demo-card, .demo[data-live] .field-buddy, .demo[data-live] [data-demo-pill] { display: none; }
+.demo[data-live] mark.mk::after, .demo[data-live] .demo-card, .demo[data-live] .field-buddy { display: none; }
 .demo[data-live] .demo-hint .when-live { display: inline; }
 .demo[data-live] .demo-hint .when-picture { display: none; }
 mark.mk[data-done] { background: none; white-space: normal; }
@@ -751,7 +744,7 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
   .gf-mark, mark.mk::after, .gf-proof mark.flag::after, .kind-stroke,
   .nav a[aria-current]::after, .docs-nav a[aria-current]::after, .pm-tabs .on::after, .points li::before { forced-color-adjust: none; background: CanvasText; }
   /* The buddy is a picture with its own contrast: yellow paper, dark ink. */
-  .gf-card, .gf-pill, .panel-mock, .buddy-tag { border: 1px solid CanvasText; }
+  .gf-card, .panel-mock, .buddy-tag { border: 1px solid CanvasText; }
   mark.mk[data-active] { outline: 1px solid CanvasText; }
   .demo-sheet:focus-within { outline: 2px solid Highlight; }
   .gf-proof ins { text-decoration: underline 2px; }

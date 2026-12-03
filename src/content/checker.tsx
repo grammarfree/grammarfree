@@ -13,7 +13,7 @@ import {
   deepActiveElement, fieldFor, fieldVisible, forceCheckable, selectionIn, spanRects, suppressSpellcheck, textInk, visibleBox, type Field, type Ink,
 } from './geometry';
 import {
-  type Box, type BuddyKind, issueBadgeWidth, buddySpot, inkPad, intersects, MAX_PROBED_RECTS, MAX_PROBES, pointVisible, samplePoints, UNDERLINE_DROP,
+  type Box, type BuddyKind, buddySpot, inkPad, intersects, MAX_PROBED_RECTS, MAX_PROBES, pointVisible, samplePoints, UNDERLINE_DROP,
   visibleParts,
 } from './layout';
 import { FieldSession } from './session';
@@ -368,7 +368,9 @@ function wordsIn(t: Element, b: Box, range: Range): boolean {
  * words written straight into a container the field shares with them.
  */
 function placeBuddy(el: Field, box: Box, lines: Box[] | null, caret: Ink['caret']) {
-  const size = box.bottom - box.top < 48 ? 22 : 24;
+  // Sized to the field: a single line keeps it small, a roomy field gets the full-size buddy.
+  const h = box.bottom - box.top;
+  const size = h < 48 ? 22 : h < 120 ? 28 : 34;
   const em = parseFloat(getComputedStyle(el).fontSize) || 16;
   const pad = inkPad(em);
   // Too much text to measure: take the whole field as written on.
@@ -437,7 +439,7 @@ function placeBuddy(el: Field, box: Box, lines: Box[] | null, caret: Ink['caret'
   const frame = el.getBoundingClientRect();
   const count = store.session?.suggestions.length ?? 0;
   const spot = buddySpot(box, size, {
-    badgeWidth: issueBadgeWidth(count),
+    tagged: count > 0,
     ink, pad, prev: store.buddy?.kind, frame, viewport: { w: innerWidth, h: innerHeight }, blocked,
   });
   return spot && { ...spot, size };

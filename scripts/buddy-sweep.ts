@@ -674,8 +674,9 @@ async function ext(base: string) {
     await page.waitForTimeout(650);
     const badge = await page.locator('grammarfree-ui .corner .tag').boundingBox();
     const paper = await buddy.boundingBox();
-    const separate = badge && paper && badge.x + badge.width <= paper.x;
-    check('ideas-badge', 'extension on /try', separate ? [] : ['count overlaps the buddy'], 'offline Ideas mood with count');
+    // The count is pinned to the paper's top-right corner, as on the site's demo: over the corner, not beside it.
+    const pinned = badge && paper && badge.y < paper.y && badge.x + badge.width > paper.x + paper.width && badge.x < paper.x + paper.width && badge.y + badge.height > paper.y;
+    check('ideas-badge', 'extension on /try', pinned ? [] : ['count is not pinned to the top-right corner'], 'offline Ideas mood with count');
     await page.screenshot({ path: join(out2, 'ideas-badge.png'), clip: await clipOf(page, 'grammarfree-ui .corner svg.gf-buddy', 1.4) });
     say(`  ext: filmed the corner buddy at ${size?.width} px (${relative(root, dir)})`);
   } finally {

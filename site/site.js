@@ -374,7 +374,6 @@ function setUpDemo(demo) {
   const resetBtn = demo.querySelector('[data-demo-reset]');
   const tag = demo.querySelector('[data-demo-tag]');
   const fieldBuddy = demo.querySelector('.field-buddy');
-  const pill = document.querySelector('[data-demo-pill]');
 
   let marks = [];
   let selected = null;
@@ -458,19 +457,6 @@ function setUpDemo(demo) {
       tag.textContent = String(total);
       if (top) tag.dataset.kind = top;
     }
-    if (pill) {
-      const parts = [];
-      for (const item of pill.querySelectorAll('[data-pill]')) {
-        const n = counts[item.dataset.pill] ?? 0;
-        item.hidden = n === 0;
-        const number = item.querySelector('[data-n]');
-        if (number) number.textContent = String(n);
-        if (n) parts.push(`${n} ${item.dataset.pill}`);
-      }
-      const clear = pill.querySelector('[data-pill-clear]');
-      if (clear) clear.hidden = total > 0;
-      pill.setAttribute('aria-label', parts.length ? listOf(parts) : 'Nothing to fix');
-    }
     const mood = counts.correctness ? 'surprised' : total ? 'curious' : 'clear';
     for (const buddy of document.querySelectorAll('[data-demo-buddy]')) buddy.dataset.mood = mood;
   }
@@ -545,10 +531,6 @@ function setUpDemo(demo) {
   }
   observer.observe(document.documentElement, { childList: true });
   checkLive();
-}
-
-function listOf(parts) {
-  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 // Progressive enhancement: navigation stays visible if JavaScript is unavailable.
