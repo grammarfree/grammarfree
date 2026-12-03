@@ -164,6 +164,20 @@ function setUpTryInteractive(notice) {
     const count = document.querySelector(`[data-count-for="${el.id}"]`);
     if (count) updateCount(count);
   };
+  // Like the extension: a text field gets the fix typed in, so ⌘Z / Ctrl+Z takes it back.
+  const applyFix = (el, original, fix) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const at = el.value.indexOf(original);
+      if (at < 0) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(at, at + original.length);
+      if (!document.execCommand('insertText', false, fix)) writeVal(el, el.value.replace(original, fix));
+      const count = document.querySelector(`[data-count-for="${el.id}"]`);
+      if (count) updateCount(count);
+    } else {
+      writeVal(el, readVal(el).replace(original, fix));
+    }
+  };
 
   function closePopover() {
     openFieldId = null;
@@ -228,14 +242,7 @@ function setUpTryInteractive(notice) {
         acceptBtn.className = 'btn btn-primary btn-sm';
         acceptBtn.textContent = 'Accept';
         acceptBtn.addEventListener('click', () => {
-          const before = readVal(field);
-          if (before.includes(item.original)) {
-            writeVal(field, before.replace(item.original, item.fix));
-            showUndoToast(`Changed to “${item.fix}”`, () => {
-              writeVal(field, before);
-              renderTriggers();
-            });
-          }
+          if (readVal(field).includes(item.original)) applyFix(field, item.original, item.fix);
           renderTriggers();
           if (activeFor(fieldId).length) openPopover(anchor, fieldId);
           else closePopover();

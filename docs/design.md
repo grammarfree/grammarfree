@@ -222,8 +222,10 @@ until one is, rather than cover a word.
   ```
 
   Pointing at an alternative shows it in the sentence before it is picked.
-  Accepting turns the card into a small "Changed to library  Undo" pill for a
-  few seconds. Escape closes the card. The card's menu (⋯) adds to the
+  Accepting closes the card and leaves no message: the change is the
+  confirmation, and ⌘Z / Ctrl+Z takes it back because the fix went in through
+  the editor. Dismissing leaves a small "Dismissed  Undo" pill for a few
+  seconds, since the editor's undo can't bring a suggestion back. Escape closes the card. The card's menu (⋯) adds to the
   dictionary, opens the assistant, dismisses every suggestion like this one,
   hides the kind on this page, or reports the suggestion as wrong. Selecting a word that isn't flagged opens
   the selection toolbar (synonyms first for a single word).

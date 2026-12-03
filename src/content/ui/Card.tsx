@@ -383,7 +383,7 @@ export function Card({ id }: { id: string }) {
   );
 }
 
-/** What's left where a card was: "Changed to library" with Undo, for a few seconds. */
+/** What's left where a card was after a dismissal ("Dismissed" with Undo) or a failed action, for a few seconds. */
 export function PillNote() {
   const p = store.pill!;
   const [ref, size] = useSize({ w: 200, h: 34 });
