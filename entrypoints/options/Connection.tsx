@@ -473,6 +473,18 @@ export function Connection({ settings, update }: { settings: Settings; update: (
           </div>
         </div>
       </section>
+
+      <section class="supported" aria-labelledby={`${uid}-supported`}>
+        <h3 id={`${uid}-supported`}>Supported providers</h3>
+        <ul>
+          {ALL_PROVIDERS.map((p) => (
+            <li key={p.kind}><strong>{p.name}</strong>: {p.short}</li>
+          ))}
+        </ul>
+        <p class="desc">
+          Setup steps for each: <a href="https://grammarfree.co/docs/providers" target="_blank" rel="noreferrer">grammarfree.co/docs/providers</a>
+        </p>
+      </section>
     </>
   );
 }
