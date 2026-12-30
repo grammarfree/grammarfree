@@ -41,8 +41,10 @@ export const SETTLE = 0.2;
  * least one frame in which nothing of the pad shows, so taking it away (or putting it back) changes no pixel.
  */
 const TUCKED = 0.8;
-/** How far through the face's beat its eyes are shut; the face itself goes between here and `TUCKED`. */
-const SHUT = 0.4;
+/** Seconds the note takes to turn over. */
+const FLIP = 0.36;
+/** How far over the note is when a fold on its back may start, and when one on its front may. */
+const REACH = { back: 0.72, front: 0.2 } as const;
 
 export interface PoseContext {
   /** Seconds since the mood began. */
@@ -56,8 +58,8 @@ export interface PoseContext {
 /**
  * The shape the paper takes for a mood. Everyday moods keep it a soft note with its
  * face on: content, a mistake and checking stay flat (the face does the talking),
- * ideas turn a corner up, asleep folds into a standing card and an error flops a
- * corner down. Done folds a paper plane for a few seconds, a sculpture with no face
+ * asleep pulls the bottom of the note up like a blanket and an error lets a corner
+ * flop. Done folds a paper plane for a few seconds, a sculpture with no face
  * that unfolds back into the note; the all-clear opens a fan briefly. Held still,
  * done and the cheer stay flat.
  */
@@ -69,7 +71,7 @@ export function poseFor(mood: Mood, { since = Infinity, cheering = false, reduce
     case 'curious':
       return 'flat'; // Ideas: face on flat note, thought cloud does the talking
     case 'asleep':
-      return 'half';
+      return 'tucked';
     case 'error':
       return 'droop';
     case 'done':
@@ -135,6 +137,8 @@ export interface Pose extends Omit<Look, 'by'> {
   paper: PaperState;
   /** How much the printed face shows: all of it on the note and the folds that keep it, none on a fold with no face. */
   face: number;
+  /** How far the paper is swung about its upright middle, in degrees: the note turns over to be folded from its back. */
+  turn: number;
   /** How soft the paper is right now: bow (middle sags), curl (top-right lifts), sag (right edge hangs). */
   flex: { bow: number; curl: number; sag: number };
   /**
@@ -199,9 +203,9 @@ export class BuddyMotion {
   private leanPitch = new Spring(0, 10, 0.65);
   private leanZ = new Spring(0, 16, 0.5);
   private aim: { x: number; y: number } | null = null;
-  /** The hand-off beats, 0 to 1: how far the pad has tucked under a taut note, and how far the face has been put away. */
+  /** The hand-off beats, 0 to 1: how far the pad has tucked under a taut note, and how far the note has turned over. */
   private tuck = 0;
-  private veil = 0;
+  private over = 0;
   /** How far the magnifier is held up, 0 to 1. It eases, so it is never snapped in or out. */
   private reading = 0;
   private random: ReturnType<typeof rng>;
@@ -239,18 +243,18 @@ export class BuddyMotion {
     this.fold = new FoldPlayer(goal);
     this.fold.onSettle = (dir) => this.land(dir);
     if (intro && !reduced) {
-      // It arrives folded in half and opens out to face you.
+      // It arrives folded up and opens out to face you.
       this.scale.x = 0.6;
       this.shot = { name: 'unfold', t: 0 };
-      if (goal !== 'half') {
-        this.fold.from('half', 0.85);
+      if (goal !== 'tucked') {
+        this.fold.from('tucked', 0.85);
         this.fold.set(goal);
-      } else this.fold.from('half', 0);
+      } else this.fold.from('tucked', 0);
     }
-    [this.tuck, this.veil] = this.handoff();
+    [this.tuck, this.over] = this.handoff();
     this.pose = {
       ...LOOKS[mood], x: 0, y: 0, sx: 1, gx: 0, gy: 0, yaw: 0, pitch: 0, z: 0, blink: 0,
-      paper: { name: goal, angles: [], amount: 0 }, face: 1, flex: { bow: 0, curl: 0, sag: 0 }, pad: 1, tuck: 0, fan: 0, riffle: 0,
+      paper: { name: goal, angles: [], amount: 0 }, face: 1, turn: 0, flex: { bow: 0, curl: 0, sag: 0 }, pad: 1, tuck: 0, fan: 0, riffle: 0,
       think: 0, pena: 0, pen: 0, ink: 0, mark: 'jot', spark: 0, time: 0,
     };
     this.resetIdle();
@@ -378,11 +382,10 @@ export class BuddyMotion {
 
   /**
    * Where the two hand-off beats are heading, each 0 or 1: the pad tucked under the note (for a fold that leaves the
-   * pad) and the face put away (for a fold that has none). While the sheet is folded, the fold it is in decides.
-   * Once it lies flat, the fold it is heading for does: so the fold before finishes with its own face on, and a
-   * sheet coming back from a crane to a fold that sits on the pad gets its pad back before that fold starts.
+   * pad) and the note turned over (a fold with no face is made from the note's back). While the sheet is folded, the
+   * fold it is in decides. Once it lies flat, the fold it is heading for does.
    */
-  private handoff(): [tuck: number, veil: number] {
+  private handoff(): [tuck: number, over: number] {
     const fold = this.fold;
     const flat = fold.clock.every((c) => c <= 0);
     const def: PoseDef = poseDef(flat ? fold.goal : fold.current);
@@ -390,28 +393,27 @@ export class BuddyMotion {
   }
 
   /**
-   * Move the hand-off beats on by `dt` and say whether the sheet may be recut. A beat runs on time, not frames, except
-   * that it stops once at `TUCKED` on its way up: however slow the frames, one of them shows the pad fully tucked (or
-   * the face fully gone) before the next takes it away. On the way back a beat starts from that point: the stretch
-   * above it looks the same and would only be a wait.
+   * Move the hand-off beats on by `dt` and say what the sheet must wait for. Leaving, the pad squares up first and then
+   * the note turns over; coming back, the note turns first and then gets its pad. The note is recut only as it passes
+   * edge-on, where neither side shows, and it stops there once however slow the frames, as it does at `TUCKED`: one
+   * frame always shows the pad fully hidden before the next takes it away.
    */
   private beat(dt: number) {
-    const [tuck, veil] = this.handoff();
-    const towards = (x: number, to: number) => {
-      if (to > x) return Math.min(to, x + dt / GATHER, x < TUCKED ? TUCKED : 1);
-      if (to < x) return x > TUCKED ? TUCKED : Math.max(to, x - dt / SETTLE);
-      return x;
-    };
-    const tucked = this.tuck >= 1;
-    this.tuck = towards(this.tuck, tuck);
-    this.veil = towards(this.veil, veil);
+    const [tuck, over] = this.handoff();
     const next: PoseDef = poseDef(this.fold.goal);
-    this.fold.hold =
-      // Leaving the pad: not until it is squared up under the note. No face: not until the face is put away.
-      (next.pad < 1 && this.tuck < 1) ||
-      (!!next.faceless && this.veil < 1) ||
-      // Back onto the pad: not in the frame the pad is put back, so that frame is still a flat sheet covering it.
-      (next.pad >= 1 && tucked);
+    const now: PoseDef = poseDef(this.fold.current);
+    const tucked = this.tuck >= 1;
+    if (tuck > this.tuck) this.tuck = Math.min(1, this.tuck + dt / GATHER, this.tuck < TUCKED ? TUCKED : 1);
+    else if (tuck < this.tuck && this.over <= 0) this.tuck = tucked ? TUCKED : Math.max(0, this.tuck - dt / SETTLE);
+    if (over > this.over && (this.tuck >= 1 || tuck < 1)) this.over = Math.min(1, this.over + dt / FLIP, this.over < 0.5 ? 0.5 : 1);
+    else if (over < this.over) this.over = Math.max(0, this.over - dt / FLIP, this.over > 0.5 ? 0.5 : 0);
+    const leaving = next.pad < 1 && this.tuck < 1;
+    // Only a note turned edge-on can become the other side of itself.
+    const turning = !!next.faceless !== !!now.faceless && this.over !== 0.5;
+    this.fold.hold = {
+      recut: leaving || turning,
+      start: leaving || (next.pad >= 1 && this.tuck >= 1) || (next.faceless ? this.over < REACH.back : this.over > REACH.front),
+    };
   }
 
   /** A fold landed: the paper wobbles and settles. */
@@ -466,12 +468,12 @@ export class BuddyMotion {
     const amount = fold.amount();
     p.paper = { name: fold.current, angles: fold.angles(), amount };
     // Held still or scrubbed, there are no beats: the sheet is simply in the state its fold needs.
-    if (reduced || (this.pinned && this.scrubbed !== null)) [this.tuck, this.veil] = this.handoff();
-    // The face is put away before a fold with none begins and brought back after its last fold has opened: the eyes
-    // shut first, then the face goes, and on the way back it is there before they open. It is never on a moving panel
-    // of a model that has no place for it.
-    const veil = this.veil;
-    p.face = def.faceless ? 0 : 1 - clamp((veil - SHUT) / (TUCKED - SHUT), 0, 1);
+    if (reduced || (this.pinned && this.scrubbed !== null)) [this.tuck, this.over] = this.handoff();
+    // The face is printed on the note's front. A fold with none is made from its back, so the note turns over to it and
+    // the face goes round with the paper; nothing fades.
+    p.face = def.faceless ? 0 : 1;
+    const swung = ease(EASE.smooth, this.over);
+    p.turn = def.faceless ? (swung - 1) * 180 : swung * 180;
     // The pad is paper too: it squares up under the note and is taken away only while the note covers all of it.
     p.tuck = ease(EASE.smooth, clamp(this.tuck / TUCKED, 0, 1));
     p.pad = this.tuck >= 1 ? 0 : 1;
@@ -486,12 +488,14 @@ export class BuddyMotion {
     const thud = this.thud.x;
 
     p.x = b.x + flying * Math.sin(this.time * 1.3) * 0.5;
-    p.y = sp.by.x + b.y + flying * Math.sin(this.time * 2.2) * 0.6;
+    // Turning over, it lifts off the page a little.
+    const hop = Math.sin(Math.PI * swung) * 0.9;
+    p.y = sp.by.x + b.y - hop + flying * Math.sin(this.time * 2.2) * 0.6;
     p.rot = p.rot + b.rot + sway + this.wobble.x + flying * Math.sin(this.time * 1.7) * 3;
     // Soft paper: it settles into the mood's shape, breathes a little and ripples when something lands.
     // Held still it keeps the mood's flex but without the breathing/wobble animation.
     // Gathered for a fold that leaves the pad, it is taut: a flat square, which is what the fold is cut from.
-    const softBase = clamp(1 - amount * 3, 0, 1) * (1 - p.tuck) ** 2;
+    const softBase = (def.faceless ? 0 : 1) * (1 - p.tuck) ** 2;
     const soft = softBase * live;
     const flex = FLEX[this.mood];
     p.flex = {
@@ -503,7 +507,7 @@ export class BuddyMotion {
     p.sx = (1 + b.sx - breath * 0.5 - thud * 0.6) * grow * (1 + 0.08 * squeeze);
 
     // A blink squashes the eyes flat; eyes already shut (arches) don't blink.
-    const shut = Math.max(this.blinkT >= 0 ? sample(BLINK, this.blinkT) : 0, reduced ? 0 : clamp(veil / SHUT, 0, 1));
+    const shut = this.blinkT >= 0 ? sample(BLINK, this.blinkT) : 0;
     const upright = clamp(1 - Math.max(p.cl, p.cr, p.lbl / 1.1), 0, 1);
     p.blink = clamp(shut * upright + b.lid * 0.7, -0.5, 1);
     // A lifted brow reads as a wider eye.
@@ -592,7 +596,7 @@ export class BuddyMotion {
       // Start the reaction once its subject is visible. Launch belongs to the finished plane.
       const ready = this.shot.name === 'launch'
         ? this.calm || (!!poseDef(this.fold.current).flies && this.fold.resting)
-        : this.shot.name === 'cheer' || this.mood === 'done' || this.veil <= SHUT;
+        : this.shot.name === 'cheer' || this.mood === 'done' || this.over <= REACH.front;
       if (ready) this.shot.t += dt;
       if (this.shot.t >= CLIPS[this.shot.name].dur) {
         this.shot = null;

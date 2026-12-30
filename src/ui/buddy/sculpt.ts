@@ -11,7 +11,7 @@
   Nothing here touches the DOM.
 */
 
-import { doubleArea, about, apply, euler, SHEET, EYE, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
+import { doubleArea, about, apply, compose, euler, SHEET, EYE, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
 import { clamp, ease, EASE, lerp, settle, type Ease } from './motion';
 import { n2 as r2 } from './format';
@@ -626,11 +626,12 @@ export function viewAt(b: BuiltSculpt, progress: readonly number[]): ViewTurn {
 }
 
 /** Every panel with its steps applied, back to front. */
-export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth = true): SculptPiece[] {
+export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth = true, turned = 0): SculptPiece[] {
   const frac = fractions(b, progress);
   const pos = positions(b, progress, frac);
   const lifts = liftsAt(b, progress, frac);
-  const view = euler(viewAt(b, progress), 12, 12);
+  const stood = euler(viewAt(b, progress), 12, 12);
+  const view = turned ? compose(about([12, 12, 0], [12, 13, 0], turned), stood) : stood;
   const normals = b.panels.map((loop) => normal(loop.map((v) => pos[v]!)));
   const creases = creasesAt(b, progress);
   const ink = Math.max(0, ...b.edges.flatMap((row, i) => row.map((edge, e) => (edge.other < 0 ? 0 : creases[i]![e]!))));

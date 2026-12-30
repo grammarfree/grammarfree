@@ -49,6 +49,8 @@ export type Ease = readonly [x1: number, y1: number, x2: number, y2: number];
 export const EASE = {
   fold: [0.3, 1.35, 0.55, 1],
   smooth: [0.42, 0, 0.58, 1],
+  /** Paper carried over by a hand and let go: it leaves softly, runs a touch past and drifts back. */
+  curl: [0.36, 0, 0.3, 1.12],
   out: [0.2, 0.8, 0.2, 1],
   in: [0.55, 0, 0.85, 0.4],
   /** Leaves fast and overshoots its target before settling. */
