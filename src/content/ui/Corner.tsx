@@ -62,6 +62,7 @@ export function Corner() {
   const state =
     total > 0 ? `${summarize(counts)}.` :
     mood === 'checking' ? 'Checking your writing.' :
+    mood === 'asleep' && s.foreign ? 'On-device checks only know English.' :
     mood === 'asleep' ? 'Checking is paused here.' :
     mood === 'error' ? (s.ai.state === 'error' ? 'The AI check failed.' : 'The AI request failed.') :
     mood === 'done' ? 'Rewrite applied.' :

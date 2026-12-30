@@ -56,6 +56,10 @@ describe('prompts', () => {
     expect(p).toContain('Kubernetes');
   });
 
+  it('asks for other languages to be checked in their own language, not translated', () => {
+    expect(checkSystemPrompt(DEFAULT_SETTINGS, DEFAULT_SETTINGS.goals)).toMatch(/own language's rules.*never translate/);
+  });
+
   it('extracts JSON from chatter and cleans rewrites', () => {
     expect(extractJson('Sure! {"a":1} hope that helps')).toEqual({ a: 1 });
     expect(cleanRewrite('```\n"Hello there."\n```')).toBe('Hello there.');

@@ -157,7 +157,7 @@ async function reloadSettings() {
 
 function syncSpellcheckSuppression(el: Field) {
   const s = store.settings;
-  const active = siteOn(s) && s.suppressNativeSpellcheck && (s.localChecks || (s.aiChecks && isConfigured(s)));
+  const active = siteOn(s) && s.suppressNativeSpellcheck && ((s.localChecks && !store.session?.foreign) || (s.aiChecks && isConfigured(s)));
   suppressSpellcheck(el, active);
 }
 
@@ -247,7 +247,10 @@ function activate(el: Field) {
     sessions.set(el, (session = new FieldSession(el)));
     const made = session;
     made.onMarks = () => {
-      if (store.session === made) caretCard.marksChanged();
+      if (store.session !== made) return;
+      // Chrome's own spellcheck comes back for a language only it can read.
+      syncSpellcheckSuppression(el);
+      caretCard.marksChanged();
     };
   }
   store.session = session;
