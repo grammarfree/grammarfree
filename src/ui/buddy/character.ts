@@ -41,6 +41,10 @@ export const SETTLE = 0.2;
  * least one frame in which nothing of the pad shows, so taking it away (or putting it back) changes no pixel.
  */
 const TUCKED = 0.8;
+/** Seconds to a breath, and how much of its angle a folded flap gives with one. */
+const BREATH = { awake: 3.6, asleep: 4.2 };
+const LIFT = 0.022;
+
 /** Seconds the note takes to turn over. */
 const FLIP = 0.36;
 /** How far over the note is when a fold on its back may start, and when one on its front may. */
@@ -297,7 +301,9 @@ export class BuddyMotion {
     this.rest = this.random.between(1.4, 2.6);
     // Everything fixed is a small celebration; nothing found is only relief.
     const fixed = next === 'clear' && (prev === 'curious' || prev === 'surprised');
-    this.shot = { name: prev === 'asleep' ? 'wake' : fixed ? 'cheer' : ENTER[next], t: 0 };
+    // A calm buddy folds no plane, so it has nothing to launch: it only cheers.
+    const enter = this.calm && next === 'done' ? 'cheer' : ENTER[next];
+    this.shot = { name: prev === 'asleep' ? 'wake' : fixed ? 'cheer' : enter, t: 0 };
     if (next === 'asleep') this.blinkT = -1;
   }
 
@@ -432,7 +438,9 @@ export class BuddyMotion {
 
   /** Blend from wherever the clips are now, so a change of plan never jumps. */
   private bridge() {
-    this.bridgeFrom = { ...this.combined };
+    // A looping plane has turned past upright: blend from the same angle the short way round.
+    const rot = this.combined.rot;
+    this.bridgeFrom = { ...this.combined, rot: rot - 360 * Math.round(rot / 360) };
     this.bridgeT = 0;
   }
 
@@ -466,7 +474,13 @@ export class BuddyMotion {
     const fold = this.fold;
     const def: PoseDef = poseDef(fold.current);
     const amount = fold.amount();
-    p.paper = { name: fold.current, angles: fold.angles(), amount };
+    const angles = fold.angles();
+    // A flap is held up by nothing but its crease, so it lifts and sinks a little with each breath.
+    if (!reduced && !def.faceless && amount > 0) {
+      const lift = 1 - LIFT * (1 + Math.sin((this.time * Math.PI * 2) / BREATH[this.mood === 'asleep' ? 'asleep' : 'awake'] - 0.5));
+      for (let i = 0; i < angles.length; i++) angles[i]! *= lift;
+    }
+    p.paper = { name: fold.current, angles, amount };
     // Held still or scrubbed, there are no beats: the sheet is simply in the state its fold needs.
     if (reduced || (this.pinned && this.scrubbed !== null)) [this.tuck, this.over] = this.handoff();
     // The face is printed on the note's front. A fold with none is made from its back, so the note turns over to it and
@@ -481,7 +495,7 @@ export class BuddyMotion {
     const live = reduced ? 0 : 1;
     const asleep = this.mood === 'asleep';
     const flying = def.flies ? amount * live : 0;
-    const breath = live * Math.sin((this.time * Math.PI * 2) / (asleep ? 4.2 : 3.6)) * (asleep ? 0.022 : this.mood === 'surprised' ? 0.006 : 0.012);
+    const breath = live * Math.sin((this.time * Math.PI * 2) / BREATH[asleep ? 'asleep' : 'awake']) * (asleep ? 0.022 : this.mood === 'surprised' ? 0.006 : 0.012);
     const sway = asleep ? 0 : live * Math.sin(this.time * 0.9) * 0.35;
     const grow = this.scale.x;
     const squeeze = this.press.x;
@@ -595,7 +609,7 @@ export class BuddyMotion {
     if (this.shot) {
       // Start the reaction once its subject is visible. Launch belongs to the finished plane.
       const ready = this.shot.name === 'launch'
-        ? this.calm || (!!poseDef(this.fold.current).flies && this.fold.resting)
+        ? !!poseDef(this.fold.current).flies && this.fold.resting
         : this.shot.name === 'cheer' || this.mood === 'done' || this.over <= REACH.front;
       if (ready) this.shot.t += dt;
       if (this.shot.t >= CLIPS[this.shot.name].dur) {

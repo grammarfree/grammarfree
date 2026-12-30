@@ -16,7 +16,7 @@ export const MODELS = {
   // Tucked in: the bottom of the note folds up over it like a blanket, under the shut eyes, and the pad shows below as the bed.
   tucked: {
     label: 'Tucked in',
-    creases: [{ from: [0, 0.7], to: [1, 0.7], toward: [0.5, 1], angle: 170, roll: 0.45 }],
+    creases: [{ from: [0, 0.76], to: [1, 0.76], toward: [0.5, 1], angle: 170, roll: 0.45 }],
     view: { rx: 0, ry: 0, rz: 0, x: 0, y: 1, s: 1 },
     pad: 1,
     pace: 0.8,

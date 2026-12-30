@@ -21,12 +21,13 @@ export const MOUTH = `fill:${INK};stroke:${INK};stroke-width:1.05;stroke-linecap
 export const LEAF_STROKE = String(HALO.width);
 /** A creased edge drawn over it: thin and solid, so it stays crisp and even instead of blotching where edges meet. */
 export const SEAM_STROKE = '0.1';
-export const MAGNIFIER_LENS = `fill:none;stroke:${INK};stroke-width:${MAGNIFIER.lens.width}`;
+/** Clear glass: only a little light on it, so the eye behind stays sharp. */
+export const MAGNIFIER_LENS = `fill:rgb(255 255 255 / 0.12);stroke:${INK};stroke-width:${MAGNIFIER.lens.width}`;
 export const MAGNIFIER_HANDLE = `fill:none;stroke:${INK};stroke-width:${MAGNIFIER.handleWidth};stroke-linecap:round`;
-export const MAGNIFIER_SHINE = `fill:none;stroke:#fff;stroke-width:0.35;stroke-linecap:round;opacity:0.6`;
-/** Style for a single idea doodle with its own color. */
-export const ideaDoodleStyle = (color: string, fill: boolean) =>
-  `fill:${fill ? color : 'none'};stroke:${color};stroke-width:${THOUGHT_DOODLES.strokeWidth};stroke-linecap:round;stroke-linejoin:round`;
+export const MAGNIFIER_SHINE = `fill:none;stroke:#fff;stroke-width:0.45;stroke-linecap:round;opacity:0.9`;
+/** An idea's cut-out: its paper, outlined in ink. */
+export const ideaDoodleStyle = (color: string) =>
+  `fill:${color};stroke:${INK};stroke-width:${THOUGHT_DOODLES.strokeWidth};stroke-linecap:round;stroke-linejoin:round`;
 export const LEAF = `fill:${PAPER};stroke:${HALO.stroke}`;
 export const sheet = (k: number, pad: 'a' | 'b') => `fill:color-mix(in srgb, var(--gf-sticky-pad-${pad}, ${PAPER}) ${k}%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round`;
 
@@ -75,10 +76,7 @@ export function stillBuddy(mood: Mood, id: string, extra = '', pose: PoseName | 
     props.push(`<g transform="${f['magnifier:transform']}" opacity="${fade(f['magnifier:opacity']) ?? 1}">${lens}${handle}${shine}</g>`);
   }
   if (shown(f['ideas:opacity'])) {
-    const doodles = THOUGHT_DOODLES.positions.map((_, i) => {
-      const doodle = THOUGHT_DOODLES.doodles[i % THOUGHT_DOODLES.doodles.length]!;
-      return `<g transform="${f[`idea${i}:transform`]}">${tag('path', { d: doodle.d, style: ideaDoodleStyle(doodle.color, doodle.fill) })}</g>`;
-    }).join('');
+    const doodles = THOUGHT_DOODLES.doodles.map((doodle, i) => `<g transform="${f[`idea${i}:transform`]}">${tag('path', { d: doodle.d, style: ideaDoodleStyle(doodle.color) })}</g>`).join('');
     props.push(`<g opacity="${fade(f['ideas:opacity']) ?? 1}">${doodles}</g>`);
   }
 

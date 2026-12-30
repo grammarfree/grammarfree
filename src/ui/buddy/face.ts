@@ -171,51 +171,48 @@ export function mouthPath(w: number, bow: number, wave: number, tilt: number, op
 }
 
 /**
- * The magnifying glass, held by the folded corner (grip pose) while checking.
- * The corner acts as an arm/hand gripping the handle. The lens hovers over
- * the text as if the buddy is reading carefully.
+ * The magnifying glass it checks with: held up to one eye by the folded corner, which has the handle, so the eye looks
+ * out of it, bigger. The shapes are drawn round that eye's resting place.
  */
 export const MAGNIFIER = {
+  /** Which eye it is held to: 1 is the right one. */
+  eye: 1,
   /** The lens: centre, radius, stroke width. */
-  lens: { x: 16.6, y: 15.4, r: 2.0, width: 0.65 },
-  /** The handle: extends toward the folded corner grip point. */
-  handle: 'M18.1 16.9L19.6 18.4',
-  handleWidth: 0.8,
-  /** A subtle shine across the lens. */
-  shine: 'M15.5 14.8Q15.8 14.2 16.4 14.2',
+  lens: { x: 14.7, y: 11.1, r: 3.1, width: 0.62 },
+  /** The handle, from the rim down to the folded corner. */
+  handle: 'M17 13.5L18.9 15.8',
+  handleWidth: 1.15,
+  /** The light on the glass. */
+  shine: 'M12.6 10.4Q13 9.2 14.1 8.8',
 } as const;
 
 /**
- * Thought doodles: a playful cloud of colorful graphical icons that burst out
- * when the buddy has ideas. Each doodle is a simple SVG path with a color.
- * The cloud appears scattered around the note during curious/idea mood.
+ * What an idea looks like: a few paper cut-outs in the pad's colours that pop up over the note, a light bulb in the
+ * middle. They are outlined in ink, so they read on any page in either theme.
  */
-/** Marks drawn on the paper: the paper's own ink over its own colour, so they hold up on every paper in both themes. */
-const ideaInk = (percent: number) =>
-  `color-mix(in srgb, var(--gf-sticky-ink) ${percent}%, var(--gf-sticky))`;
-
 export const THOUGHT_DOODLES = {
-  /** Each doodle: a path, stroke width, and fill/stroke color. */
+  /** Each cut-out, and where it floats. */
   doodles: [
-    { d: 'M0 -1.4L0.35 -0.5L1.3 -0.5L0.55 0.1L0.8 1.1L0 0.55L-0.8 1.1L-0.55 0.1L-1.3 -0.5L-0.35 -0.5Z', color: ideaInk(50), fill: true },
-    { d: 'M0 1L-1 0Q-1.3 -0.7 -0.6 -1Q0 -1.4 0 -0.6Q0 -1.4 0.6 -1Q1.3 -0.7 1 0Z', color: ideaInk(70), fill: true },
-    { d: 'M0 -1.5L0.25 -0.25L1.5 0L0.25 0.25L0 1.5L-0.25 0.25L-1.5 0L-0.25 -0.25Z', color: ideaInk(35), fill: true },
-    { d: 'M-0.55 0.55C-0.55 0.15 -1.15 -0.1 -1.15 -0.85A1.15 1.15 0 0 1 1.15 -0.85C1.15 -0.1 0.55 0.15 0.55 0.55L0.48 1.05L-0.48 1.05ZM-0.4 1.25H0.4L0.25 1.5H-0.25Z', color: ideaInk(55), fill: true },
-    { d: 'M-0.85 -1.1Q-0.85 -1.9 0 -1.9Q0.9 -1.9 0.9 -1.1Q0.9 -0.55 0.3 -0.15L0.3 0.25H-0.3V-0.45Q0.3 -0.75 0.3 -1.1Q0.3 -1.4 0 -1.4Q-0.3 -1.4 -0.3 -1.1ZM-0.3 0.65H0.3V1.25H-0.3Z', color: ideaInk(70), fill: true },
-    { d: 'M0 -1.6L0.2 0.35L-0.2 0.35ZM0 0.95A0.25 0.25 0 1 1 0 1.45A0.25 0.25 0 1 1 0 0.95', color: ideaInk(55), fill: true },
-    { d: 'M0.2 -1.5L-0.9 0.2H-0.15L-0.45 1.5L0.9 -0.35H0.1L0.55 -1.5Z', color: ideaInk(35), fill: true },
-    { d: 'M0 -1.4L0.7 -0.35L0.25 -0.35L0.25 1.2L-0.25 1.2L-0.25 -0.35L-0.7 -0.35Z', color: ideaInk(50), fill: true },
+    {
+      // A light bulb: glass, then its cap.
+      d: 'M-0.62 0.75C-0.62 0.2 -1.45 -0.1 -1.45 -1.05A1.45 1.45 0 0 1 1.45 -1.05C1.45 -0.1 0.62 0.2 0.62 0.75ZM-0.5 1.25H0.5',
+      color: 'var(--gf-sticky)', x: 12.6, y: 1.5, scale: 1.12, rot: 4,
+    },
+    {
+      // A four-pointed star.
+      d: 'M0 -1.6Q0.22 -0.22 1.6 0Q0.22 0.22 0 1.6Q-0.22 0.22 -1.6 0Q-0.22 -0.22 0 -1.6Z',
+      color: 'var(--gf-sticky-pad-a)', x: 6.1, y: 2.3, scale: 0.92, rot: -10,
+    },
+    {
+      // A speech bubble.
+      d: 'M-0.75 -1.15H0.75Q1.5 -1.15 1.5 -0.4V0Q1.5 0.75 0.75 0.75H0.1L-0.75 1.5V0.75Q-1.5 0.75 -1.5 0V-0.4Q-1.5 -1.15 -0.75 -1.15Z',
+      color: 'var(--gf-sticky-pad-b)', x: 19.2, y: 2.6, scale: 0.92, rot: 8,
+    },
+    {
+      // A small star, further out.
+      d: 'M0 -1.6Q0.22 -0.22 1.6 0Q0.22 0.22 0 1.6Q-0.22 0.22 -1.6 0Q-0.22 -0.22 0 -1.6Z',
+      color: 'var(--gf-sticky-blush)', x: 22.2, y: 7.6, scale: 0.6, rot: 12,
+    },
   ],
-  /** Positions scattered in a wide cloud burst around the top/sides of the note. */
-  positions: [
-    { x: 10, y: 3.0, scale: 0.85, rot: 0 },
-    { x: 5.5, y: 3.8, scale: 0.9, rot: -12 },
-    { x: 14.2, y: 3.2, scale: 0.8, rot: 10 },
-    { x: 3, y: 7.4, scale: 0.85, rot: -8 },
-    { x: 18.4, y: 4.4, scale: 0.85, rot: 15 },
-    { x: 3, y: 11.5, scale: 0.75, rot: -5 },
-    { x: 20.2, y: 8.0, scale: 0.85, rot: 8 },
-    { x: 20.7, y: 12.1, scale: 0.75, rot: 15 },
-  ],
-  strokeWidth: 0.55,
+  strokeWidth: 0.34,
 } as const;

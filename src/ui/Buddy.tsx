@@ -8,7 +8,7 @@
 */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { BuddyMotion, poseFor, CREASE, HALO, type Mood, type PoseName, PENCIL, RIDGE, SPARK_PATH, SQUARE, Z_PATH } from './buddy/character';
+import { BuddyMotion, poseFor, CREASE, HALO, type Mood, type PoseName, PENCIL, RIDGE, SPARK_PATH, SPARKS, SQUARE, Z_PATH } from './buddy/character';
 import { MAGNIFIER, THOUGHT_DOODLES } from './buddy/face';
 import { build } from './buddy/origami';
 import { buddyId } from './buddy/ids';
@@ -207,14 +207,11 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
           <path d={MAGNIFIER.shine} style={MAGNIFIER_SHINE} />
         </g>
         <g data-part="ideas">
-          {THOUGHT_DOODLES.positions.map((pos, i) => {
-            const doodle = THOUGHT_DOODLES.doodles[i % THOUGHT_DOODLES.doodles.length]!;
-            return (
-              <g key={i} data-part={`idea${i}`} transform={`translate(${pos.x} ${pos.y}) scale(${pos.scale}) rotate(${pos.rot})`}>
-                <path d={doodle.d} style={ideaDoodleStyle(doodle.color, doodle.fill)} />
-              </g>
-            );
-          })}
+          {THOUGHT_DOODLES.doodles.map((doodle, i) => (
+            <g key={i} data-part={`idea${i}`} transform={`translate(${doodle.x} ${doodle.y}) scale(${doodle.scale}) rotate(${doodle.rot})`}>
+              <path d={doodle.d} style={ideaDoodleStyle(doodle.color)} />
+            </g>
+          ))}
         </g>
         <g data-part="marks">
           <path data-part="ink" class="ink" pathLength="1" stroke-dasharray="1" />
@@ -231,10 +228,9 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
         <circle data-part="dot1" class="thought" />
         <circle data-part="dot2" class="thought" />
       </g>
-      <path data-part="spark0" class="spark" d={SPARK_PATH} />
-      <path data-part="spark1" class="spark" d={SPARK_PATH} />
-      <path data-part="spark2" class="spark" d={SPARK_PATH} />
-      <path data-part="spark3" class="spark" d={SPARK_PATH} />
+      {SPARKS.map((spark, i) => (
+        <path key={i} data-part={`spark${i}`} d={SPARK_PATH} style={`fill:${spark.color}`} />
+      ))}
     </svg>
   );
 }

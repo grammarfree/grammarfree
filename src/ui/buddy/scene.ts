@@ -8,7 +8,7 @@
 
 import type { Mark } from './clips';
 import type { Pose } from './character';
-import { eyePath, glint, mouthPath, THOUGHT_DOODLES, type Eye } from './face';
+import { eyePath, glint, mouthPath, MAGNIFIER, THOUGHT_DOODLES, type Eye } from './face';
 import { n2 as n, n3, n4 } from './format';
 import { doubleArea } from './mat';
 import { clamp, EASE, ease, lerp } from './motion';
@@ -67,12 +67,12 @@ function along(m: Mark, t: number): [number, number] {
   return [pts[0]![0], pts[0]![1]];
 }
 
-/** Where the sparkles burst from, their size and when each one goes off. */
-const SPARKS = [
-  { x: 2.1, y: 5.4, s: 1.05, at: 0 },
-  { x: 22, y: 9.8, s: 0.85, at: 0.15 },
-  { x: 2.3, y: 16, s: 0.75, at: 0.32 },
-  { x: 21.4, y: 2.4, s: 1.15, at: 0.45 },
+/** Where the sparkles burst from, their size, when each one goes off and its colour: scraps of the pad's papers. */
+export const SPARKS = [
+  { x: 2.1, y: 5.4, s: 1.05, at: 0, color: 'var(--gf-sticky-back)' },
+  { x: 22, y: 9.8, s: 0.85, at: 0.15, color: 'var(--gf-sticky-pad-a)' },
+  { x: 2.3, y: 16, s: 0.75, at: 0.32, color: 'var(--gf-sticky-pad-b)' },
+  { x: 21.4, y: 2.4, s: 1.15, at: 0.45, color: 'var(--gf-sticky-blush)' },
 ] as const;
 
 /** The thought bubbles, smallest first, rising off the top-right corner. */
@@ -168,7 +168,7 @@ function bendPiece(piece: Piece, warp: Warp): Piece {
  * as blotches. One colour for every panel also keeps a crease even where the lit shade of its neighbours steps.
  * A folded crease stays visible after its hinge settles flat, because it is a line of paper, not a faint overlay.
  */
-export const CREASE = `color-mix(in srgb, ${BACK} 55%, #000)`;
+export const CREASE = `color-mix(in srgb, ${BACK} 68%, #000)`;
 const CREASE_WIDTH = '0.1';
 /** A crease this strong (of 1) is drawn as a full line; a weaker one is still forming and is drawn thinner. */
 const CREASE_FULL = 0.98;
@@ -369,8 +369,8 @@ export interface Paper {
   slots: PaperSlot[];
   /** The note's soft outline round a sheet that is cut but still (nearly) flat. */
   rim: { d: string; opacity: number } | null;
-  /** The model's own blurred shadow on the page. */
-  ground: { d: string; opacity: number } | null;
+  /** The model's own blurred shadow on the page: its outline, and where the light throws it. */
+  ground: { d: string; opacity: number; t: Transform } | null;
 }
 
 interface PaperDrawing {
@@ -505,11 +505,27 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
       silhouette,
       slots,
       rim: rim ? { d: rim, opacity: 1 - crisp } : null,
-      ground: ground >= 0.005 ? { d: pieces.map((q) => outlineOf(q, 0.45, 0.8)).join(''), opacity: ground } : null,
+      ground: ground >= 0.005 ? { d: pieces.map((q) => outlineOf(q)).join(''), opacity: ground, t: [] } : null,
     },
   };
   if (rigid) memo.drawing = drawing;
   return drawing;
+}
+
+/**
+ * Where the light throws the model's shadow: down and to the right on the page, however the model is turned. Higher
+ * off the page it falls further away and thins out, which is what makes a flying plane fly.
+ */
+function castOn(ground: Paper['ground'], p: Pose): Paper['ground'] {
+  if (!ground) return null;
+  const height = clamp(-p.y, 0, 8) + (poseDef(p.paper.name).flies ? p.paper.amount * 1.2 : 0);
+  const [dx, dy] = [0.45 + height * 0.22, 0.8 + height * 0.75];
+  const r = (-p.rot * Math.PI) / 180;
+  return {
+    d: ground.d,
+    opacity: ground.opacity / (1 + height * 0.16),
+    t: [['translate', dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)]],
+  };
 }
 
 /** The map that prints the face on a panel, as an attribute. */
@@ -572,15 +588,17 @@ export function scene(p: Pose, size = 88): Scene {
   const glints = {} as Scene['glint'];
   for (const side of [-1, 1] as const) {
     const k = side < 0 ? 'L' : 'R';
+    // The eye behind the lens looks bigger.
     const e = eyeOf(p, side);
+    if (side === MAGNIFIER.eye) [e.w, e.h] = [e.w * (1 + 0.28 * lens), e.h * (1 + 0.22 * lens)];
     const g = glint(e, side, p.gx, p.gy, squash);
     eye[k] = { t: at(e.x, e.y), d: eyePath(e, side, squash) };
     glints[k] = { t: at(e.x + g.x, e.y + g.y), r: g.r, opacity: g.opacity };
   }
 
-  const ideas = p.ideas > 0 ? THOUGHT_DOODLES.positions.map((pos, i): Transform => {
+  const ideas = p.ideas > 0 ? THOUGHT_DOODLES.doodles.map((pos, i): Transform => {
     const phase = p.time * (1 + i * 0.09) + i * 2.4;
-    const appear = clamp((p.ideas - i * 0.075) / 0.45, 0, 1);
+    const appear = ease(EASE.pop, clamp((p.ideas - i * 0.15) / 0.5, 0, 1));
     return [['translate', pos.x + Math.cos(phase) * 0.25, pos.y + Math.sin(phase) * 0.2], ['scale', pos.scale * appear], ['rotate', pos.rot + Math.sin(phase) * 7]];
   }) : [];
 
@@ -636,9 +654,12 @@ export function scene(p: Pose, size = 88): Scene {
     mouth: { t: at(p.mx, p.my), d: mouthPath(p.mw, p.mb, p.mwave, p.mt, clamp(p.mo, 0, 1)) },
     eye,
     glint: glints,
-    // The lens drifts with the gaze, but no further than the eyes can look, so its handle stays on the note.
-    magnifier: { opacity: lens, t: lens > 0 ? at(clamp(p.gx, -1, 1) * 0.65, clamp(p.gy, -1, 1) * 0.35) : null },
-    ideas: { opacity: clamp(p.ideas, 0, 1), doodles: ideas },
+    // The lens is held over one eye and goes where it looks. Picked up, it rises to the eye from the folded corner.
+    magnifier: {
+      opacity: clamp(lens * 2.5, 0, 1),
+      t: lens > 0 ? at(clamp(p.gx, -1, 1) * 0.8 + (1 - lens) * 2.2, clamp(p.gy, -1, 1) * 0.65 + (1 - lens) * 3.4) : null,
+    },
+    ideas: { opacity: size < MAGNIFIER_MIN ? 0 : clamp(p.ideas, 0, 1), doodles: ideas },
     sheets,
     zz,
     dots,
@@ -646,7 +667,7 @@ export function scene(p: Pose, size = 88): Scene {
     marks: [['translate', v.x * w, v.y * w], ['rotate', v.rz * w, 12, 12], MID, ['scale', lerp(1, v.s, w)], BACK_MID],
     ink: { d: markPath(p.mark), offset: 1 - p.pen, opacity: p.ink * 0.7 },
     pencil: { t: [['translate', tx - away * 0.6, ty + away * 0.8], ['rotate', -140 + wobble]], opacity: clamp(p.pena * 1.5, 0, 1) },
-    paper: paper.paper,
+    paper: { ...paper.paper, ground: castOn(paper.paper.ground, p) },
   };
 }
 
@@ -721,6 +742,7 @@ export function toAttrs(s: Scene): Frame {
   f['ground:display'] = ground ? 'inline' : 'none';
   if (ground) {
     f['ground:d'] = ground.d;
+    f['ground:transform'] = t2(ground.t);
     f['ground:opacity'] = n4(ground.opacity);
   }
   for (const [i, sh] of s.sheets.entries()) {

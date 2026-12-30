@@ -2,7 +2,7 @@
   What the buddy looks like in each mood, and the little performances it gives.
 
   The face is a few solid shapes (face.ts): two soft-block eyes that a lid can cut,
-  bow or arch, a small mouth and, for checking, a pair of glasses. A mood is only a set of numbers for
+  bow or arch, a small mouth and, for checking, a magnifying glass. A mood is only a set of numbers for
   those shapes, so any mood morphs into any other on springs; no part ever pops in
   or out. Clips are hand-keyed timetables layered on top (a hop, a riffle of the pad,
   a pencil tick), each segment with its own bezier. Everything is in the 24-unit
@@ -31,7 +31,6 @@ export interface Look {
   // Mouth: centre, half-width, bow (positive smiles), wave (an unsure squiggle),
   // the right corner's lift and how far it opens.
   mx: number; my: number; mw: number; mb: number; mwave: number; mt: number; mo: number;
-  /** Glasses on, 0 to 1 (deprecated, kept for compatibility). */
   /** Magnifying glass on, 0 to 1: the checking prop. */
   magnifier: number;
   /** Thought doodles on, 0 to 1: playful icons burst during ideas. */
@@ -85,8 +84,8 @@ export const LOOKS: Record<Mood, Look> = {
   /** Paused: eyes shut into sleepy arcs. */
   asleep: {
     ...BASE,
-    ew: 1.95, elh: 1.45, erh: 1.45, ely: 11.6, ery: 11.6,
-    ltl: 0.2, ltr: 0.2, lbl: 1.15, lbr: 1.15,
+    ew: 1.9, elh: 1.25, erh: 1.25, ely: 11.4, ery: 11.4,
+    ltl: 0.2, ltr: 0.2, lbl: 1.32, lbr: 1.32,
     my: 15.6, mw: 0.8, mb: 0.12,
     zz: 1,
     rot: -1, sy: 0.98, by: 0.3,
@@ -153,6 +152,35 @@ export interface Clip {
 }
 
 const { smooth: S, out: O, in: I } = EASE;
+
+/**
+ * The plane's loop: it is drawn back, then flies a circle nose first, slower over the top and faster out of the dive,
+ * and coasts to where it started. It faces up and to the right at rest, so the circle is entered along that heading.
+ */
+const LOOP = (() => {
+  const [from, to, radius, heading, back] = [0.2, 1.1, 2.7, -Math.PI / 6, 0.9];
+  const steps = 20;
+  const L = [0, 0, 1, 1] as const;
+  const x: Key[] = [[0, 0, S], [from, -back * Math.cos(heading), L]];
+  const y: Key[] = [[0, 0, S], [from, -back * Math.sin(heading), L]];
+  const rot: Key[] = [[0, 0, S], [from, 5, L]];
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    const phi = 2 * Math.PI * u + 0.45 * Math.sin(2 * Math.PI * u);
+    const at = heading - phi;
+    // It leaves from where it was drawn back to and comes out a little past its place.
+    const along = -back + 1.7 * back * u * u;
+    const next = i < steps ? L : S;
+    const t = from + (to - from) * u;
+    x.push([t, along * Math.cos(heading) - radius * (Math.sin(at) - Math.sin(heading)), next]);
+    y.push([t, along * Math.sin(heading) + radius * (Math.cos(at) - Math.cos(heading)), next]);
+    rot.push([t, 5 * (1 - u) - (phi * 180) / Math.PI, next]);
+  }
+  x.push([1.4, 0]);
+  y.push([1.4, 0]);
+  rot.push([1.4, -360]);
+  return { x, y, rot };
+})();
 
 export const CLIPS = {
   // ---- Arriving in a mood
@@ -235,16 +263,8 @@ export const CLIPS = {
       gy: [[0.2, 0, S], [0.5, 0.8, S], [0.9, 0.8, S], [1.2, 0]],
     },
   },
-  /** Done: it springs up and takes off. */
-  launch: {
-    dur: 1.4,
-    tracks: {
-      y: [[0, 0, I], [0.12, 0.4, O], [0.35, -1.6, O], [0.7, 0, S], [1.4, 0]],
-      sy: [[0, 0, S], [0.12, -0.1, O], [0.35, 0.1, S], [0.7, -0.03, S], [1.4, 0]],
-      sx: [[0, 0, S], [0.12, 0.07, O], [0.35, -0.06, S], [0.7, 0.02, S], [1.4, 0]],
-      spark: [[0.4, 0, S], [1.4, 1]],
-    },
-  },
+  /** Done: the plane is drawn back, thrown, loops once and settles into its glide. */
+  launch: { dur: 1.4, tracks: { ...LOOP, spark: [[0.6, 0, S], [1.4, 1]] } },
 
   // ---- Reactions
   nudge: {
