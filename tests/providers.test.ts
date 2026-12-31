@@ -213,6 +213,42 @@ describe('closing cancelled requests (issue #36)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer()));
     expect(await ask()).toBe('hi');
   });
+
+  it('still asks when the rule never settles, and takes the rule away after it', async () => {
+    vi.useFakeTimers();
+    try {
+      const updates: string[] = [];
+      vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: ({ addRules }: { addRules: unknown[] }) => {
+        updates.push(addRules.length ? 'add' : 'remove');
+        return new Promise(() => {});
+      } } });
+      const f = vi.fn(async () => answer());
+      vi.stubGlobal('fetch', f);
+      const reply = ask();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(f).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await reply).toBe('hi');
+      // Chrome applies them in this order, so an add that lands late is still taken away.
+      expect(updates).toEqual(['add', 'remove']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the rule away after a cancel the provider ignores', async () => {
+    let on = false;
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; } } });
+    const availability = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('LanguageModel', { availability });
+    const ctl = new AbortController();
+    const reply = createProvider({ kind: 'chrome-ai' }).complete('s', 'u', { signal: ctl.signal });
+    await vi.waitFor(() => expect(availability).toHaveBeenCalled());
+    expect(on).toBe(true);
+    ctl.abort();
+    await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
+    expect(on).toBe(false);
+  });
 });
 
 describe('deadline', () => {

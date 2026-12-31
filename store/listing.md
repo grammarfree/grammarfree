@@ -106,7 +106,7 @@ When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes t
 `declarativeNetRequestWithHostAccess`
 
 ```text
-Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. While an AI request is running, the extension holds one temporary rule, limited to its own requests, that removes a header it never sends. The rule blocks, redirects and changes nothing, and does not apply to web pages.
+Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. The extension adds one temporary rule when an AI request starts and removes it afterwards. If Chrome stops the extension's worker first, the rule is removed when the worker next starts, or when Chrome restarts. The rule is limited to the extension's own requests and removes a header it never sends. It blocks, redirects and changes nothing, and does not apply to web pages.
 ```
 
 Host permissions `http://localhost/*`, `http://127.0.0.1/*`, `https://auth.openai.com/*` and `https://api.openai.com/*`

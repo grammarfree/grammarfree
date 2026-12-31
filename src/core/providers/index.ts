@@ -299,10 +299,10 @@ function bounded(c: ProviderConfig, p: Provider): Provider {
       const deadline = AbortSignal.timeout(DEADLINE_MS);
       const signal = opts?.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       try {
-        return await abortable(closable(async () => {
+        return await closable(async () => {
           signal.throwIfAborted();
-          return p.complete(system, user, { ...opts, signal });
-        }), signal);
+          return abortable(p.complete(system, user, { ...opts, signal }), signal);
+        });
       } catch (e) {
         opts?.signal?.throwIfAborted();
         if (deadline.aborted || (e instanceof DOMException && e.name === 'TimeoutError')) {

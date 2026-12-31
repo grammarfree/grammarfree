@@ -22,10 +22,13 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
   });
 }
 
-/** Holds `closable`'s rule. Session rules live in memory, and Chrome drops them when it restarts. */
+/** `closable`'s rule. Session rules live in memory, and Chrome drops them when it restarts. */
 const CLOSABLE_RULE = 1;
+/** How long a request waits for the rule before it goes out without it. */
+const RULE_WAIT_MS = 1000;
 let closing = 0;
 
+/** Chrome applies updates in the order they are called, so a slow one never lands on top of a later one. */
 const setClosableRule = async (on: boolean) => {
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [CLOSABLE_RULE],
@@ -37,24 +40,28 @@ const setClosableRule = async (on: boolean) => {
   });
 };
 
+/** Takes the rule away. The worker also does this as it starts, in case Chrome stopped the last one mid-request. */
+export const clearClosableRule = () => void setClosableRule(false).catch(() => {});
+
 /**
  * Runs `work` so that aborting a request it starts also closes the connection.
  * From Chromium 161, a request an extension aborts before the response headers
  * arrive stays open, and the provider keeps working (issue #36). While any
  * extension has a header rule, Chromium gives each new request one more internal
- * link to the extension, and losing that one does close it. This rule is only there for that: it removes a
- * header nobody sends, from grammarfree's own requests. It goes away after the
- * last request, because it adds a little work to every request in the browser.
+ * link to the extension, and losing that link does close the request. This rule
+ * is only there for that: it removes a header nobody sends, from grammarfree's
+ * own requests. It is added when a request starts and removed after the last one
+ * ends, because it adds a little work to every request in the browser.
  * See docs/decisions/0007-close-cancelled-requests.md.
  */
 export async function closable<T>(work: () => Promise<T>): Promise<T> {
   closing++;
   try {
     // Without the rule a cancelled request may stay open, but it still works.
-    await setClosableRule(true).catch(() => {});
+    await Promise.race([setClosableRule(true).catch(() => {}), new Promise((ok) => setTimeout(ok, RULE_WAIT_MS))]);
     return await work();
   } finally {
-    if (!--closing) void setClosableRule(false).catch(() => {});
+    if (!--closing) clearClosableRule();
   }
 }
 
