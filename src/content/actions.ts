@@ -313,9 +313,8 @@ export function stepCard(dir: 1 | -1): boolean {
   const next = all[(i + dir + all.length) % all.length];
   if (!next || next.id === store.card?.id) return false;
   reveal(next.id);
-  store.card = { id: next.id };
+  store.card = { id: next.id, focus: true };
   store.highlight = next.id;
-  store.cardFocus = true;
   store.update();
   return true;
 }
@@ -325,15 +324,14 @@ export function focusFirstCard() {
   const first = shown()[0] ?? store.session?.suggestions[0];
   if (!first) return false;
   reveal(first.id);
-  openCard(first.id);
-  store.cardFocus = true;
+  openCard(first.id, { focus: true });
   return true;
 }
 
-export function openCard(id: string) {
+export function openCard(id: string, how: { clicked?: boolean; focus?: boolean } = {}) {
   clearTimeout(pillTimer);
   store.pill = null;
-  store.card = { id };
+  store.card = { id, ...how };
   store.highlight = id;
   store.toolbar = null;
   store.update();

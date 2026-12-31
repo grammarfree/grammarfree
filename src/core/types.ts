@@ -243,7 +243,8 @@ export type Request =
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: number; retryAfterSec?: number };
 
 export interface ResponseMap {
-  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>>;
+  /** `cardShortcut`: the keys Chrome has for check-page, as it writes them; '' when it gave none. */
+  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>> & { cardShortcut: string };
   lint: Suggestion[];
   check: Suggestion[];
   'cancel-check': null;

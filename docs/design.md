@@ -229,7 +229,8 @@ until one is, rather than cover a word.
   when the field is invisible.
 - **The caret opens the card.** When the caret rests in a flagged word for about
   350ms (arrow keys, Home/End, or a pause in typing), the word's card opens under
-  it. Focus stays in the field, so typing carries on; Tab moves into the card.
+  it. Focus stays in the field, so typing carries on, and Tab does what the page
+  does with it; **Alt+Shift+K** moves into the card.
   Every keystroke restarts the wait. The card closes when the caret leaves the
   word. Escape puts it away until the caret has left the word and come back.
   Nothing opens while text is selected, or while grammarfree is paused or off.
@@ -289,18 +290,23 @@ until one is, rather than cover a word.
 Every in-page action has a key, and the keys are shown where they apply, as
 `<kbd>` hints in the tool's 11.5px graphite, never as a separate help page.
 
-- In the field with a card open, **Tab** moves focus into the card, onto
-  Accept. In the card, **Enter** accepts (or dismisses a note with no fix),
+- In the field with a card open, **Alt+Shift+K** moves focus into the card, onto
+  Accept. So does **Tab**, but only when the user clicked the card open: with a
+  card that opened by itself, Tab and Shift+Tab are the page's, and they never
+  stop on the card or the buddy on their way out of a field. In the card,
+  **Enter** accepts (or dismisses a note with no fix),
   **Delete** or **Backspace** dismisses, **Tab**, **Shift+Tab** and the up and
   down arrows move to the next or previous suggestion, left and right move
   between the card's buttons, and **Escape** goes back to typing. After a
   keyboard accept or dismiss the next suggestion's card opens with focus, so a
   run of fixes is Enter, Enter, Enter. The card's foot shows the keys while it
-  has focus and "Tab to use the keyboard" while it doesn't.
+  has focus, and the key that moves into it while it doesn't (the shortcut as
+  Chrome has it, or nothing if Chrome gave it none). A minimal card shows no keys.
 - Chrome commands, changeable at `chrome://extensions/shortcuts` and shown on
   the welcome page: **Alt+Shift+G** opens the assistant for the focused field;
-  **Alt+Shift+K** checks the focused field again and opens its first
-  suggestion, or the assistant's Review tab when there is nothing to open.
+  **Alt+Shift+K** moves into the open card, or, with none open, checks the
+  focused field again and opens its first suggestion, or the assistant's Review
+  tab when there is nothing to open.
 
 ## Writing styles
 
