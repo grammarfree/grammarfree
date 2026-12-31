@@ -96,9 +96,11 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
     kick();
   }, [pose, scrub, rev]);
 
-  // A model redefined in the buddy lab may be cut into a different number of slots.
+  // A model redefined in the buddy lab may have other folds, and be cut into a different number of slots.
   useLayoutEffect(() => {
-    if (rev) mounted.current?.refresh();
+    if (!rev) return;
+    motion.current?.hold(pose, scrub);
+    mounted.current?.refresh();
   }, [rev]);
 
   useEffect(() => {

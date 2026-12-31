@@ -10,7 +10,7 @@ const editor = (over: Partial<EditorActions> = {}): EditorActions => ({
 });
 const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   layout: defaultLayout(),
-  offered: ['preview', 'notation', 'typescript', 'inspector', 'model', 'forms', 'timeline'],
+  offered: ['preview', 'sheet', 'notation', 'typescript', 'inspector', 'model', 'timeline'],
   togglePanel: noop, resetLayout: noop, focusPreview: noop,
   editing: true, setEditing: noop,
   models: [{ value: 'crane', label: 'Crane' }, { value: 'dogear', label: 'Dog-ear' }], model: 'crane', openModel: noop,
@@ -44,14 +44,14 @@ describe('lab menus', () => {
     expect(exportTypeScript).toHaveBeenCalledOnce();
 
     const bare = menu(ctx({ editor: null, editing: false }), 'file');
-    for (const l of ['Copy notation', 'Copy TypeScript', 'Export notation file', 'Export TypeScript file', 'Open notation file…']) expect(find(bare, l).disabled).toBe(true);
+    for (const l of ['Copy notation', 'Copy as TypeScript', 'Export notation file', 'Export TypeScript file', 'Open notation file…']) expect(find(bare, l).disabled).toBe(true);
     expect(() => find(bare, 'Copy notation').run()).not.toThrow();
   });
 
   it('File disables notation actions for a model without notation but keeps TypeScript', () => {
     const items = menu(ctx({ editor: editor({ hasNotation: false }) }), 'file');
     expect(find(items, 'Copy notation').disabled).toBe(true);
-    expect(find(items, 'Copy TypeScript').disabled).toBe(false);
+    expect(find(items, 'Copy as TypeScript').disabled).toBe(false);
   });
 
   it('Edit reflects what can be undone and redone', () => {

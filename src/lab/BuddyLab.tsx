@@ -14,7 +14,7 @@
   ?mood=ideas&pose=crane&fold=0.6&paper=sky&motion=still
 */
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { paperVars, type BuddyColor } from '../ui/buddy/palette';
 import { poseFor, type Liveliness, type Mood } from '../ui/buddy/character';
 import { foldAtTime, foldNotes, timeAt, timelineOf } from './playback';
@@ -132,7 +132,8 @@ export function BuddyLab() {
 
   // Playing: fold step by step with a short rest between folds, wait, unfold the same way, wait, and again.
   // Reduced motion (or Still) jumps from fold to fold instead of moving between them.
-  useEffect(() => {
+  // A layout effect, so a pause or a scrub stops the loop before its next frame can write over it.
+  useLayoutEffect(() => {
     if (!playing || !pinned || groups === 0) return;
     const reduced = motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tl = timelineOf(groupStretch(pinned));

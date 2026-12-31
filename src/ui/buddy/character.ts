@@ -332,15 +332,17 @@ export class BuddyMotion {
 
   /**
    * The buddy lab's hold: the paper in `pose` whatever the mood, `at` of the way through its folds (0 flat, 1 done)
-   * or playing them (null). `hold(null)` follows the mood again.
+   * or playing them (null). `hold(null)` follows the mood again. Holding the same place again fits the folds to a
+   * model that was redefined since, which may have more or fewer of them.
    */
   hold(pose: PoseName | null, at: number | null = null) {
-    if (pose === this.pinned && at === this.scrubbed) return;
+    const { fits } = this.fold;
+    if (pose === this.pinned && at === this.scrubbed && at === null && fits) return;
     this.pinned = pose;
     this.scrubbed = at;
     this.dirty = true;
     if (pose && at !== null) this.fold.scrub(pose, at);
-    else if (this.reduced) this.fold.snap(this.goal);
+    else if (this.reduced || !fits) this.fold.snap(this.goal);
   }
   /** `hold` with the pose changed alone (scripts/buddy-measure.ts). */
   pin(pose: PoseName | null) {

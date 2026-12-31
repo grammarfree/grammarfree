@@ -561,6 +561,11 @@ export class FoldPlayer {
     for (const [gi, g] of groups.entries()) for (const i of g) this.clock[i] = clamp(x - gi, 0, 1);
   }
 
+  /** Whether the clock still has a time for each fold: not once `defineModel` has given the pose more or fewer. */
+  get fits() {
+    return this.clock.length === build(this.current).steps.length;
+  }
+
   get resting() {
     return this.current === this.goal && this.clock.every((c) => c >= 1);
   }

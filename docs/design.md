@@ -206,7 +206,10 @@ One animation frame drives every buddy on a page and writes only what changed.
     picks it.
   - `?edit=1&pose=crane` opens the editor: the inspector for the selected fold,
     the model's view and paper, the TypeScript to paste back, and a timeline of
-    the folds. The fan and the crane also have the fold notation and the forms.
+    the folds. The Sheet panel lets you move a crease's ends and moving side on
+    the unfolded square or on the paper as it lies before that fold. For a
+    sculpture, move named vertices or edit its steps. Drag or use the arrow
+    keys. Drafts stay in this browser. Copy as TypeScript exports the model.
 
 **It never covers the user's text.** It sits in the field's bottom-right corner
 (the right end of a single line) while that is clear, and moves when text comes
