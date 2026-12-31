@@ -4,6 +4,7 @@ import { Select, type SelectOption } from '../../src/pages/Select';
 import { CATEGORY_LABEL, CategoryName, Segmented, Switch } from '../../src/ui/components';
 import type { SettingsPatch } from '../../src/core/storage';
 import type { CardDetail, Category, CheckDelay, Dialect, Goals, Settings, Strictness } from '../../src/core/types';
+import { RulesOff } from './RulesOff';
 import { Field } from './Section';
 
 type Tuning = Exclude<keyof Settings['categories'], never>;
@@ -207,6 +208,8 @@ export function Writing({ settings, update }: { settings: Settings; update: (p: 
           <Segmented label="Pause before AI checks" value={delay} options={CHECK_DELAY} onChange={(v) => update({ checkDelay: v })} />
         </Field>
       </div>
+
+      <RulesOff settings={settings} update={update} />
     </>
   );
 }

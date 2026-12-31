@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryForKind, charOffsets, mapLints, stripMarkdown, type RawLint } from '../src/core/local/map';
+import { categoryForKind, charOffsets, isClearFix, mapLints, stripMarkdown, type RawLint } from '../src/core/local/map';
 import { __setWasmUrl, lintLocal } from '../src/core/local';
 
 const raw = (over: Partial<RawLint>): RawLint => ({ start: 0, end: 1, kind: 'Spelling', message: 'm', suggestions: [], ...over });
@@ -174,4 +174,36 @@ it('coalesces pending revisions of one field independently of other fields', asy
     lintLocal('I saw teh owl.', opts, 'a', 2),
   ]);
   expect(revisions.map(x => x.length > 0)).toEqual([false, true, true, false]);
+});
+
+// Harper's real candidates, so a new Harper release that reorders them shows up here.
+describe('clear fixes for Fix all', () => {
+  __setWasmUrl(new URL('../node_modules/harper.js/dist/harper_wasm_slim_bg.wasm', import.meta.url).href);
+  const fixFor = async (word: string, text = `Please look at the ${word} today.`) => {
+    const s = (await lintLocal(text, { dialect: 'american', dictionary: [] })).find((x) => x.original === word);
+    return s && isClearFix(s) ? s.replacements[0] : null;
+  };
+
+  it.each(Object.entries({
+    recieve: 'receive', teh: 'the', definately: 'definitely', beleive: 'believe', seperate: 'separate',
+    occured: 'occurred', freind: 'friend', enviroment: 'environment', libary: 'library', posible: 'possible',
+    calender: 'calendar', harrass: 'harass', becuase: 'because', accomodate: 'accommodate',
+  }))('takes %s as %s', async (word, fix) => {
+    expect(await fixFor(word)).toBe(fix);
+  });
+
+  it.each([
+    // Two candidates as likely as each other, or a first candidate that is the wrong word.
+    'comming', 'gaurd', 'bord', 'fourty', 'writen', 'suprise', 'tounge', 'refered', 'firts',
+    // Too short to tell, or a split that is not the word meant.
+    'thr', 'ot', 'mor', 'liek', 'adress', 'publically', 'wether',
+    // Not in the dictionary.
+    'kubectl', 'blorf', 'zxqv', 'yeet',
+  ])('leaves %s to the writer', async (word) => {
+    expect(await fixFor(word)).toBeNull();
+  });
+
+  it.each(['Priyanka', 'Siobhan', 'Lian', 'Hana', 'Aiden', 'Zoltan', 'Supabase'])('leaves the name %s alone', async (name) => {
+    expect(await fixFor(name, `${name} will look at it today.`)).toBeNull();
+  });
 });

@@ -704,7 +704,7 @@ textarea.field { display: block; resize: none; field-sizing: content; max-height
 .hashtag-chip:hover { border-color: var(--gf-focus); color: var(--gf-focus); }
 .hashtag-chip[aria-pressed='true'] { background: var(--gf-ink); border-color: var(--gf-ink); color: var(--gf-paper); }
 .post-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--gf-rule); background: var(--gf-wash); font: 600 0.8125rem/1.3 var(--gf-ui); color: var(--gf-graphite); font-variant-numeric: tabular-nums; }
-.post-foot [data-over] { color: var(--gf-correctness); font-weight: 750; }
+.post-foot [data-over] { color: color-mix(in srgb, var(--gf-correctness) 75%, var(--gf-ink)); font-weight: 750; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding: 20px; }
 .form-grid .span { grid-column: 1 / -1; }
@@ -1060,10 +1060,10 @@ html { scroll-padding-top: 104px; }
   letter-spacing: 0.03em; text-transform: uppercase;
   background: var(--gf-wash); color: var(--gf-ink); border: 1px solid var(--gf-rule);
 }
-.release-badge[data-kind='beta'] { border-color: color-mix(in srgb, var(--gf-clarity) 50%, var(--gf-rule)); color: var(--gf-clarity); }
-.release-badge[data-kind='stable'] { border-color: color-mix(in srgb, var(--gf-engagement) 50%, var(--gf-rule)); color: var(--gf-engagement); }
+.release-badge[data-kind='beta'] { border-color: color-mix(in srgb, var(--gf-clarity) 50%, var(--gf-rule)); color: color-mix(in srgb, var(--gf-clarity) 80%, var(--gf-ink)); }
+.release-badge[data-kind='stable'] { border-color: color-mix(in srgb, var(--gf-engagement) 50%, var(--gf-rule)); color: color-mix(in srgb, var(--gf-engagement) 70%, var(--gf-ink)); }
 .release-links { display: flex; flex-wrap: wrap; gap: 8px; }
-.release-body { margin-top: 14px; }
+.release-body { margin-top: 14px; overflow-wrap: anywhere; }
 .release-body h3 { margin-top: 16px !important; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-graphite); }
 .release-body ul { margin-top: 8px; }
 .release-summary { color: var(--gf-graphite); font-size: 0.96875rem; }

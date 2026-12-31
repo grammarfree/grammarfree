@@ -308,7 +308,9 @@ export function Connection({ settings, update }: { settings: Settings; update: (
         <span class="provider-card-body">
           <span class="provider-card-head">
             <span class="provider-card-name">{p.name}</span>
-            {active ? (
+            {active && state.startsWith('needs-') ? (
+              <span class="p-badge">{CONN_LABEL[state]}</span>
+            ) : active ? (
               <span class="p-badge p-badge-active">Active</span>
             ) : backupIdx >= 0 ? (
               <span class="p-badge p-badge-backup">Backup #{backupIdx + 1}</span>
