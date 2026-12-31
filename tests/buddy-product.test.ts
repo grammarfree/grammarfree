@@ -408,6 +408,23 @@ suite('the product buddy: highlights stay in the eyes', () => {
     // Asleep and done, the eyes are shut or smiling arches: no glint at all.
     for (const mood of ['asleep', 'done'] as const) expect(Number(at(mood)['glintL:opacity']), mood).toBe(0);
   });
+
+  it('a glint is white or gone, never a grey dot, all through a change of mood', () => {
+    const faded: string[] = [];
+    for (const from of MOODS) {
+      for (const to of MOODS) {
+        if (from === to) continue;
+        const m = new BuddyMotion({ mood: from, seed: 1 });
+        for (let i = 0; i < 30; i++) m.step(1 / 60);
+        m.setMood(to);
+        for (let i = 0; i < 40; i++) {
+          const f = describe(m.step(1 / 60));
+          for (const side of ['L', 'R']) if (!['0', '1'].includes(String(f[`glint${side}:opacity`]))) faded.push(`${from} to ${to}, frame ${i}`);
+        }
+      }
+    }
+    expect(brief(faded)).toEqual([]);
+  });
 });
 
 // --- Timing ----------------------------------------------------------------------------------------------------------

@@ -184,8 +184,8 @@ suite('the buddy', () => {
     const m = new BuddyMotion({ mood: 'clear', seed: 5 });
     m.setMood('asleep');
     run(m, 4);
-    // Its eyes close into sleepy arcs: the lid sags across them.
-    expect(m.pose.lbl).toBeGreaterThan(1);
+    // Its eyes close into sleepy arcs.
+    expect(m.pose.lbl).toBeGreaterThan(0.95);
     expect(m.pose.elh).toBeLessThan(1.5);
     expect(m.pose.zz).toBeGreaterThan(0.95);
     m.setMood('clear');
@@ -210,6 +210,16 @@ suite('the buddy', () => {
     }
     expect(blinks).toBeGreaterThanOrEqual(4);
     expect(blinks).toBeLessThanOrEqual(20);
+  });
+
+  it('changes its mind behind one blink', () => {
+    const m = new BuddyMotion({ mood: 'clear', seed: 2 });
+    run(m, 1);
+    m.setMood('curious');
+    const lids = Array.from({ length: 60 }, () => m.step(1 / 60).blink > 0.9);
+    // Shut within a tenth of a second, and shut only the once.
+    expect(lids.indexOf(true)).toBeLessThan(6);
+    expect(lids.filter((shut, i) => shut && !lids[i - 1])).toHaveLength(1);
   });
 
   it('hops when startled and settles back', () => {

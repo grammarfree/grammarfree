@@ -101,18 +101,24 @@ folds along real creases. Hand-keyed clips play on top for reactions and idles.
 One animation frame drives every buddy on a page and writes only what changed.
 
 - **Face.** A few solid shapes in the paper's ink (`face.ts`): two soft-block
-  eyes with a white glint, a small mouth and cheeks in the paper's blush. Feeling
-  comes from the eyes alone: a straight lid cuts the top (focused, sad, cross), a
-  bowed lid closes them (asleep), a cheek pushes up from below into a happy arch,
-  and size, tilt and squash do the rest. Each mood is a pose of those numbers:
+  eyes with a white glint and a small brushed mouth, thick in the middle and thin
+  at its corners. Feeling comes from the eyes first: a lid lowers the top, level
+  or slanted, and the eye is redrawn as a soft block in what is left; asleep it
+  closes into a sagging arc, happy into a rising one, and size and tilt do the
+  rest. The glint is white and whole or it is not there: it slides and shrinks to
+  stay inside the eye and never fades. Each mood is a pose of those numbers:
   - content when clear;
-  - narrowed under flat lids while checking;
-  - one wide eye, one lidded, with ideas;
-  - wide round eyes and an O for a mistake;
+  - a little lowered while checking, one eye large behind the magnifying glass;
+  - tall, wide open eyes and an open smile with ideas;
+  - worried, slanted lids and a wavy mouth for a mistake;
   - sleepy arcs and z's when paused;
   - sagging eyes and a frown when the AI check failed;
   - happy arches when a rewrite lands.
-- **Blink.** The eyes squash flat for a moment. Closed arches do not blink.
+- **Blink.** The lids meet on a sagging line below the middle, hold a moment and
+  open a touch too wide. Every change of mood starts behind one, so one expression
+  shuts and the next opens. Closed eyes do not blink.
+- **Looking.** The eyes dart and hold, as eyes do, and never drift. A long glance
+  goes through a blink, and the eye further away narrows a little.
 - **The pad behind.** At rest, only a sliver of the next two sheets peeks out
   behind the note's corner. They fan out when the pointer is over it, riffle
   while a check runs, and give a small shake when something changes.

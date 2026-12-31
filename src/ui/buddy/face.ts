@@ -2,9 +2,9 @@
   The buddy's face: a few solid shapes in the paper's ink, nothing else.
 
   Two eyes carry every feeling. An eye is a soft block (a rounded oblong) that a
-  straight lid can cut from the top, a bowed lid can close, and a raised lower lid can push up
-  from below until it is a happy arch. A small white glint keeps it alive and
-  follows the gaze. A little mouth finishes it, and a pair of glasses can go on for checking. One visual language
+  lid can lower, level or slanted, and that can shut into a sleeping arc or push up into a happy arch, both
+  drawn as one brushed line. A small white glint keeps it alive and
+  follows the gaze. A little mouth finishes it, and a magnifying glass comes out for checking. One visual language
   for every mood: only these numbers change, so any face morphs into any other.
 
   Everything is in the buddy's 24-unit space and in the face's own frame, centred on
@@ -27,9 +27,9 @@ export interface Eye {
   lid: number;
   /** The lid's slant in degrees, positive tilting its inner end down (cross), negative its outer end down (sad). */
   slant: number;
-  /** The lid's bow: positive sags in the middle (sleepy), negative arches (wide awake). */
+  /** How far the eye has shut into a sleeping arc, 0 to 1: a brushed line that sags in the middle. */
   bow: number;
-  /** How far the cheek pushes up from below, 0 to 1: the eye becomes a happy arch. */
+  /** How far the cheek has pushed up from below, 0 to 1: a brushed line that arches, a happy eye. */
   cheek: number;
   /** Tilt of the whole eye in degrees. */
   tilt: number;
@@ -37,7 +37,9 @@ export interface Eye {
 
 const N = 16;
 /** Squareness of the eye's block: 2 is an ellipse, higher is more of a rounded block. */
-const SQUARE = 3;
+const SQUARE = 2.6;
+/** A shut or happy eye: how deep its arc is for its half-width, and half the thickness of its line in the middle. */
+const ARC = { deep: 0.8, thick: 0.36 };
 
 type Pt = [number, number];
 
@@ -54,40 +56,46 @@ function through(pts: Pt[]) {
   return d;
 }
 
+/** The eye's own half-width and half-height in a blink: shut, it squashes flat and spreads a little. */
+function squashed(e: Eye, blink: number): [w: number, h: number] {
+  return [Math.max(e.w * (1 + 0.08 * blink), 0.05), Math.max(e.h * clamp(1 - 0.9 * blink, 0.08, 1.3), 0.05)];
+}
+
+/**
+ * The top and bottom of the eye at `u`, -1 to 1 across it. The lid does not cut the block: it lowers the top and the
+ * block is drawn again, corners and all, in the opening that is left, so a half shut eye is as soft as an open one.
+ * Shut (`bow`) or happy (`cheek`), the opening closes on an arc that is fullest in the middle and thins to its ends.
+ */
+function edges(e: Eye, side: -1 | 1, blink: number, u: number): [top: number, bottom: number] {
+  const [w, h] = squashed(e, blink);
+  const slant = Math.tan((e.slant * Math.PI) / 180);
+  const round = 1 - u * u;
+  const lid = Math.min(-h + 2 * h * e.lid - side * u * w * slant, h);
+  // In a blink the lids meet below the middle, on a line that sags.
+  const low = e.h * clamp(blink, 0, 1) * (0.08 + 0.22 * round);
+  const [shut, happy] = [clamp(e.bow, 0, 1), clamp(e.cheek, 0, 1)];
+  const arc = w * ARC.deep * (round ** 0.8 - 0.5) * (shut >= happy ? 1 : -1);
+  const closed = Math.max(shut, happy);
+  const middle = lerp((lid + h) / 2 + low, arc, closed);
+  const half = lerp(((h - lid) / 2) * (1 - Math.abs(u) ** SQUARE) ** (1 / SQUARE), ARC.thick * round ** 0.7, closed);
+  return [middle - half, middle + half];
+}
+
 /**
  * The eye's outline around its own centre, as a closed path of smooth curves. `side`
  * is -1 for the left eye and 1 for the right, so a slant turns the same way on both
- * ("inner end down"). `squash` flattens it for a blink.
+ * ("inner end down"). `blink` shuts it, 0 to 1; a little below 0 it is wide open.
  */
-export function eyePath(e: Eye, side: -1 | 1, squash = 1) {
-  const w = Math.max(e.w, 0.05);
-  const h = Math.max(e.h * squash, 0.05);
-  const slant = Math.tan((e.slant * Math.PI) / 180);
+export function eyePath(e: Eye, side: -1 | 1, blink = 0) {
+  const [w] = squashed(e, blink);
   const top: Pt[] = [];
   const bottom: Pt[] = [];
   for (let i = 0; i <= N; i++) {
     // Denser towards the ends, where the outline turns fastest.
     const u = -Math.cos((i / N) * Math.PI);
-    const x = u * w;
-    const block = h * (1 - Math.abs(u) ** SQUARE) ** (1 / SQUARE);
-    // The lid is a line across the eye (slanted, bowed) that its top edge cannot rise above.
-    const lidY = -h + 2 * h * e.lid + -side * x * slant + e.bow * (1 - u * u) * h;
-    let t = Math.max(-block, lidY);
-    let b = block;
-    if (e.cheek > 0) {
-      // A raised lower lid leaves a crescent of even thickness, bent into an arch: a happy eye.
-      b = Math.min(b, -block + lerp(4 * h, 0.95, e.cheek));
-      const shift = e.cheek * h * 0.95 * u * u;
-      t += shift;
-      b += shift;
-    }
-    const lo = Math.min(t, b);
-    const hi = Math.max(t, b);
-    // Where the lid has covered everything the eye is a hairline, so a shut eye is still drawn.
-    const mid = (lo + hi) / 2;
-    const thin = hi - lo < 0.04;
-    top.push([x, thin ? mid - 0.02 : t]);
-    bottom.push([x, thin ? mid + 0.02 : b]);
+    const [t, b] = edges(e, side, blink, u);
+    top.push([u * w, t]);
+    bottom.push([u * w, b]);
   }
   const c = Math.cos((e.tilt * Math.PI) / 180);
   const s = Math.sin((e.tilt * Math.PI) / 180);
@@ -97,76 +105,62 @@ export function eyePath(e: Eye, side: -1 | 1, squash = 1) {
   return `M${n(upper[0]![0])} ${n(upper[0]![1])}${through(upper)}L${n(lower[0]![0])} ${n(lower[0]![1])}${through(lower)}Z`;
 }
 
-/** How much of an eye shows once its lid and blink are in: a glint only belongs on an eye that is open. */
-export function openness(e: Eye, squash = 1) {
-  return clamp((1 - e.lid) * squash * (1 - e.cheek) * (1 - clamp(e.bow, 0, 1)), 0, 1);
-}
+/** The smallest glint worth drawing: below this it is a speck. */
+const SPECK = 0.2;
 
 /**
- * The glint's place in the eye (from the eye's centre, as drawn: the blink's squash is already in it) and its radius:
- * up and to the outer corner, drifting with the gaze. It is a highlight in the eye, so it is kept wholly on the part
- * of the eye that shows: under a lowered or slanted lid it slides down to stay inside, and where the opening is too
- * shallow to hold it, it goes. A glint half on the lid reads as a pale dot on the buddy's cheek.
+ * The glint's place in the eye (from the eye's centre) and its radius: up and to the left in both eyes, as one light
+ * would leave it, drifting with the gaze. It is a highlight in the eye, so it is kept wholly on the part of the eye
+ * that shows: under a lowered lid it slides down and shrinks to fit, always white, and it is gone before it is a
+ * speck. A glint half on the lid reads as a pale dot on the buddy's cheek, and a faded one as a dead eye.
  */
-export function glint(e: Eye, side: -1 | 1, gx: number, gy: number, squash = 1) {
-  const open = openness(e, squash);
-  const r = clamp(Math.min(e.w, e.h) * 0.3, 0.3, 0.62);
-  const w = Math.max(e.w, 0.05);
-  const h = Math.max(e.h * squash, 0.05);
-  const x = side * e.w * 0.15 - e.w * 0.18 + gx * e.w * 0.28;
-  const wanted = (lerp(-e.h * 0.28, -e.h * 0.1, e.lid) + gy * e.h * 0.2) * squash;
-  // The eye's opening where the glint sits: its own block, cut from above by the lid (see `eyePath`). Both edges are
-  // taken at the glint's two sides as well as its middle, since a slanted lid is lower at one of them.
-  const slant = Math.tan((e.slant * Math.PI) / 180);
-  let [top, bottom] = [-Infinity, Infinity];
-  for (const at of [x - r, x, x + r]) {
-    const u = clamp(at / w, -1, 1);
-    const block = h * (1 - Math.abs(u) ** SQUARE) ** (1 / SQUARE);
-    let t = Math.max(-block, -h + 2 * h * e.lid + -side * at * slant + e.bow * (1 - u * u) * h);
-    let b = block;
-    if (e.cheek > 0) {
-      // A raised lower lid cuts it from below as well, and bends what is left into an arch.
-      b = Math.min(b, -block + lerp(4 * h, 0.95, e.cheek));
-      const shift = e.cheek * h * 0.95 * u * u;
-      t += shift;
-      b += shift;
-    }
-    top = Math.max(top, t);
-    bottom = Math.min(bottom, b);
-  }
-  // Room for the whole dot and a little ink round it; below that it fades out over a third of its own size.
-  const need = r * 1.15;
-  const room = (bottom - top) / 2;
-  const y = room >= need ? clamp(wanted, top + need, bottom - need) : (top + bottom) / 2;
-  const fits = clamp((room - need * 0.85) / (need * 0.3), 0, 1);
+export function glint(e: Eye, side: -1 | 1, gx: number, gy: number, blink = 0) {
+  const [w, h] = squashed(e, blink);
+  const full = clamp(Math.min(e.w, e.h) * 0.34, 0.3, 0.7);
+  const reach = Math.max(w * 0.88 - full, 0);
+  const x = clamp(-w * 0.28 + gx * w * 0.3, -reach, reach);
+  // The eye's opening where the glint sits, taken at its two sides as well as its middle: a slanted lid is lower at one.
+  const spans = [x - full, x, x + full].map((q) => edges(e, side, blink, clamp(q / w, -1, 1)));
+  const top = Math.max(...spans.map((q) => q[0]));
+  const bottom = Math.min(...spans.map((q) => q[1]));
+  // Room for the whole dot and a little ink round it.
+  const r = clamp((bottom - top) / 2 / 1.2, 0, full);
+  const y = clamp(-h * 0.36 + gy * h * 0.24, top + r * 1.2, Math.max(bottom - r * 1.2, top + r * 1.2));
+  const awake = 1 - Math.max(clamp(e.bow, 0, 1), clamp(e.cheek, 0, 1));
   // The eye can be tilted as a whole; the glint turns with it.
   const [c, s] = [Math.cos((e.tilt * Math.PI) / 180), Math.sin((e.tilt * Math.PI) / 180)];
   return {
     x: x * c - y * s,
     y: x * s + y * c,
     r,
-    opacity: clamp((open - 0.45) / 0.35, 0, 1) * fits,
+    opacity: r < SPECK || awake < 0.5 ? 0 : 1,
   };
 }
+
+/** Half the thickness a closed mouth has in the middle, before its outline: it thins to the corners like a brushed line. */
+const LIP = 0.3;
 
 /**
  * The mouth as one closed shape: corners `w` either side (the right one raised by
  * `-tilt`), bowed by `bow` (positive smiles), rippled by `wave` and opened by
- * `open`. Closed, both lips run together into a single curve.
+ * `open`. Closed, the lips run together into a line that thins to its corners; open, the lower lip rounds out.
  */
 export function mouthPath(w: number, bow: number, wave: number, tilt: number, open: number) {
   w = Math.max(w, 0.05);
+  // A small mouth has a finer line, or it closes up into a dot.
+  const lip = LIP * clamp(w / 1.3, 0.4, 1);
   const ly = -tilt / 2;
   const ry = tilt / 2;
   const at = (f: number) => lerp(ly, ry, f);
   const k = 4 / 3;
-  const up = (bow - open * 0.9) * k;
-  const lo = (bow + open * 0.9) * k;
+  const up = (bow - open * 0.9 - lip) * k;
+  const lo = (bow + open * 0.9 + lip) * k;
   const x = w / 3;
+  const jaw = w * lerp(1 / 3, 0.72, open);
   return (
     `M${n(-w)} ${n(ly)}` +
     `C${n(-x)} ${n(at(1 / 3) + up + wave)} ${n(x)} ${n(at(2 / 3) + up - wave)} ${n(w)} ${n(ry)}` +
-    `C${n(x)} ${n(at(2 / 3) + lo - wave)} ${n(-x)} ${n(at(1 / 3) + lo + wave)} ${n(-w)} ${n(ly)}Z`
+    `C${n(jaw)} ${n(at(2 / 3) + lo - wave)} ${n(-jaw)} ${n(at(1 / 3) + lo + wave)} ${n(-w)} ${n(ly)}Z`
   );
 }
 
