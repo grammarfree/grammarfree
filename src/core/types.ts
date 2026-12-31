@@ -154,7 +154,7 @@ export interface Settings {
   rulesOff: string[];
   /** Each provider's last setup, so switching away and back keeps its key and model. */
   savedProviders: Partial<Record<ProviderKind, ProviderConfig>>;
-  /** Backup providers tried automatically in order if the active provider hits a rate limit or goes offline. */
+  /** Backup providers sent the same text, in order, when a request to the active provider fails. */
   fallbackProviders: ProviderKind[];
   buddy: BuddyPrefs;
   /** Whether the buddy sits in the corner of fields. Hidden, the shortcut and popup still open the assistant. */
@@ -257,7 +257,8 @@ export type Request =
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: number; retryAfterSec?: number };
 
 export interface ResponseMap {
-  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>>;
+  /** `cardShortcut`: the keys Chrome has for check-page, as it writes them; '' when it gave none. */
+  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>> & { cardShortcut: string };
   lint: Suggestion[];
   check: Suggestion[];
   'cancel-check': null;

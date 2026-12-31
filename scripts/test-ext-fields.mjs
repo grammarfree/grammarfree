@@ -3,6 +3,11 @@
 
 const TYPO = 'I recieve teh package today.';
 const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+const redoKey = process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z';
+
+// Four misspellings, most with several candidates.
+const SLIPS = 'I recieve teh package and definately beleive it.';
+const FIXED = 'I receive the package and definitely believe it.';
 
 // Stands in for CKEditor 5: it edits its own text on `beforeinput` and puts back any other DOM change.
 const CKEDITOR = `<!doctype html><div class="ck-editor__editable" contenteditable style="width:600px;min-height:120px;font:16px sans-serif"><p>${TYPO}</p></div>
@@ -10,6 +15,7 @@ const CKEDITOR = `<!doctype html><div class="ck-editor__editable" contenteditabl
 const el = document.querySelector('div');
 let text = ${JSON.stringify(TYPO)};
 const undo = [];
+const redo = [];
 const watch = new MutationObserver(() => draw(text.length));
 function draw(caret) {
   watch.disconnect();
@@ -23,13 +29,16 @@ el.addEventListener('beforeinput', (e) => {
   if (e.inputType !== 'insertText') return;
   const r = e.getTargetRanges()[0];
   undo.push(text);
+  redo.length = 0;
   text = text.slice(0, r.startOffset) + e.data + text.slice(r.endOffset);
   draw(r.startOffset + e.data.length);
 });
 el.addEventListener('keydown', (e) => {
-  if (e.key !== 'z' || !(e.metaKey || e.ctrlKey) || !undo.length) return;
+  const [from, to] = e.shiftKey ? [redo, undo] : [undo, redo];
+  if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || !from.length) return;
   e.preventDefault();
-  text = undo.pop();
+  to.push(text);
+  text = from.pop();
   draw(text.length);
 });
 draw(text.length);
@@ -37,9 +46,23 @@ draw(text.length);
 
 const PAGES = {
   ckeditor: CKEDITOR,
+  input: '<!doctype html><input type="text" style="width:600px;font-size:16px">',
+  rich: '<!doctype html><div contenteditable style="width:600px;min-height:120px;font:16px sans-serif"></div>',
   frame: '<!doctype html><iframe src="/__fields/inner" style="width:600px;height:0;border:0"></iframe>',
   inner: '<!doctype html><textarea style="width:500px;height:120px"></textarea>',
   search: `<!doctype html><input type="search" value="${TYPO}" style="width:500px;font-size:16px">`,
+  // A form, an editor that indents on Tab, and a field with nothing after it to tab to.
+  tab: `<!doctype html><style>textarea,input,div{display:block;width:600px;height:70px;margin:12px;font:16px sans-serif}</style>
+<button id="top">Top</button><textarea id="area"></textarea><input id="line"><div id="rich" contenteditable></div><button id="next">Next</button>
+<textarea id="code"></textarea><textarea id="last"></textarea>
+<script>
+const code = document.querySelector('#code');
+code.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  code.title += e.shiftKey ? 'outdent ' : 'indent ';
+});
+</script>`,
   text: '<!doctype html><textarea style="width:600px;height:160px;font-size:16px"></textarea>',
 };
 
@@ -55,6 +78,12 @@ export async function testFields({ context, worker, base, record, log }) {
   const marksIn = (frame) => frame.locator('grammarfree-ui .mark');
   const underlined = (frame, what) => marksIn(frame).first().waitFor({ state: 'attached', timeout: 15000 })
     .catch(() => { throw new Error(`no underline appeared in ${what}`); });
+
+  // What the worker sends for the right-click menu and the shortcuts, which a script can't reach.
+  const tell = (page, type) => worker.evaluate(async ([url, type]) => {
+    const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
+    await chrome.tabs.sendMessage(tab.id, { type });
+  }, [page.url(), type]);
 
   const ckeditor = async () => {
     const page = await open('ckeditor');
@@ -74,6 +103,72 @@ export async function testFields({ context, worker, base, record, log }) {
     await page.close();
   };
 
+  // Fix all, then one undo and one redo, in each kind of field it types into.
+  const fixAll = async () => {
+    for (const [name, selector] of [['text', 'textarea'], ['input', 'input'], ['rich', '[contenteditable]'], ['ckeditor', '.ck-editor__editable']]) {
+      const page = await open(name);
+      const field = page.locator(selector);
+      await field.click();
+      await field.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+      // Typed, so the field has its own undo history, except where the stand-in only takes its own edits.
+      if (name === 'ckeditor') {
+        await page.evaluate((text) => {
+          const el = document.querySelector('.ck-editor__editable');
+          const range = new StaticRange({ startContainer: el.firstChild.firstChild, startOffset: 0, endContainer: el.firstChild.firstChild, endOffset: el.textContent.length });
+          el.dispatchEvent(new InputEvent('beforeinput', { cancelable: true, inputType: 'insertText', data: text, targetRanges: [range] }));
+        }, SLIPS);
+      } else await field.pressSequentially(SLIPS, { delay: 5 });
+      const read = () => field.evaluate((el) => (el.value ?? el.innerText).trim());
+      const expect = async (want, what) => {
+        await page.waitForTimeout(500);
+        const got = await read();
+        if (got !== want) throw new Error(`${what} in the ${name} field gave ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+      };
+      await underlined(page, `the ${name} field`);
+      await page.waitForTimeout(800);
+      await page.locator('grammarfree-ui .buddy-btn').click();
+      const button = page.locator('grammarfree-ui .fix-all button');
+      await button.waitFor({ timeout: 5000 }).catch(() => { throw new Error(`no Fix all button for ${name}`); });
+      const label = (await button.innerText()).trim();
+      if (!label.startsWith('Fix 4 ')) throw new Error(`Fix all offered ${JSON.stringify(label)} for four misspellings`);
+      await button.click();
+      await expect(FIXED, 'Fix all');
+      await field.focus();
+      await field.press(undoKey);
+      await expect(SLIPS, 'one undo after Fix all');
+      await field.press(redoKey);
+      await expect(FIXED, 'one redo');
+      await page.close();
+    }
+    log('Fix all takes one undo and one redo in a textarea, an input, a contenteditable and CKEditor');
+  };
+
+  // Across formatting and paragraphs nothing in between is retyped: one undo step per stretch of plain text.
+  const fixAllFormatted = async () => {
+    const page = await open('rich');
+    const field = page.locator('[contenteditable]');
+    const html = '<p>I <b>recieve</b> teh package</p><p>and definately beleive it.</p>';
+    await field.evaluate((el, h) => { el.innerHTML = h; }, html);
+    await field.click();
+    await underlined(page, 'a formatted contenteditable');
+    await page.waitForTimeout(800);
+    await page.locator('grammarfree-ui .buddy-btn').click();
+    await page.locator('grammarfree-ui .fix-all button').click({ timeout: 5000 });
+    await page.waitForTimeout(500);
+    const got = await field.innerHTML();
+    const want = '<p>I <b>receive</b> the package</p><p>and definitely believe it.</p>';
+    if (got !== want) throw new Error(`Fix all in formatted text gave ${JSON.stringify(got)}`);
+    await field.focus();
+    for (let i = 0; i < 3; i++) await field.press(undoKey);
+    const back = await field.innerHTML();
+    if (back !== html) throw new Error(`three undos after Fix all in formatted text gave ${JSON.stringify(back)}`);
+    log('Fix all leaves formatting alone');
+    await page.close();
+  };
+
+  // Run here, one at a time like the rest below.
+  for (const test of [fixAll, fixAllFormatted]) await test();
+
   const growingFrame = async () => {
     const page = await open('frame');
     const frame = page.frames()[1];
@@ -91,11 +186,7 @@ export async function testFields({ context, worker, base, record, log }) {
     await page.locator('input').click();
     await page.waitForTimeout(800);
     if (await marksIn(page).count()) throw new Error('a search box was checked without being asked');
-    // What the right-click menu sends; the menu itself is not reachable from a script.
-    await worker.evaluate(async (url) => {
-      const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
-      await chrome.tabs.sendMessage(tab.id, { type: 'gf:check-on-demand' });
-    }, page.url());
+    await tell(page, 'gf:check-on-demand');
     await underlined(page, 'a search box checked from the right-click menu');
     log('a search box is checked on demand, and only then');
     await page.close();
@@ -119,8 +210,88 @@ export async function testFields({ context, worker, base, record, log }) {
     await page.close();
   };
 
+  // A card that opened by itself never takes Tab, Shift+Tab or the focus. Issue #25.
+  const tabKey = async () => {
+    const page = await open('tab');
+    const card = page.locator('grammarfree-ui .card');
+    const opened = (what) => card.waitFor({ timeout: 15000 }).catch(() => { throw new Error(`no card opened for ${what}`); });
+    const closed = (what) => card.waitFor({ state: 'detached', timeout: 5000 }).catch(() => { throw new Error(`the card stayed open after ${what}`); });
+    const typeIn = async (id, text = 'The package will arive') => {
+      await page.locator(`#${id}`).fill('');
+      await page.locator(`#${id}`).focus();
+      await page.keyboard.type(text, { delay: 10 });
+      await opened(`a pause after typing in #${id}`);
+    };
+    const focusIs = async (want, what) => {
+      await page.waitForTimeout(150);
+      const got = await page.evaluate(() => document.activeElement.id || document.activeElement.localName);
+      if (got !== want) throw new Error(`${what} left focus on ${got}, not ${want}`);
+    };
+
+    for (const [id, before, after] of [['area', 'top', 'line'], ['line', 'area', 'rich'], ['rich', 'line', 'next']]) {
+      for (const [key, want] of [['Tab', after], ['Shift+Tab', before]]) {
+        await typeIn(id);
+        await page.keyboard.press(key);
+        await focusIs(want, `${key} in #${id}`);
+      }
+      await typeIn(id);
+      await page.keyboard.press('Escape');
+      await closed(`Escape in #${id}`);
+      await focusIs(id, `Escape in #${id}`);
+    }
+    await typeIn('code');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await focusIs('code', 'Tab and Shift+Tab in an editor that handles them');
+    const got = await page.locator('#code').getAttribute('title');
+    if (got !== 'indent outdent ') throw new Error(`an editor that handles Tab and Shift+Tab itself got ${JSON.stringify(got)}`);
+    // Our own UI comes after the page's last field; Tab must leave the page, not enter the card or the buddy.
+    await typeIn('last');
+    await page.keyboard.press('Tab');
+    await focusIs('body', "Tab in the page's last field");
+    log('Tab and Shift+Tab stay the page\'s with a card that opened by itself');
+
+    // The way in: the shortcut goes to the card that is open, not the first one, and the card says so.
+    for (const id of ['area', 'line', 'rich']) {
+      await typeIn(id, 'We shuold wait. The package will arive');
+      const about = await card.locator('.accept').getAttribute('aria-label');
+      const shortcut = await worker.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'check-page').shortcut);
+      const hint = await card.locator('.card-keys').innerText();
+      if (!shortcut || !hint.includes(shortcut)) throw new Error(`the card's foot says ${JSON.stringify(hint)}, not how to get in (${shortcut})`);
+      await tell(page, 'gf:check-page');
+      await focusIs('grammarfree-ui', `the shortcut in #${id}`);
+      const now = await card.locator('.accept').getAttribute('aria-label');
+      if (now !== about) throw new Error(`the shortcut in #${id} went from the open card (${about}) to another (${now})`);
+      await page.keyboard.press('Escape');
+      await closed(`Escape in the card for #${id}`);
+      await focusIs(id, `Escape in the card for #${id}`);
+    }
+    log('the shortcut moves into the open card, and Escape goes back to typing');
+
+    // A card the user clicked open still takes Tab.
+    await typeIn('area');
+    const box = await marksIn(page).first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y - 6);
+    await page.keyboard.press('Tab');
+    await focusIs('grammarfree-ui', 'Tab with a card the user clicked open');
+
+    // Losing a focused card to a scroll must not make the next one that opens take the focus.
+    await page.keyboard.press('Escape');
+    await page.locator('#area').fill(`We shuold wait.\n${'All good here.\n'.repeat(20)}`);
+    await page.locator('#area').press('ControlOrMeta+Home');
+    await underlined(page, 'a long text');
+    await tell(page, 'gf:check-page');
+    await focusIs('grammarfree-ui', 'the shortcut in a long text');
+    await page.locator('#area').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await closed('its word scrolled away');
+    await typeIn('area');
+    await focusIs('area', 'a card opening by itself after a focused one scrolled away');
+    log('a clicked card takes Tab; one that opens by itself never takes the focus');
+    await page.close();
+  };
+
   // One at a time: a page in the background does not draw.
-  for (const test of [ckeditor, growingFrame, searchBox, otherLanguage]) await test();
+  for (const test of [ckeditor, growingFrame, searchBox, otherLanguage, tabKey]) await test();
 }
 
 // A dismissal outlives a reload, for the same text on the same site; a rule turned off stays off

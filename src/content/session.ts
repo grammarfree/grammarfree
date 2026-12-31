@@ -72,6 +72,8 @@ export class FieldSession {
   private disposed = false;
   /** Called when the merged suggestions have been rebuilt, so a caret resting in a newly marked word can open its card. */
   onMarks?: () => void;
+  /** Set while one edit stands for several (Fix all): the text after each, so marks are carried across them in turn. */
+  steps: string[] | null = null;
 
   constructor(readonly el: Field) {
     this.sync(true);
@@ -97,9 +99,14 @@ export class FieldSession {
     if (old !== text && store.session === this) store.done = false;
     this.text = text;
     if (this.settledText !== null && text !== this.settledText) this.settledText = null;
-    rebaseEntries(store.history, this.historyField, old, text);
-    this.local = rebase(this.local, old, text);
-    this.aiResults = rebase(this.aiResults, old, text);
+    // One diff over the whole of such an edit would drop every mark between the first change and the last.
+    let from = old;
+    for (const to of this.steps?.at(-1) === text ? this.steps : [text]) {
+      rebaseEntries(store.history, this.historyField, from, to);
+      this.local = rebase(this.local, from, to);
+      this.aiResults = rebase(this.aiResults, from, to);
+      from = to;
+    }
     store.invalidateGeometry();
     this.remerge();
     this.schedule();
