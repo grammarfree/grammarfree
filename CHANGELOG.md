@@ -37,5 +37,6 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Other languages are left alone**: a paragraph that isn't in English is no longer underlined almost word for word. Chrome's own spellcheck comes back for it, and the AI check reads it by its own language's rules.
 - **Right-click check works in search boxes**: it used to report a blank page.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
+- **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main

@@ -42,6 +42,30 @@ describe('providers', () => {
     expect(await createProvider({ kind: 'gemini', baseUrl: 'https://g', apiKey: 'k', model: 'm' }).complete('s', 'u')).toBe('ok');
   });
 
+  it('gemini refuses a reply that was cut off or blocked, and passes a whole one', async () => {
+    const ask = (body: unknown) => {
+      mockFetch(body);
+      return createProvider({ kind: 'gemini', baseUrl: 'https://g', apiKey: 'k', model: 'm' }).complete('s', 'u');
+    };
+    const said = (finishReason?: string) => ({ candidates: [{ content: { parts: [{ text: 'half a rewr' }] }, finishReason }] });
+    expect(await ask(said('STOP'))).toBe('half a rewr');
+    expect(await ask(said())).toBe('half a rewr');
+    await expect(ask(said('MAX_TOKENS'))).rejects.toThrow('Google Gemini ran out of room');
+    await expect(ask(said('SAFETY'))).rejects.toThrow('Google Gemini declined');
+    await expect(ask(said('OTHER'))).rejects.toThrow('Google Gemini sent an unusable reply');
+    await expect(ask({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } })).rejects.toThrow('Google Gemini declined');
+  });
+
+  it('ollama refuses a reply that was cut off, and passes a whole one', async () => {
+    const ask = (done_reason?: string) => {
+      mockFetch({ message: { content: 'half a rewr' }, done: true, done_reason });
+      return createProvider({ kind: 'ollama', baseUrl: 'http://localhost:11434', model: 'm' }).complete('s', 'u');
+    };
+    expect(await ask('stop')).toBe('half a rewr');
+    expect(await ask()).toBe('half a rewr');
+    await expect(ask('length')).rejects.toThrow('Ollama ran out of room');
+  });
+
   it('surfaces HTTP errors', async () => {
     mockFetch({}, false);
     await expect(createProvider({ kind: 'openai-compatible', baseUrl: 'https://x', model: 'm' }).complete('s', 'u')).rejects.toThrow(/500/);
