@@ -214,3 +214,43 @@ it('drops late checks and cached marks when resuming under another provider revi
     vi.unstubAllGlobals();
   }
 });
+
+it('cancels a check under way when its field is left, and only then', async () => {
+  vi.useFakeTimers();
+  stubField();
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => callback());
+  const sendMessage = vi.fn(async (_req: { type: string; fieldId?: number }): Promise<unknown> => ({ ok: true, data: [] }));
+  vi.stubGlobal('chrome', { runtime: { sendMessage } });
+  const previous = store.settings;
+  store.settings = { ...previous, configured: true, localChecks: false, aiChecks: true };
+  const session = new FieldSession(new Textarea() as unknown as HTMLTextAreaElement);
+  const requests = (type: string) => sendMessage.mock.calls.map(([r]) => r).filter((r) => r.type === type);
+  try {
+    await vi.advanceTimersByTimeAsync(2000);
+    session.pause();
+    expect(requests('check')).toHaveLength(1);
+    expect(requests('cancel-check')).toHaveLength(0);
+
+    sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+    session.resume();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.ai.state).toBe('checking');
+    session.pause();
+    expect(session.ai.state).toBe('idle');
+    expect(requests('cancel-check')).toEqual([{ type: 'cancel-check', fieldId: requests('check')[1]!.fieldId }]);
+    session.pause();
+    expect(requests('cancel-check')).toHaveLength(1);
+
+    // After an update Chrome throws from sendMessage itself; leaving a field must survive that.
+    sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+    session.resume();
+    await vi.advanceTimersByTimeAsync(1);
+    sendMessage.mockImplementation(() => { throw new Error('Extension context invalidated.'); });
+    expect(() => session.pause()).not.toThrow();
+  } finally {
+    session.dispose();
+    store.settings = previous;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

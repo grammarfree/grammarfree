@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSystemPrompt, cleanRewrite, extractJson, parseCheck, type Para } from '../src/core/prompt';
+import { CHECK_SCHEMA, SYNONYM_SCHEMA, TONE_SCHEMA, checkSystemPrompt, cleanRewrite, extractJson, parseCheck, type Para } from '../src/core/prompt';
 import { DEFAULT_SETTINGS } from '../src/core/storage';
 
 const paras: Para[] = [
@@ -62,6 +62,7 @@ describe('prompts', () => {
 
   it('extracts JSON from chatter and cleans rewrites', () => {
     expect(extractJson('Sure! {"a":1} hope that helps')).toEqual({ a: 1 });
+    expect(extractJson('\n  ```json\n{"a":1}\n```  \n')).toEqual({ a: 1 });
     expect(cleanRewrite('```\n"Hello there."\n```')).toBe('Hello there.');
     expect(cleanRewrite('He said "hi" to me.')).toBe('He said "hi" to me.');
   });
@@ -70,5 +71,26 @@ describe('prompts', () => {
 it('refuses malformed items and bounded recovery never extracts a nested empty list', () => {
   for (const raw of ['{bad:[]}', '{"suggestions":[null]}', '{"suggestions":[{"original":"word","replacements":1}]}', '['.repeat(100_000)]) {
     expect(() => parseCheck(raw, paras)).toThrow('invalid suggestions');
+  }
+});
+
+it('skips a malformed item and keeps the good ones around it', () => {
+  const good = item({ original: 'This are', replacements: ['This is'] });
+  const raw = JSON.stringify({ suggestions: [null, good, item({ p: { toString: null }, original: 'nope', replacements: ['x'] }), { original: 'word', replacements: 1 }, item({ p: 1, original: 'Their', replacements: ["They're"] })] });
+  expect(parseCheck(raw, paras).map((s) => s.original)).toEqual(['This are', 'Their']);
+});
+
+it('writes schemas the strict modes accept: every object is closed and every property required', () => {
+  const objects: any[] = [];
+  const walk = (s: any) => {
+    if (!s || typeof s !== 'object') return;
+    if (s.type === 'object') objects.push(s);
+    Object.values(s).forEach(walk);
+  };
+  [CHECK_SCHEMA, SYNONYM_SCHEMA, TONE_SCHEMA].forEach(walk);
+  expect(objects.length).toBeGreaterThanOrEqual(4);
+  for (const o of objects) {
+    expect(o.additionalProperties).toBe(false);
+    expect([...o.required].sort()).toEqual(Object.keys(o.properties).sort());
   }
 });

@@ -1,4 +1,4 @@
-import { requestJson, ProviderError } from './transport';
+import { abortable, DEADLINE_MS, ProviderError, requestJson } from './transport';
 export { ProviderError } from './transport';
 import { ChatGptError } from '../chatgpt/oauth';
 import { complete as completeChatGpt, DEFAULT_CHATGPT_MODEL, listChatGptModels } from '../chatgpt/inference';
@@ -112,20 +112,61 @@ export function toGeminiSchema(s: any): any {
   return out;
 }
 
+/** Instructions carrying the schema, for a provider or server with no setting for it. */
+const withSchema = (system: string, schema?: object) =>
+  schema ? `${system}\n\nReply with only a JSON value that matches this JSON Schema, and nothing else:\n${JSON.stringify(schema)}` : system;
+
+/** Servers and models that refused the optional settings, so each is asked only once while the worker lives. */
+const plainOnly = new Set<string>();
+
+/**
+ * Sends the request with its optional settings (reply schema, temperature), and
+ * once more without them when the server refuses it: many servers that copy
+ * these APIs, and older models, reject settings they don't know.
+ */
+async function withFallback(c: ProviderConfig, request: (plain: boolean) => Promise<any>): Promise<any> {
+  const key = JSON.stringify([c.kind, c.baseUrl, c.model]);
+  if (plainOnly.has(key)) return request(true);
+  try {
+    return await request(false);
+  } catch (e) {
+    if (!(e instanceof ProviderError && (e.status === 400 || e.status === 422))) throw e;
+    const reply = await request(true);
+    plainOnly.add(key);
+    return reply;
+  }
+}
+
+/** A reply that stopped early is never used: half a rewrite would replace the whole text. */
+function requireWhole(c: ProviderConfig, stop: unknown) {
+  if (stop === 'length' || stop === 'max_tokens' || stop === 'model_context_window_exceeded') {
+    throw new ProviderError(`${PROVIDERS[c.kind].label} ran out of room before finishing its reply. Try a shorter text or another model.`);
+  }
+  if (stop === 'refusal' || stop === 'content_filter') throw new ProviderError(`${PROVIDERS[c.kind].label} declined to answer for this text.`);
+  if (stop === 'schema_enforcement_failed') throw new ProviderError(`${PROVIDERS[c.kind].label} sent an unusable reply. Try again.`);
+}
+
+/** OpenAI's reasoning models (GPT-5 and later, o-series), which refuse any temperature but their own. */
+const fixedTemperature = (model = '') => /(^|\/)(gpt-([5-9]|\d\d)|o\d)/.test(model);
+
 function openaiCompatible(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
-      const data = await requestJson(`${trim(c.baseUrl ?? '')}/chat/completions`, {
+      const schema = opts?.schema;
+      const data = await withFallback(c, (plain) => requestJson(`${trim(c.baseUrl ?? '')}/chat/completions`, {
         method: 'POST',
         signal: opts?.signal,
         headers: { 'content-type': 'application/json', ...(c.apiKey ? { authorization: `Bearer ${c.apiKey}` } : {}) },
         body: JSON.stringify({
           model: c.model,
-          temperature: 0.2,
-          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          ...(plain || fixedTemperature(c.model) ? {} : { temperature: 0.2 }),
+          ...(schema && !plain ? { response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } } } : {}),
+          messages: [{ role: 'system', content: plain ? withSchema(system, schema) : system }, { role: 'user', content: user }],
         }),
-      });
-      return data.choices?.[0]?.message?.content ?? '';
+      }));
+      const choice = data.choices?.[0];
+      requireWhole(c, choice?.message?.refusal ? 'refusal' : choice?.finish_reason);
+      return choice?.message?.content ?? '';
     },
   };
 }
@@ -153,7 +194,8 @@ function ollama(c: ProviderConfig): Provider {
 function anthropic(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
-      const data = await requestJson(`${trim(c.baseUrl ?? '')}/v1/messages`, {
+      const schema = opts?.schema;
+      const data = await withFallback(c, (plain) => requestJson(`${trim(c.baseUrl ?? '')}/v1/messages`, {
         method: 'POST',
         signal: opts?.signal,
         headers: {
@@ -162,8 +204,16 @@ function anthropic(c: ProviderConfig): Provider {
           'anthropic-version': '2023-06-01',
           'anthropic-dangerous-direct-browser-access': 'true',
         },
-        body: JSON.stringify({ model: c.model, max_tokens: 4096, temperature: 0.2, system, messages: [{ role: 'user', content: user }] }),
-      });
+        body: JSON.stringify({
+          model: c.model,
+          // Current models think first, and that counts. No temperature: they refuse one.
+          max_tokens: plain ? 4096 : 16_000,
+          ...(schema && !plain ? { output_config: { format: { type: 'json_schema', schema } } } : {}),
+          system: plain ? withSchema(system, schema) : system,
+          messages: [{ role: 'user', content: user }],
+        }),
+      }));
+      requireWhole(c, data.stop_reason);
       return (data.content ?? []).map((b: { text?: string }) => b.text ?? '').join('');
     },
   };
@@ -200,10 +250,7 @@ function chatgpt(c: ProviderConfig): Provider {
     async complete(system, user, opts) {
       try {
         // The plan flow takes no response-format setting, so the schema goes in the instructions.
-        const instructions = opts?.schema
-          ? `${system}\n\nReply with only a JSON value that matches this JSON Schema, and nothing else:\n${JSON.stringify(opts.schema)}`
-          : system;
-        return await completeChatGpt(c.model, instructions, user, { signal: opts?.signal });
+        return await completeChatGpt(c.model, withSchema(system, opts?.schema), user, { signal: opts?.signal });
       } catch (e) {
         if (e instanceof ChatGptError) throw new ProviderError(e.message, e.status, e.retryAfterSec);
         throw e;
@@ -232,23 +279,32 @@ function chromeAi(): Provider {
 
 export function createProvider(c: ProviderConfig): Provider {
   switch (c.kind) {
-    case 'chatgpt': return chatgpt(c);
-    case 'chrome-ai': return chromeAi();
-    case 'ollama': return reaching(c, ollama(c));
+    case 'chatgpt': return bounded(c, chatgpt(c));
+    case 'chrome-ai': return bounded(c, chromeAi());
+    case 'ollama': return bounded(c, ollama(c));
     case 'lmstudio':
-    case 'openai-compatible': return reaching(c, openaiCompatible(c));
-    case 'anthropic': return reaching(c, anthropic(c));
-    case 'gemini': return reaching(c, gemini(c));
+    case 'openai-compatible': return bounded(c, openaiCompatible(c));
+    case 'anthropic': return bounded(c, anthropic(c));
+    case 'gemini': return bounded(c, gemini(c));
   }
 }
 
-/** fetch reports an unreachable server as "Failed to fetch"; people see which provider it was instead. */
-function reaching(c: ProviderConfig, p: Provider): Provider {
+/**
+ * Every provider answers in time or fails, whatever it does with the signal, and
+ * the failure names the provider: fetch only says "Failed to fetch" or "signal timed out".
+ */
+function bounded(c: ProviderConfig, p: Provider): Provider {
   return {
     async complete(system, user, opts) {
+      const deadline = AbortSignal.timeout(DEADLINE_MS);
+      const signal = opts?.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       try {
-        return await p.complete(system, user, opts);
+        return await abortable(p.complete(system, user, { ...opts, signal }), signal);
       } catch (e) {
+        opts?.signal?.throwIfAborted();
+        if (deadline.aborted || (e instanceof DOMException && e.name === 'TimeoutError')) {
+          throw new ProviderError(`${PROVIDERS[c.kind].label} took too long to answer. Try again, or pick a faster model.`);
+        }
         if (e instanceof TypeError && /fetch|network/i.test(e.message)) {
           throw new ProviderError(`grammarfree couldn't reach ${PROVIDERS[c.kind].label}.`);
         }

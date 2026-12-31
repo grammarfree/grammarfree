@@ -1,6 +1,6 @@
 // `pnpm test:ext`: load the unpacked test build in a throwaway Chrome profile, open /try on the
 // local site, type misspellings, wait for Harper's underlines, accept one suggestion and undo it,
-// try the harder kinds of field (test-ext-fields.mjs), and fail on any extension or content-script runtime error.
+// try the harder kinds of field (test-ext-fields.mjs), check with a stand-in AI server (test-ext-ai.mjs), and fail on any extension or content-script runtime error.
 // It never touches the user's Chrome profile. No AI provider key is needed.
 //
 // Env: GF_EXT_SKIP_BUILD=1 reuses .output/chrome-mv3-test; GF_EXT_SKIP_SITE_BUILD=1 reuses .output/site
@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { testAi } from './test-ext-ai.mjs';
 import { testFields } from './test-ext-fields.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -188,9 +189,10 @@ try {
   log('undo restored the text');
 
   await testFields({ context, worker, base, record, log });
+  await testAi({ context, worker, base, record, log });
 
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
-  else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields covered, no runtime errors');
+  else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');
 } catch (e) {
   fail(e instanceof Error ? e.message : String(e));
 } finally {

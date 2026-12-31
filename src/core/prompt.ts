@@ -50,7 +50,7 @@ export function checkSystemPrompt(
           .join('\n');
   const kindLine =
     helpers.factCheck || helpers.aiTells
-      ? '\n- kind: "fact" or "ai-tell" for the extra checks below; leave it out for ordinary problems'
+      ? '\n- kind: "fact" or "ai-tell" for the extra checks below; "none" for ordinary problems'
       : '';
   return `You are an expert copy editor working in ${DIALECT[s.dialect]}.
 Review each <p> paragraph and report concrete problems in these categories only:
@@ -79,6 +79,10 @@ export const WRITING_RULES = `Two extra checks, reported with kind set. Use cate
 export const checkUserPrompt = (paras: { id: number; text: string }[]) =>
   paras.map((p) => `<p id="${p.id}">${p.text}</p>`).join('\n');
 
+/*
+  OpenAI and Claude take a schema only when every object lists all of its
+  properties as required and allows no others, so all three schemas do.
+*/
 export const CHECK_SCHEMA = {
   type: 'object',
   properties: {
@@ -93,19 +97,21 @@ export const CHECK_SCHEMA = {
           title: { type: 'string' },
           explanation: { type: 'string' },
           category: { type: 'string', enum: CATEGORIES },
-          kind: { type: 'string', enum: ['fact', 'ai-tell'] },
+          kind: { type: 'string', enum: ['fact', 'ai-tell', 'none'] },
         },
-        required: ['p', 'original', 'replacements', 'title', 'explanation', 'category'],
+        required: ['p', 'original', 'replacements', 'title', 'explanation', 'category', 'kind'],
+        additionalProperties: false,
       },
     },
   },
   required: ['suggestions'],
+  additionalProperties: false,
 };
 
 /** Parse a JSON value out of a model reply, tolerating fences and chatter. */
 export function extractJson(raw: string): unknown {
   if (raw.length > 512_000) return null;
-  const s = raw.replace(/^s*```(?:json)?|```s*$/gi, '').trim();
+  const s = raw.replace(/^\s*```(?:json)?|```\s*$/gi, '').trim();
   try { return JSON.parse(s); } catch { /* recover one value surrounded by chatter */ }
   const start = s.search(/[[{]/);
   if (start < 0) return null;
@@ -151,6 +157,7 @@ export interface Para { id: number; offset: number; text: string }
  * Turn a model reply into suggestions with offsets into the full text.
  * Models cannot count characters, so offsets are recovered by finding each
  * `original` in its paragraph; repeats map to successive occurrences.
+ * A malformed item is skipped; the reply is refused only when nothing in it is usable.
  */
 export function parseCheck(raw: string, paras: Para[], dictionary: string[] = []): Suggestion[] {
   const json = extractJson(raw);
@@ -163,13 +170,14 @@ export function parseCheck(raw: string, paras: Para[], dictionary: string[] = []
   const dict = new Set(dictionary.map((w) => w.toLowerCase()));
   const cursor = new Map<string, number>();
   const out: Suggestion[] = [];
+  let malformed = 0;
 
   for (const item of items) {
-    if (!item || typeof item !== 'object') invalidReply('suggestions');
-    const it = item as Record<string, unknown>;
+    const it = (item ?? {}) as Record<string, unknown>;
     const original = typeof it.original === 'string' ? it.original : '';
     if (!original || !(Array.isArray(it.replacements) && it.replacements.every(r => typeof r === 'string') || typeof it.replacement === 'string')) {
-      invalidReply('suggestions');
+      malformed++;
+      continue;
     }
     const reps = (Array.isArray(it.replacements) ? it.replacements : typeof it.replacement === 'string' ? [it.replacement] : [])
       .filter((r): r is string => typeof r === 'string' && r !== original)
@@ -181,7 +189,7 @@ export function parseCheck(raw: string, paras: Para[], dictionary: string[] = []
     if (category === 'correctness' && dict.has(original.trim().toLowerCase())) continue;
 
     // Prefer the named paragraph; fall back to any paragraph containing the text.
-    const candidates = [byId.get(Number(it.p)), ...paras].filter(Boolean) as Para[];
+    const candidates = [byId.get(typeof it.p === 'object' ? NaN : Number(it.p)), ...paras].filter(Boolean) as Para[];
     let placed: { para: Para; at: number } | null = null;
     for (const para of candidates) {
       const key = `${para.id}\u0000${original}`;
@@ -207,6 +215,7 @@ export function parseCheck(raw: string, paras: Para[], dictionary: string[] = []
       ...(kind ? { kind } : {}),
     });
   }
+  if (malformed && malformed === items.length) invalidReply('suggestions');
   return dropOverlaps(out);
 }
 
@@ -259,6 +268,7 @@ export const SYNONYM_SCHEMA = {
   type: 'object',
   properties: { synonyms: { type: 'array', items: { type: 'string' } } },
   required: ['synonyms'],
+  additionalProperties: false,
 };
 
 export const TONE_SCHEMA = {
@@ -270,10 +280,12 @@ export const TONE_SCHEMA = {
         type: 'object',
         properties: { label: { type: 'string' }, emoji: { type: 'string' }, strength: { type: 'number' } },
         required: ['label', 'emoji', 'strength'],
+        additionalProperties: false,
       },
     },
   },
   required: ['tones'],
+  additionalProperties: false,
 };
 
 export const TONE_PROMPT = `Detect how the user's text sounds to a reader. Return up to four tones, strongest first,
