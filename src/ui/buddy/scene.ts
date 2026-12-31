@@ -36,7 +36,7 @@ export const PENCIL = {
 
 /** The marks the pencil makes, as points along the stroke. */
 const MARKS: Record<Mark, readonly (readonly [number, number])[]> = {
-  // A cursive scribble low on the note: on the brim, when it wears its hat.
+  // A cursive scribble low on the note: at the foot of the sheet.
   jot: Array.from({ length: 33 }, (_, i) => {
     const t = i / 32;
     const a = Math.PI * 2 * 4 * t;
@@ -387,6 +387,7 @@ interface Geometry {
   depth: boolean;
   amount: number;
   turn: number;
+  flap: number;
   angles: number[];
   pieces: Piece[];
   drawing?: PaperDrawing;
@@ -398,12 +399,12 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
   const folded = build(p.paper.name);
   const rigid = !!folded.def.faceless;
   const depth = size >= 56;
-  const { angles, amount } = p.paper;
+  const { angles, amount, flap = 0 } = p.paper;
   const { turn } = p;
   let memo = geometry.get(p);
-  if (!memo || memo.folded !== folded || memo.depth !== depth || memo.amount !== amount || memo.turn !== turn ||
+  if (!memo || memo.folded !== folded || memo.depth !== depth || memo.amount !== amount || memo.turn !== turn || memo.flap !== flap ||
       memo.angles.length !== angles.length || angles.some((angle, i) => angle !== memo!.angles[i])) {
-    memo = { folded, depth, amount, turn, angles: [...angles], pieces: render(folded, angles, amount, depth, turn) };
+    memo = { folded, depth, amount, turn, flap, angles: [...angles], pieces: render(folded, angles, amount, depth, turn, flap) };
     geometry.set(p, memo);
   }
   if (rigid && memo.drawing?.size === size) return memo.drawing;
@@ -423,7 +424,8 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
   const seamsByPanel = compact ? compactSeams(pieces) : null;
   const fine = lineScale(size);
   const edgeWidth = compact ? 24 / Math.max(1, size) : CREASE_WIDTH * fine;
-  const cutWidth = CREASE_WIDTH * fine;
+  // A stroke has to be a pixel wide to hide the hairline between two antialiased edges, however thin the creases are.
+  const cutWidth = Math.max(CREASE_WIDTH * fine, 24 / Math.max(1, size));
   let silhouette: Paper['silhouette'] = null;
   if (rigid && many && ink > 0) {
     silhouette = { d: pieces.map(piece => outlineOf(piece)).join(''), opacity: ink, width: compact ? edgeWidth * 2 : HALO.width * 2 * fine };
@@ -528,7 +530,7 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
 
 /**
  * Where the light throws the model's shadow: down and to the right on the page, however the model is turned. Higher
- * off the page it falls further away and thins out, which is what makes a flying plane fly.
+ * off the page it falls further away and thins out, which is what makes a flying crane fly.
  */
 function castOn(ground: Paper['ground'], p: Pose): Paper['ground'] {
   if (!ground) return null;

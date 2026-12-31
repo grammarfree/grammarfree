@@ -253,7 +253,7 @@ const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 
 suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000 }, () => {
   /** The folds with no face that the product plays, and the lab's that the sweep covers. */
-  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'hat', 'helmet', 'boat'];
+  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly'];
 
   for (const name of BLANK) {
     it(`${name}: at the start of its folds it is a blank square in the note's own outline`, () => {
@@ -281,7 +281,7 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
   }
 
   it('the product recuts the note only while it is turned edge-on, where nothing of it shows', () => {
-    for (const [scene, model] of [['done-held', 'plane'], ['mistake', 'fan']] as const) {
+    for (const [scene, model] of [['done-held', 'crane'], ['mistake', 'fan']] as const) {
       const shots = shotsOf(scene);
       const out = shots.findIndex((s) => s.current === model);
       const home = shots.findIndex((s, k) => k > out && s.current !== model);
@@ -317,7 +317,7 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
 
   it('the beats before and after a fold are short, and the pad is there for all of them but the fold', () => {
     const shots = shotsOf('done-held');
-    const cut = shots.find((s) => s.current === 'plane')!;
+    const cut = shots.find((s) => s.current === 'crane')!;
     // The note gathers itself in about an eighth of a second and is half way over a fifth of a second later.
     expect(cut.t).toBeGreaterThan(GATHER - 0.02);
     expect(cut.t).toBeLessThan(GATHER + TURN_OVER / 2 + 0.06);
@@ -325,9 +325,9 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
     const gone = shots.filter((s) => Math.max(...padOpacity(s.frame)) === 0);
     expect(gone.length).toBeGreaterThan(0);
     expect(gone[0]!.t).toBeGreaterThan(GATHER - 0.02);
-    for (const s of shots) if (s.current === 'plane') expect(Math.max(...padOpacity(s.frame)), at(s)).toBe(0);
+    for (const s of shots) if (s.current === 'crane') expect(Math.max(...padOpacity(s.frame)), at(s)).toBe(0);
     // Turning home, the note has its face again by the time it is flat, and the pad right after.
-    const open = shots.findLast((s) => s.current === 'plane' && folded(s))!;
+    const open = shots.findLast((s) => s.current === 'crane' && folded(s))!;
     const home = shots.find((s) => s.t > open.t && s.current === 'flat' && faceShown(s.frame) === 1 && Math.min(...padOpacity(s.frame)) === 1)!;
     expect(home.t - open.t).toBeLessThan(TURN_OVER + 0.1);
   });
@@ -413,8 +413,8 @@ suite('the product buddy: highlights stay in the eyes', () => {
 // --- Timing ----------------------------------------------------------------------------------------------------------
 
 suite('the product buddy: a state is shown for as long as its animation takes', { timeout: 30_000 }, () => {
-  const held = () => timeline(shotsOf('done-held'), 'plane');
-  const product = () => timeline(shotsOf('done'), 'plane');
+  const held = () => timeline(shotsOf('done-held'), 'crane');
+  const product = () => timeline(shotsOf('done'), 'crane');
 
   it('the done fold finishes when it is left alone', () => {
     const t = held();
@@ -431,7 +431,8 @@ suite('the product buddy: a state is shown for as long as its animation takes', 
   it('a rewrite in the product ends with the finished fold on screen', () => {
     const t = product();
     expect(t.furthest).toBe(t.steps);
-    expect(t.folded!).toBeLessThanOrEqual(1.2);
+    // The note turns over first (about 0.4 s), then five folds.
+    expect(t.folded!).toBeLessThanOrEqual(1.9);
     expect(t.held).toBeGreaterThanOrEqual(1.5);
   });
 
@@ -453,7 +454,7 @@ suite('the product buddy: a state is shown for as long as its animation takes', 
   });
 
   it('a state that needs the face gets it within three quarters of a second', () => {
-    // The longest way round: the plane has to open and the note turn back over before there is a face to show.
+    // The longest way round: the crane has to open and the note turn back over before there is a face to show.
     const arrives = scenario('done-then-mistake').actions[1]![0];
     expect(faceBackAfter(shotsOf('done-then-mistake'), arrives)).toBeLessThanOrEqual(0.75);
   });
@@ -478,7 +479,7 @@ function scrubbed(name: PoseName, n: number) {
 }
 
 /** The folds the product plays and the lab models the pixel sweep covers (`pnpm buddy:sweep`). */
-const SWEPT: readonly PoseName[] = ['grip', 'tucked', 'droop', 'fan', 'crane', 'plane', 'hat', 'helmet'];
+const SWEPT: readonly PoseName[] = ['grip', 'tucked', 'droop', 'fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly'];
 const STEPS = 500;
 /** The most a whole-drawing opacity may change in 1/500 of a model's folds: 0.004 per 1/1000 of the scrubber. */
 const TICK = 0.008;

@@ -88,7 +88,7 @@ describe('step motion in notation', () => {
   it('writes and reads ease and bounce, and still reads pop', () => {
     expect(text({ ease: 'out' })).toBe('step "turn" ease=out\n  fold A:C +90 move B');
     expect(text({ ease: [0.3, 1.2, 0.5, 1], bounce: 0.5 })).toContain('step "turn" ease=bezier(0.3,1.2,0.5,1) bounce=0.5');
-    for (const extra of [{ pop: true }, { ease: 'inOut' }, { ease: [0.3, 1.2, 0.5, 1] }, { bounce: 0.25 }, { pop: true, bounce: 0 }]) {
+    for (const extra of [{ pop: true }, { ease: 'inOut' }, { ease: [0.3, 1.2, 0.5, 1] }, { bounce: 0.25 }, { time: 0.6 }, { ease: 'crease', time: 2 }, { pop: true, bounce: 0 }]) {
       expect(compileNotation(text(extra), crane).steps[0]).toEqual({ ...step, ...extra });
     }
     expect(compileNotation('step "x" pop\n fold A:C 90 move B', crane).steps[0]!.pop).toBe(true);
@@ -100,12 +100,14 @@ describe('step motion in notation', () => {
     expect(bad('step "x" ease=bezier(2,0,0.5,1)')).toThrow('Line 1: ease must be');
     expect(bad('step "x" ease=bezier(0.2,0,0.5)')).toThrow('Line 1: ease must be');
     expect(bad('step "x" bounce=2')).toThrow('Line 1: bounce must be');
+    expect(bad('step "x" time=0')).toThrow('Line 1: time must be');
     expect(bad('step "x" ease=out ease=in')).toThrow('Line 1: Invalid step option');
     expect(bad('step "x" sparkle')).toThrow('Line 1: Invalid step option');
   });
 
   it('writes motion into the TypeScript', () => {
-    const ts = sculptToTypeScript('X', { ...crane, steps: [{ ...step, ease: [0.3, 1.2, 0.5, 1], bounce: 0.4 }, { ...step, ease: 'out' }] });
+    const ts = sculptToTypeScript('X', { ...crane, steps: [{ ...step, ease: [0.3, 1.2, 0.5, 1], bounce: 0.4 }, { ...step, ease: 'out', time: 0.6 }] });
+    expect(ts).toContain('time: 0.6,');
     expect(ts).toContain('ease: [0.3, 1.2, 0.5, 1],');
     expect(ts).toContain('bounce: 0.4,');
     expect(ts).toContain("ease: 'out',");

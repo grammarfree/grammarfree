@@ -74,10 +74,10 @@ function play(name: PoseName) {
 const LIMIT: Record<Signal, number> = { fill: 6, shadow: 3, crease: 20, line: 0.15, ridge: 36, rim: 0.15, ground: 0.03, rig: 0.5 };
 /**
  * What one model may do that the others may not. The helmet's brim comes down over some ten layers whose bottom edges
- * lie on one line: it covers them in a single frame, and this measure counts that one line ten times (48 units, with
- * 1.4 of fill). Its horns show both faces' outlines in the frame they stand edge-on (22).
+ * lie on one line: it covers them in a single frame, and this measure counts that one line ten times (67 units, with
+ * 1.4 of fill). It is also drawn 1.6 times life size, so its brim, coming down at its quickest, turns 6.6 of fill a frame. Its horns show both faces' outlines in the frame they stand edge-on (22).
  */
-const LIMITS: Partial<Record<PoseName, Partial<Record<Signal, number>>>> = { helmet: { crease: 50 } };
+const LIMITS: Partial<Record<PoseName, Partial<Record<Signal, number>>>> = { helmet: { crease: 70, fill: 7 } };
 /**
  * A lurch: a corner of the paper travels more than `least` (of the 24-unit sheet) in a frame, and more than `times`
  * what any corner does in the frame before and the frame after. Honest motion is within 1.05 times its neighbours. The
@@ -93,9 +93,9 @@ const SLACK = 0.02;
  * against were 0.2 to 1.2: a quarter of a unit of line, near full strength, at each end of a first fold's crease.
  */
 const STRAY = 0.02;
-const MODELS: readonly PoseName[] = ['crane', 'helmet', 'plane'];
+const MODELS: readonly PoseName[] = ['crane', 'helmet', 'plane', 'fuji'];
 /** The folds whose first creases meet the sheet's edge, and the sculpture and the helmet that share the ridge code with them. */
-const RIDGED: readonly PoseName[] = ['plane', 'hat', 'crane', 'helmet'];
+const RIDGED: readonly PoseName[] = ['plane', 'fuji', 'crane', 'helmet'];
 const played = new Map<PoseName, ReturnType<typeof play>>();
 const run = (name: PoseName) => played.get(name) ?? played.set(name, play(name)).get(name)!;
 
@@ -148,7 +148,8 @@ suite('a fold plays without a break', { timeout: 60_000 }, () => {
       expect(last.rim).toBe(0);
       expect(last.line).toBeGreaterThan(0.75);
       expect(last.ground).toBeGreaterThan(0.2);
-      expect(Math.max(...last.dark)).toBeGreaterThan(0.05);
+      // Fuji is pressed flat: no panel of it is turned from the light.
+      if (name !== 'fuji') expect(Math.max(...last.dark)).toBeGreaterThan(0.05);
       // The rim gives way to the model's own lines as they form, never before: the two always add up to an outline.
       for (const [s, fr] of frames.entries()) expect(fr.seen.rim + fr.seen.line, `at ${s / FRAMES}`).toBeGreaterThan(0.6);
     });

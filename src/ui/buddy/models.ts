@@ -1,4 +1,5 @@
 import type { PoseDef } from './origami';
+import { CRANE } from './crane';
 import { FAN } from './fan';
 
 const FLAT_VIEW = { rx: 0, ry: 0, rz: 0, x: 0, y: 0, s: 1 } as const;
@@ -21,34 +22,29 @@ export const MODELS = {
     pad: 1,
     pace: 0.8,
   },
-  plane: {
-    label: 'Paper plane',
+  // A rewrite is done: a crane, folded in the order it is taught, that beats its wings.
+  crane: {
+    label: 'Crane',
     flies: true,
-    creases: [
-      { from: [0.5, 0], to: [0, 0.5], toward: [0, 0], angle: -180, note: 'Fold both corners to the middle' },
-      { from: [0.5, 0], to: [1, 0.5], toward: [1, 0], angle: -180, with: true },
-      { from: [0.5, 0], to: [0.0858, 1], toward: [0, 0.9], angle: -180, note: 'Fold the edges in again' },
-      { from: [0.5, 0], to: [0.9142, 1], toward: [1, 0.9], angle: -180, with: true },
-      { from: [0.5, 0], to: [0.5, 1], toward: [1, 0.5], angle: 180, note: 'Fold it in half' },
-      { from: [0.4, 0], to: [0.4, 1], toward: [0, 0.8], angle: -86, only: 'left', note: 'Open the wings' },
-      { from: [0.4, 0], to: [0.4, 1], toward: [0, 0.8], angle: -86, only: 'right', with: true },
-    ],
-    view: { rx: 20, ry: -65, rz: 40, x: 1.5, y: 0.5, s: 1 },
-    pad: 0,
-    faceless: true,
-    exit: true,
-    pace: 0.2,
-  },
-  fan: {
-    label: 'Fan',
     creases: [],
-    sculpt: FAN,
+    sculpt: CRANE,
     // A sculpture turns by its own views (see sculpt.ts).
     view: { rx: 0, ry: 0, rz: 0, x: 0, y: 0, s: 1 },
     pad: 0,
     faceless: true,
     exit: true,
-    pace: 0.5,
+    pace: 0.24,
+  },
+  // Nothing left to fix: a fan, pleated blade by blade and flicked open.
+  fan: {
+    label: 'Fan',
+    creases: [],
+    sculpt: FAN,
+    view: { rx: 0, ry: 0, rz: 0, x: 0, y: 0, s: 1 },
+    pad: 0,
+    faceless: true,
+    exit: true,
+    pace: 0.2,
   },
   droop: {
     label: 'Droop',

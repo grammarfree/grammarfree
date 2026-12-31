@@ -54,17 +54,17 @@ const done = DONE_FOR / 1000;
 export const SCENARIOS: readonly Scenario[] = [
   { name: 'arrive', note: 'the buddy mounts: it arrives folded in half and opens out', start: 'clear', actions: [], seconds: 2.5, arrives: true },
   { name: 'checking', note: 'a check runs and finds nothing', start: 'clear', actions: [[0, 'checking'], [2.5, 'clear']], seconds: 5 },
-  { name: 'mistake', note: 'a check finds a mistake, which is then fixed (the cheer)', start: 'clear', actions: [[0, 'checking'], [1.5, 'surprised'], [4, 'clear']], seconds: 8 },
-  { name: 'ideas', note: 'a check finds ideas, which are then dismissed', start: 'clear', actions: [[0, 'curious'], [2.5, 'clear']], seconds: 6 },
+  { name: 'mistake', note: 'a check finds a mistake, which is then fixed (the cheer)', start: 'clear', actions: [[0, 'checking'], [1.5, 'surprised'], [4, 'clear']], seconds: 9.5 },
+  { name: 'ideas', note: 'a check finds ideas, which are then dismissed', start: 'clear', actions: [[0, 'curious'], [2.5, 'clear']], seconds: 8 },
   { name: 'error', note: 'the AI check fails, then the next one works', start: 'clear', actions: [[0, 'checking'], [1.5, 'error'], [4.5, 'checking'], [6, 'clear']], seconds: 8 },
   { name: 'paused', note: 'the field cannot be checked, then can', start: 'clear', actions: [[0, 'asleep'], [3, 'clear']], seconds: 6 },
   { name: 'done', note: `a rewrite lands: done for the product's ${done} s, then clear`, start: 'clear', actions: [[0, 'done'], [done, 'clear']], seconds: 9 },
   { name: 'done-held', note: 'done held, as on the options page and in the lab', start: 'clear', actions: [[0, 'done']], seconds: 11 },
   { name: 'done-then-mistake', note: 'a mistake arrives while the done fold is under way', start: 'clear', actions: [[0, 'done'], [2, 'surprised']], seconds: 9 },
   { name: 'done-then-paused', note: 'the field is paused right after a rewrite', start: 'clear', actions: [[0, 'done'], [done, 'asleep'], [8, 'clear']], seconds: 12 },
-  { name: 'done-then-checking', note: 'a check starts as the done window ends: from the plane straight to the lifted corner', start: 'clear', actions: [[0, 'done'], [done, 'checking'], [7, 'clear']], seconds: 9 },
+  { name: 'done-then-checking', note: 'a check starts as the done window ends: from the crane straight to the lifted corner', start: 'clear', actions: [[0, 'done'], [done, 'checking'], [7, 'clear']], seconds: 9 },
   { name: 'paused-then-checking', note: 'the field can be checked again and a check starts: from the standing card to the lifted corner', start: 'clear', actions: [[0, 'asleep'], [2.5, 'checking'], [4.5, 'clear']], seconds: 6.5 },
-  { name: 'second-thoughts', note: 'a rewrite lands just as a check starts, and the check wins: the sheet is asked for the plane and then for the corner again', start: 'asleep', actions: [[0, 'checking'], [0.65, 'done'], [0.85, 'checking'], [3, 'clear']], seconds: 5.5, calm: true },
+  { name: 'second-thoughts', note: 'a rewrite lands just as a check starts, and the check wins: the sheet is asked for the crane and then for the corner again', start: 'asleep', actions: [[0, 'checking'], [0.65, 'done'], [0.85, 'checking'], [3, 'clear']], seconds: 5.5, calm: true },
   { name: 'done-calm', note: 'a rewrite lands with movement set to calm', start: 'clear', actions: [[0, 'done'], [done, 'clear']], seconds: 9, calm: true },
 ];
 
@@ -105,7 +105,7 @@ export const shotsOf = (name: string, fps = 60): Shot[] => {
 // --- Reading a shot --------------------------------------------------------------------------------------------------
 
 export const def = (name: PoseName): PoseDef => poseDef(name);
-/** A model that folds with no face on it: the sculptures, the hat and the plane. */
+/** A model that folds with no face on it: the sculptures and the lab's straight-crease models. */
 export const faceless = (name: PoseName) => !!def(name).faceless;
 /** Whether any fold of the model has left the flat sheet. */
 export const folded = (shot: Pick<Shot, 'clock'>) => shot.clock.some((c) => c > 1e-9);

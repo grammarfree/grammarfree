@@ -1,8 +1,6 @@
-import craneMemory from './crane-memory.json';
 import { MODELS } from '../ui/buddy/models';
 import { buildDef, defineModel, type PoseDef, type PoseName } from '../ui/buddy/origami';
-import { CRANE } from './crane';
-import { BOAT, BUTTERFLY, HELMET, LOTUS } from './folded';
+import { BOAT, BUTTERFLY, FUJI, HELMET } from './folded';
 import { checkSculpt } from './validate';
 
 export const LAB_MODELS = {
@@ -19,32 +17,27 @@ export const LAB_MODELS = {
     pad: 1,
     pace: 0.4,
   },
-  hat: {
-    label: 'Hat',
-    creases: [
-      { from: [0.5, 0], to: [0, 0.5], toward: [0, 0], angle: -180, note: 'Fold both top corners behind' },
-      { from: [0.5, 0], to: [1, 0.5], toward: [1, 0], angle: -180, with: true },
-      { from: [0, 0.84], to: [1, 0.84], toward: [0.5, 1], angle: 180, note: 'Turn the brim up' },
-    ],
-    view: { rx: 0, ry: 0, rz: 0, x: 0, y: 0.6, s: 1.05 },
-    pad: 0,
-    faceless: true,
-  },
-  crane: {
-    label: 'Crane',
+  plane: {
+    label: 'Paper plane',
     flies: true,
-    creases: [],
-    // Its crease memory is sampled at build time (pnpm buddy:crane-memory), so the lab does not work it out on load.
-    sculpt: { ...CRANE, memory: craneMemory },
-    // A sculpture turns by its own views (see sculpt.ts); this one only places the pencil's marks.
-    view: { rx: -22, ry: 55, rz: 0, x: 0, y: 0, s: 1 },
+    creases: [
+      { from: [0.5, 0], to: [0, 0.5], toward: [0, 0], angle: -180, note: 'Fold both corners to the middle' },
+      { from: [0.5, 0], to: [1, 0.5], toward: [1, 0], angle: -180, with: true },
+      { from: [0.5, 0], to: [0.0858, 1], toward: [0, 0.9], angle: -180, note: 'Fold the edges in again' },
+      { from: [0.5, 0], to: [0.9142, 1], toward: [1, 0.9], angle: -180, with: true },
+      { from: [0.5, 0], to: [0.5, 1], toward: [1, 0.5], angle: 180, note: 'Fold it in half' },
+      { from: [0.4, 0], to: [0.4, 1], toward: [0, 0.8], angle: -86, only: 'left', note: 'Open the wings' },
+      { from: [0.4, 0], to: [0.4, 1], toward: [0, 0.8], angle: -86, only: 'right', with: true },
+    ],
+    view: { rx: 20, ry: -65, rz: 40, x: 1.5, y: 0.5, s: 1 },
     pad: 0,
     faceless: true,
-    pace: 0.5,
+    exit: true,
+    pace: 0.2,
   },
   boat: BOAT,
   helmet: HELMET,
-  lotus: LOTUS,
+  fuji: FUJI,
   butterfly: BUTTERFLY,
 } as const satisfies Record<string, PoseDef>;
 export type LabPoseName = keyof typeof MODELS | keyof typeof LAB_MODELS;

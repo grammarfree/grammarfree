@@ -32,10 +32,10 @@ const SCRIPT: [Mood, number][] = [
   ['checking', 3.2],
   ['curious', 2.2],
   ['surprised', 2.2],
-  ['clear', 2.4],
+  ['clear', 3.8],
   ['error', 2.4],
   ['checking', 1.4],
-  ['done', 3.4],
+  ['done', 4.6],
   ['asleep', 2.8],
 ];
 
@@ -86,7 +86,7 @@ export function BuddyLab() {
   useEffect(() => {
     if (!edit) return;
     setCycling(false);
-    if (pose === 'auto' || pose === 'flat') setPose('plane');
+    if (pose === 'auto' || pose === 'flat') setPose('crane');
     setFold((f) => f ?? 1);
   }, [edit, pose]);
   useEffect(() => {

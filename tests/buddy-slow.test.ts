@@ -1,6 +1,6 @@
 /*
   The buddy on a slow page and at small sizes. Its clock runs on real time, so a busy page still sees the whole
-  plane inside the done mood, and what is worth drawing at a size is decided in one place (`describe`), so the live
+  crane inside the done mood, and what is worth drawing at a size is decided in one place (`describe`), so the live
   buddy, the still buddies and the icons agree.
 */
 import { describe as group, expect, it } from 'vitest';
@@ -22,12 +22,12 @@ function playDone(fps: number, seconds = CELEBRATION_FOR) {
 }
 
 group('a slow page', () => {
-  it.each([60, 30, 20, 15, 10])('at %i fps the plane is folded well inside the celebration', (fps) => {
+  it.each([60, 30, 20, 15, 10])('at %i fps the crane is folded well inside the celebration', (fps) => {
     const frames = playDone(fps);
-    const landed = frames.find((f) => f.current === 'plane' && f.resting);
-    expect(landed, 'the plane never finished folding').toBeDefined();
-    // At 60 fps it lands a little after one second, the turn over included; a slow page must not stretch that out.
-    expect(landed!.t).toBeLessThan(1.25);
+    const landed = frames.find((f) => f.current === 'crane' && f.resting);
+    expect(landed, 'the crane never finished folding').toBeDefined();
+    // At 60 fps it lands in about a second and three quarters, the turn over included; a slow page must not stretch that out.
+    expect(landed!.t).toBeLessThan(1.9);
     // And it is then held long enough to read before the mood moves on.
     expect(CELEBRATION_FOR - landed!.t).toBeGreaterThan(1.2);
   });
@@ -44,13 +44,13 @@ group('a slow page', () => {
   it('a stall is not a leap: one long frame moves the clock at most half a second', () => {
     const m = new BuddyMotion({ mood: 'done', seed: 7 });
     m.step(30);
-    expect(m.goal).toBe('plane');
+    expect(m.goal).toBe('crane');
   });
 });
 
 group('a buddy mounted part of the way into its mood', () => {
-  it('keeps folding the plane when the celebration is under way', () => {
-    expect(new BuddyMotion({ mood: 'done', since: 1 }).goal).toBe('plane');
+  it('keeps folding the crane when the celebration is under way', () => {
+    expect(new BuddyMotion({ mood: 'done', since: 1 }).goal).toBe('crane');
   });
 
   it('lies flat once the celebration is over', () => {

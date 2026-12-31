@@ -84,7 +84,7 @@ suite('clips', () => {
         // The checking routine blends one clip into the next, so its eyes can start and end anywhere on the field.
         const roams = ROUTINE.includes(name as never) && (channel === 'gx' || channel === 'gy');
         if (channel === 'pen' || channel === 'spark') expect([0, 1]).toContain(ends[1]);
-        // A looping plane goes right round: whole turns are upright again.
+        // A clip may turn the paper right round: whole turns are upright again.
         else if (channel === 'rot') expect(Math.abs(ends[1]! % 360), `${name}.${channel} ends at rest`).toBeCloseTo(0, 5);
         else if (!roams) expect(ends[1], `${name}.${channel} ends at rest`).toBeCloseTo(0, 5);
         // The intro is the one clip that starts away from rest: the note opens out of a fold.
@@ -283,8 +283,8 @@ suite('the buddy', () => {
     expect(settle('asleep').fold.current).toBe('tucked');
     expect(settle('error').fold.current).toBe('droop');
     const done = settle('done');
-    expect(done.fold.current).toBe('plane');
-    // The folded plane has no face.
+    expect(done.fold.current).toBe('crane');
+    // The folded crane has no face.
     expect(done.pose.face).toBeLessThan(0.05);
     // After a few seconds it opens back out into the note, and the face returns.
     run(done, CELEBRATION_FOR + 4);
@@ -335,7 +335,7 @@ suite('the buddy', () => {
     expect(m.fold.resting).toBe(true);
   });
 
-  it('snaps to a still pose under reduced motion, with no hat or fan', () => {
+  it('snaps to a still pose under reduced motion, with no crane or fan', () => {
     const m = new BuddyMotion({ mood: 'clear', reduced: true });
     m.setMood('curious');
     expect(m.fold.current).toBe('flat'); // Ideas: face on flat note, thought cloud does the talking
@@ -358,7 +358,7 @@ suite('the buddy', () => {
     // The corner and panel buddies take a new mood on the same motion; the face must follow it.
     const FACE = /^(look|eyes|eye[LR]|glint[LR]|mouth|specs):/;
     const face = (f: Record<string, string>) => Object.fromEntries(Object.entries(f).filter(([k]) => FACE.test(k)));
-    for (const pin of [null, 'droop', 'hat'] as const) {
+    for (const pin of [null, 'droop', 'boat'] as const) {
       for (const from of MOODS) {
         for (const to of MOODS) {
           const m = new BuddyMotion({ mood: from, reduced: true });
@@ -416,7 +416,7 @@ suite('mood to pose', () => {
     expect(poseFor('asleep')).toBe('tucked');
     expect(poseFor('error')).toBe('droop');
     expect(poseFor('checking')).toBe('grip');
-    expect(poseFor('done', { since: 0 })).toBe('plane');
+    expect(poseFor('done', { since: 0 })).toBe('crane');
     expect(poseFor('done', { since: CELEBRATION_FOR })).toBe('flat');
   });
 
@@ -463,8 +463,8 @@ suite('fold playback', () => {
     const def = POSES.crane;
     const open = new BuddyMotion({ mood: 'done', seed: 5 });
     run(open, 6);
-    // Through the first fold, its settle and the later folds.
-    for (const angles of [[0.5, 0, 0, 0, 0], [1, 0, 0, 0, 0], [1, 1, 0.5, 0, 0], [1, 1, 1, 1, 1]]) {
+    // The first fold well over, laid flat, and the later folds.
+    for (const angles of [[0.6, 0, 0, 0, 0], [1, 0, 0, 0, 0], [1, 1, 0.5, 0, 0], [1, 1, 1, 1, 1]]) {
       const pose = { ...open.pose, paper: { name: 'crane' as const, angles: def.sculpt!.steps.map((_, i) => angles[i] ?? 0), amount: 1 } };
       const f = describe(pose);
       const drawn = Object.keys(f).filter((k) => /^e\d+:d$/.test(k) && f[k]);

@@ -185,8 +185,8 @@ export function useEditor({ name, setFold, setPlaying, onEdited }: Options) {
       doc.replace(text.replace(/\s+$/, ''));
       say('Opened notation file');
     },
-    resetMotion: () => step && editStep(k, { ease: undefined, bounce: undefined, pop: undefined }),
-    canResetMotion: !!step && (step.ease !== undefined || step.bounce !== undefined || !!step.pop),
+    resetMotion: () => step && editStep(k, { ease: undefined, bounce: undefined, time: undefined, pop: undefined }),
+    canResetMotion: !!step && (step.ease !== undefined || step.bounce !== undefined || step.time !== undefined || !!step.pop),
   };
 }
 

@@ -49,6 +49,8 @@ export type Ease = readonly [x1: number, y1: number, x2: number, y2: number];
 export const EASE = {
   fold: [0.3, 1.35, 0.55, 1],
   smooth: [0.42, 0, 0.58, 1],
+  /** A flap brought down on the paper: it is still moving when it lands. */
+  crease: [0.5, 0, 0.8, 0.8],
   /** Paper carried over by a hand and let go: it leaves softly, runs a touch past and drifts back. */
   curl: [0.36, 0, 0.3, 1.12],
   out: [0.2, 0.8, 0.2, 1],
@@ -74,6 +76,14 @@ export function settle(t: number, bounce = 0.75): number {
   // The spring is a hair short of 1 at the end of its window: close the difference smoothly so the end is exact.
   return spring(t) + (1 - spring(1)) * t * t * (3 - 2 * t);
 }
+
+/** How far through its time a crisp fold is when the flap lands; what is left is the finger pressing the crease. */
+export const PRESS = 0.84;
+/**
+ * A flap folded flat: it swings over, gathers speed and stops dead against the paper beneath, and the crease is pressed
+ * before anything else moves. It has no soft landing, which is what makes a fold read as crisp.
+ */
+export const crease = (t: number) => ease(EASE.crease, t / PRESS);
 
 const axis = (a: number, b: number, s: number) => {
   const u = 1 - s;

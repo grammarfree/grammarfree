@@ -3,7 +3,7 @@ import { MOODS, MOTION, POSES, readParams } from '../src/lab/params';
 
 describe('buddy lab query', () => {
   it('takes ids', () => {
-    expect(readParams('?mood=error&pose=hat&paper=sky&motion=still')).toEqual({ mood: 'error', pose: 'hat', paper: 'sky', motion: 'still', fold: null, edit: false });
+    expect(readParams('?mood=error&pose=boat&paper=sky&motion=still')).toEqual({ mood: 'error', pose: 'boat', paper: 'sky', motion: 'still', fold: null, edit: false });
     expect(readParams('?mood=curious&pose=dogear').mood).toBe('curious');
   });
 

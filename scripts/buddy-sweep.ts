@@ -20,7 +20,7 @@
 
     pnpm buddy:sweep                              everything, label "run"
     pnpm buddy:sweep --label before               keep this run under a name
-    pnpm buddy:sweep --only scrub --models crane,plane --step 2
+    pnpm buddy:sweep --only scrub --models crane,fan --step 2
     pnpm buddy:sweep --only product --scenarios done-held,mistake
     pnpm buddy:sweep --base https://<preview>     measure a deployed site instead of building this checkout
     pnpm buddy:sweep --compare before after       two kept runs against each other: their checks side by side, their
@@ -69,7 +69,7 @@ const PARTS = ['scrub', 'product', 'moods', 'ext'] as const;
 type Part = (typeof PARTS)[number];
 const only = (list('only') as Part[] | undefined) ?? [...PARTS];
 /** The lab models the audit swept, and the folds the product plays. */
-const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['plane', 'hat', 'crane', 'helmet', 'fan', 'boat', 'butterfly', 'lotus', 'grip', 'tucked', 'droop'];
+const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['crane', 'fan', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'grip', 'tucked', 'droop'];
 const STEP = Number(value('step') ?? 4);
 const PRODUCT = list('scenarios') ?? ['arrive', 'checking', 'mistake', 'error', 'paused', 'done', 'done-held', 'done-then-checking'];
 const outRoot = resolve(root, value('out') ?? '.output/buddy-sweep');

@@ -16,7 +16,7 @@
   Nothing here touches the DOM, so it is tested by stepping time by hand.
 */
 
-import { clamp, EASE, ease, lerp } from './motion';
+import { clamp, crease, EASE, ease, lerp, PRESS } from './motion';
 import { doubleArea, EYE, facesYou, lightOn, LAYER, SHEET, about, apply, compose, euler, ID, invert, landFlap, type Mat, type V3 } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
 import { MODELS } from './models';
@@ -122,6 +122,8 @@ export interface View {
   x: number;
   y: number;
   s: number;
+  /** A turn about z made first, with the first fold: the sheet is turned on the table so its crease runs level. */
+  pre?: number;
   /** Turn about a line through the middle of the sheet at `axis` degrees (0 is along x), by `by` degrees, before the rest. */
   tilt?: { axis: number; by: number };
 }
@@ -134,7 +136,7 @@ export interface PoseDef {
   view: View;
   /** How much of the pad behind still shows: 1 for a note on its pad, 0 once it has left it. */
   pad: number;
-  /** Hide the printed face as it folds (a plane has no face to show). */
+  /** Hide the printed face as it folds (a crane has no face to show). */
   faceless?: boolean;
   /** Drift and bank once the paper has folded into a flying model. */
   flies?: boolean;
@@ -263,9 +265,6 @@ export interface Folded {
   lead: number[];
 }
 
-/** How far a fold has gone when the next one starts, if that takes other paper; and if it takes the same paper, which must be all but down. */
-const LEAD = { apart: 0.62, same: 0.9 } as const;
-
 /** Group the folds as they play, once, so the player never works it out per frame. */
 function grouped(f: Omit<Folded, 'groups' | 'groupOf' | 'stretch' | 'lead'>): Folded {
   const groups: number[][] = [];
@@ -278,12 +277,8 @@ function grouped(f: Omit<Folded, 'groups' | 'groupOf' | 'stretch' | 'lead'>): Fo
   }
   const span = f.sculpt?.span;
   const stretch = groups.map((g) => (span ? Math.max(...g.map((i) => span[i] ?? 1)) : 1));
-  const takes = (g: readonly number[]) => f.facets.flatMap((x, i) => (g.some((k) => x.moves[k]) ? [i] : []));
-  const lead = groups.map((g, i) => {
-    if (!i || f.sculpt) return 1;
-    const before = new Set(takes(groups[i - 1]!));
-    return takes(g).some((x) => before.has(x)) ? LEAD.same : LEAD.apart;
-  });
+  // The next flap is picked up as this one lands; only the press overlaps, so every fold is seen on its own.
+  const lead = groups.map((_, i) => (i && !f.sculpt ? PRESS : 1));
   return { ...f, groups, groupOf, stretch, lead };
 }
 
@@ -485,7 +480,7 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
 // ---- Playing folds ---------------------------------------------------------------------
 
 /** How the eased progress of one fold maps to its angle: flat folds never overshoot (paper can't pass through itself). */
-const easeFold = (st: Step, t: number) => (st.linear ? t : ease(st.flat ? EASE.smooth : EASE.fold, t));
+const easeFold = (st: Step, t: number) => (st.linear ? t : st.flat ? crease(t) : ease(EASE.fold, t));
 
 /** The angle of a fold `t` of the way through its time. */
 function angleOf(st: Step, t: number): number {
@@ -757,12 +752,13 @@ function affineOf(flat: readonly V2[], drawn: readonly V2[]): Piece['m'] {
 
 /**
  * Every facet of `folded` with its fold `angles` applied and the pose's view mixed
- * in by `weight`, back to front. `turn` swings the whole of it about its upright middle, in degrees.
+ * in by `weight`, back to front. `turn` swings the whole of it about its upright middle, in degrees; `flap` beats a
+ * sculpture's wings (its last step) by that share of their fold.
  */
-export function render(folded: Folded, angles: readonly number[], weight: number, depth = true, turn = 0): Piece[] {
+export function render(folded: Folded, angles: readonly number[], weight: number, depth = true, turn = 0, flap = 0): Piece[] {
   if (folded.sculpt) {
     const sculpt = folded.sculpt;
-    const result = renderSculpt(sculpt, angles, depth, turn).map((p) => ({ facet: p.panel, points: p.points, m: affineOf(folded.facets[p.panel]!.poly, p.points), front: p.front, light: p.light, z: p.z, seams: p.seams, ink: p.ink, bridges: p.bridges, shade: p.shade, ridges: p.ridges }));
+    const result = renderSculpt(sculpt, angles, depth, turn, flap).map((p) => ({ facet: p.panel, points: p.points, m: affineOf(folded.facets[p.panel]!.poly, p.points), front: p.front, light: p.light, z: p.z, seams: p.seams, ink: p.ink, bridges: p.bridges, shade: p.shade, ridges: p.ridges }));
     return result;
   }
   const { facets, steps, def, lift } = folded;
@@ -798,10 +794,19 @@ export function render(folded: Folded, angles: readonly number[], weight: number
 
   const w = clamp(weight, 0, 1.2);
   const v = def.view;
-  let view = euler({ rx: v.rx * w, ry: v.ry * w, rz: v.rz * w, x: v.x * w, y: v.y * w, s: lerp(1, v.s, w) }, 12, 12);
+  // The sheet is turned on the table (`pre`) with its first fold, as you would turn it to work on its corner; what is
+  // left of the view, which is how the finished model stands, comes with the folds as a whole.
+  const first = steps[0] ? clamp((angles[0] ?? 0) / steps[0].angle, 0, 1) : 0;
+  let view = euler({ rx: v.rx * w, ry: v.ry * w, rz: v.rz * w, x: v.x * w, y: v.y * w, s: lerp(1, v.s, w), pre: (v.pre ?? 0) * first }, 12, 12);
   if (v.tilt) {
     const t = (v.tilt.axis * Math.PI) / 180;
     view = compose(view, about([12, 12, 0], [12 + Math.cos(t), 12 + Math.sin(t), 0], v.tilt.by * w));
+  }
+  // A model with no face is kept in the middle of its place as its paper shrinks towards one side.
+  if (def.faceless) {
+    const seen = facets.flatMap((f, i) => f.poly.map(([x, y]) => apply(compose(view, at[i]!), x, y, 0)));
+    const middle = (k: 0 | 1) => (Math.min(...seen.map((q) => q[k])) + Math.max(...seen.map((q) => q[k]))) / 2;
+    view = compose([1, 0, 0, 0, 1, 0, 0, 0, 1, 12 - middle(0) + v.x * w, 12 - middle(1) + v.y * w, 0], view);
   }
   if (turn) view = compose(about([12, 12, 0], [12, 13, 0], turn), view);
 

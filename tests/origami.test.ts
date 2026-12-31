@@ -16,8 +16,8 @@ const folds = (name: PoseName) => {
   return def.sculpt ? def.sculpt.steps.length : def.creases.length;
 };
 
-/** The most any fold may turn in one 60fps frame, in degrees. */
-const MAX_STEP = 42;
+/** The most any fold may turn in one 60fps frame, in degrees. A crease is quickest just before it lands. */
+const MAX_STEP = 48;
 
 /** Play a player at 60fps until it rests, recording the largest change in any fold angle between frames. */
 function play(p: FoldPlayer, limit = 12) {
@@ -93,7 +93,8 @@ describe('poses', () => {
       const v = POSES[name].view;
       for (const deg of [v.rx, v.ry, v.rz]) expect(Math.abs(deg)).toBeLessThanOrEqual(90);
       expect(v.s).toBeGreaterThan(0.8);
-      expect(v.s).toBeLessThanOrEqual(1.3);
+      // A model folded down small (the helmet) is brought closer.
+      expect(v.s).toBeLessThanOrEqual(1.6);
       expect(POSES[name].pad).toBeGreaterThanOrEqual(0);
       expect(POSES[name].pad).toBeLessThanOrEqual(1);
     }
@@ -171,7 +172,7 @@ describe('fold player', () => {
 
   it('is reversible: there and back again ends where it began', () => {
     for (const a of POSE_NAMES) {
-      const b: PoseName = a === 'hat' ? 'plane' : 'hat';
+      const b: PoseName = a === 'boat' ? 'plane' : 'boat';
       const p = new FoldPlayer(a);
       const start = p.angles();
       p.set(b);
@@ -198,7 +199,7 @@ describe('fold player', () => {
 
   it('snaps straight to a pose, and starts part-folded on request', () => {
     const p = new FoldPlayer('flat');
-    p.snap('hat');
+    p.snap('boat');
     expect(p.resting).toBe(true);
     expect(p.amount()).toBe(1);
     p.from('tucked', 0.5);
@@ -220,10 +221,29 @@ describe('fold player', () => {
   });
 
   it('survives a long frame', () => {
-    const p = new FoldPlayer('hat');
+    const p = new FoldPlayer('boat');
     p.set('fan');
     p.step(5);
     for (const a of p.angles()) expect(Number.isFinite(a)).toBe(true);
+  });
+});
+
+describe('a model with no face, folded along straight creases', () => {
+  const straight = POSE_NAMES.filter((n) => POSES[n].faceless && !POSES[n].sculpt);
+  it('stays in the middle as it gets smaller, and is turned on the table by its first fold only', () => {
+    expect(straight.length).toBeGreaterThan(3);
+    for (const name of straight) {
+      const v = POSES[name].view;
+      const p = new FoldPlayer(name);
+      for (let i = 0; i <= 40; i++) {
+        p.scrub(name, i / 40);
+        const at = render(build(name), p.angles(), p.amount()).flatMap((piece) => piece.points);
+        const mid = (k: 0 | 1) => (Math.min(...at.map((q) => q[k])) + Math.max(...at.map((q) => q[k]))) / 2;
+        // Perspective may pull the middle of a tilted shape a little to one side.
+        expect(Math.abs(mid(0) - 12), `${name} across at ${i / 40}`).toBeLessThan(Math.abs(v.x) + 1);
+        expect(Math.abs(mid(1) - 12), `${name} down at ${i / 40}`).toBeLessThan(Math.abs(v.y) + 1);
+      }
+    }
   });
 });
 

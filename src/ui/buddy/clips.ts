@@ -131,15 +131,16 @@ export const OVERLAYS = {
  * `bl`/`br` lift a brow (negative is up); `fan` spreads the sheets of the pad
  * behind it and `riffle` flicks the next sheet up; `pen` is how far the pencil has
  * written, `pena` whether the pencil is out and `ink` whether its mark shows;
- * `spark` runs the sparkles; `mo` opens the mouth.
+ * `spark` runs the sparkles; `mo` opens the mouth; `flap` beats a crane's wings, down (over 0) or up, as a share of
+ * how far they were folded.
  */
 export type Channel =
   | 'x' | 'y' | 'rot' | 'sx' | 'sy' | 'gx' | 'gy' | 'lid' | 'bl' | 'br'
-  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo';
+  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo' | 'flap';
 
 export const CHANNELS: readonly Channel[] = [
   'x', 'y', 'rot', 'sx', 'sy', 'gx', 'gy', 'lid', 'bl', 'br',
-  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo',
+  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo', 'flap',
 ];
 
 /** What the pencil writes in a clip. */
@@ -152,35 +153,6 @@ export interface Clip {
 }
 
 const { smooth: S, out: O, in: I } = EASE;
-
-/**
- * The plane's loop: it is drawn back, then flies a circle nose first, slower over the top and faster out of the dive,
- * and coasts to where it started. It faces up and to the right at rest, so the circle is entered along that heading.
- */
-const LOOP = (() => {
-  const [from, to, radius, heading, back] = [0.2, 1.1, 2.7, -Math.PI / 6, 0.9];
-  const steps = 20;
-  const L = [0, 0, 1, 1] as const;
-  const x: Key[] = [[0, 0, S], [from, -back * Math.cos(heading), L]];
-  const y: Key[] = [[0, 0, S], [from, -back * Math.sin(heading), L]];
-  const rot: Key[] = [[0, 0, S], [from, 5, L]];
-  for (let i = 1; i <= steps; i++) {
-    const u = i / steps;
-    const phi = 2 * Math.PI * u + 0.45 * Math.sin(2 * Math.PI * u);
-    const at = heading - phi;
-    // It leaves from where it was drawn back to and comes out a little past its place.
-    const along = -back + 1.7 * back * u * u;
-    const next = i < steps ? L : S;
-    const t = from + (to - from) * u;
-    x.push([t, along * Math.cos(heading) - radius * (Math.sin(at) - Math.sin(heading)), next]);
-    y.push([t, along * Math.sin(heading) + radius * (Math.cos(at) - Math.cos(heading)), next]);
-    rot.push([t, 5 * (1 - u) - (phi * 180) / Math.PI, next]);
-  }
-  x.push([1.4, 0]);
-  y.push([1.4, 0]);
-  rot.push([1.4, -360]);
-  return { x, y, rot };
-})();
 
 export const CLIPS = {
   // ---- Arriving in a mood
@@ -263,8 +235,16 @@ export const CLIPS = {
       gy: [[0.2, 0, S], [0.5, 0.8, S], [0.9, 0.8, S], [1.2, 0]],
     },
   },
-  /** Done: the plane is drawn back, thrown, loops once and settles into its glide. */
-  launch: { dur: 1.4, tracks: { ...LOOP, spark: [[0.6, 0, S], [1.4, 1]] } },
+  /** Done: the crane gathers itself, rises on three beats of its wings, a lift with each, and floats back down. */
+  launch: {
+    dur: 1.9,
+    tracks: {
+      flap: [[0, 0, S], [0.16, -0.4, I], [0.3, 0.32, O], [0.48, -0.4, I], [0.62, 0.3, O], [0.8, -0.34, I], [0.94, 0.24, O], [1.2, -0.16, S], [1.6, 0.06, S], [1.9, 0]],
+      y: [[0, 0, S], [0.16, 0.6, I], [0.34, -1.1, S], [0.48, -0.9, I], [0.66, -2.2, S], [0.8, -2, I], [0.98, -3, S], [1.2, -2.9, S], [1.9, 0]],
+      rot: [[0, 0, S], [0.16, -3, S], [0.5, 4, S], [1, 5, S], [1.9, 0]],
+      spark: [[0.5, 0, S], [1.6, 1]],
+    },
+  },
 
   // ---- Reactions
   nudge: {
@@ -304,7 +284,7 @@ export const CLIPS = {
   },
   /** Nothing left to fix: a happy hop and a few sparkles. */
   cheer: {
-    dur: 1.75,
+    dur: 3.6,
     tracks: {
       y: [[0, 0, I], [0.1, 0.4, O], [0.3, -2.2, O], [0.5, 0, I], [0.6, 0.3, O], [0.8, -0.6, O], [0.95, 0, S], [1.5, 0]],
       sy: [[0, 0, S], [0.1, -0.1, O], [0.3, 0.1, S], [0.5, -0.1, O], [0.62, 0.03, S], [0.95, 0, S], [1.5, 0]],
@@ -404,10 +384,11 @@ export const CLIPS = {
       gy: [[0.6, 0, S], [1.3, 0.7, S], [2.2, 0]],
     },
   },
-  /** The plane rides a gust. */
+  /** The crane beats its wings once and hangs on the air. */
   glide: {
     dur: 2.4,
     tracks: {
+      flap: [[0, 0, S], [0.4, -0.25, S], [0.75, 0.16, O], [1.5, -0.05, S], [2.4, 0]],
       y: [[0, 0, S], [0.8, -0.9, S], [1.6, 0.4, S], [2.4, 0]],
       x: [[0, 0, S], [0.8, 0.5, S], [1.6, -0.2, S], [2.4, 0]],
       rot: [[0, 0, S], [0.8, -4, S], [1.6, 2.5, S], [2.4, 0]],

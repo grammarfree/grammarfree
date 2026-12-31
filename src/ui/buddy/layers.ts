@@ -49,7 +49,9 @@ export function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02): numbe
       const q = poly[(i + 1) % poly.length]!;
       const ax = -(q[1] - p[1]);
       const ay = q[0] - p[0];
-      const len = Math.hypot(ax, ay) || 1;
+      const len = Math.hypot(ax, ay);
+      // Two corners in one place (a fan's pinched foot) have no edge between them to separate anything.
+      if (len < 1e-9) continue;
       let [lo1, hi1, lo2, hi2] = [Infinity, -Infinity, Infinity, -Infinity];
       for (const v of a) {
         const d = (v[0] * ax + v[1] * ay) / len;
@@ -69,8 +71,14 @@ export function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02): numbe
   return least;
 }
 
-/** +1 when `a` lies on the eye's side of `b`'s plane, -1 on the far side, 0 when it straddles or lies in it. */
-function side(a: Sheetlet, b: Sheetlet): number {
+/** A panel lies on one side of a plane when it reaches this many times further out there than on the other side. */
+const MOSTLY = 6;
+
+/**
+ * +1 when `a` lies on the eye's side of `b`'s plane, -1 on the far side, 0 when it straddles or lies in it. With
+ * `mostly`, a panel that only dips through the plane by a hair (a flap at its own crease) goes by where the rest is.
+ */
+function side(a: Sheetlet, b: Sheetlet, mostly = false): number {
   const o = b.pts[0]!;
   const eye = (EYE - o[2]) * b.n[2] + (12 - o[0]) * b.n[0] + (12 - o[1]) * b.n[1];
   const toward = eye >= 0 ? 1 : -1;
@@ -78,11 +86,12 @@ function side(a: Sheetlet, b: Sheetlet): number {
   let far = 0;
   for (const p of a.pts) {
     const d = ((p[0] - o[0]) * b.n[0] + (p[1] - o[1]) * b.n[1] + (p[2] - o[2]) * b.n[2]) * toward;
-    if (d > EPS) near++;
-    else if (d < -EPS) far++;
+    if (d > EPS) near = Math.max(near, d);
+    else if (d < -EPS) far = Math.max(far, -d);
   }
-  if (near && !far) return 1;
-  if (far && !near) return -1;
+  const least = mostly ? MOSTLY : Infinity;
+  if (near && (!far || near > far * least)) return 1;
+  if (far && (!near || far > near * least)) return -1;
   return 0;
 }
 
@@ -111,6 +120,7 @@ export function paintOrder(items: readonly Sheetlet[]): number[] {
       // Is A in front of B's plane, or B in front of A's?
       let s = side(A, B);
       if (s === 0) s = -side(B, A);
+      if (s === 0) s = side(A, B, true) || -side(B, A, true);
       if (s > 0) edge(j, i);
       else if (s < 0) edge(i, j);
       else if (!over) continue;

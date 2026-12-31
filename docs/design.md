@@ -125,8 +125,16 @@ One animation frame drives every buddy on a page and writes only what changed.
   cannot be folded along straight lines alone, so they are panels with shared
   corners moved step by step (`sculpt.ts`).
   - **Paper bends before it creases.** `roll` spreads a fold over a curved strip,
-    so a curled corner or a blanket is a bend, not a hinge. A flap leads with its
-    free edge and the next fold starts before the last has settled.
+    so a curled corner or a blanket is a bend, not a hinge, and its flap leads
+    with the free edge.
+  - **A crease is crisp.** A flap laid flat swings over gathering speed, stops
+    dead on the paper and is pressed there for a moment before the next one moves
+    (`crease` in `motion.ts`). Only paper left standing settles with a swing.
+  - **Models are folded the way they are taught.** One crease at a time, in the
+    order a person would make them, and each fold makes the paper smaller. The fan
+    is pleated blade by blade until it is one blade wide, then flicked open. The
+    subjects are Japanese, and each stands for one thing: the fan (sensu) for
+    nothing left to fix, the crane for a rewrite that is done.
   - **Every model starts and ends as the note.** Going from one to another
     unfolds the old one in reverse, then folds the new one in order.
   - **The face is printed on the front.** It stays where it is while a corner
@@ -148,9 +156,9 @@ One animation frame drives every buddy on a page and writes only what changed.
   | Grip (a corner curls round the magnifier) | Checking |
   | Tucked in (the bottom edge pulled up like a blanket) | Paused |
   | Droop (the top corner flops forward) | The AI check failed |
-  | Paper plane, which loops and lands | A rewrite just landed |
+  | Crane, which beats its wings and settles | A rewrite just landed |
   | Fan | The cheer when the last suggestion is fixed |
-  | Dog-ear, corner peek, hat, crane, boat, samurai helmet, butterfly, lotus | The lab only |
+  | Dog-ear, corner peek, paper plane, boat, samurai helmet, Mount Fuji, butterfly | The lab only |
 
 - **Motion.** Springs move the face and body: it squashes and stretches and
   always settles back to a crisp square. Its breath deepens and fades with the
@@ -163,7 +171,7 @@ One animation frame drives every buddy on a page and writes only what changed.
   user types.
 - **Movement setting.** Lively (the default) idles and riffles its pad. Calm
   moves only to tell the user something. Still never moves: folds snap to their
-  pose (no plane, no fan), but the face still changes. `prefers-reduced-motion`
+  pose (no crane, no fan), but the face still changes. `prefers-reduced-motion`
   is Still.
 - **Depth is shadow, not tint.** A panel that stands clear above another casts a
   soft two-part shadow onto it, clipped to the panels beneath so the page behind
@@ -178,7 +186,7 @@ One animation frame drives every buddy on a page and writes only what changed.
   of the extension only (`pnpm build:test`), and on the site at `/buddy-lab`,
   unlinked and noindexed. Query parameters set the start state for
   screenshots, by id or by the name the lab shows (`src/lab/params.ts`):
-  `?mood=error&pose=hat&paper=sky&motion=still`, or `?mood=ideas`;
+  `?mood=error&pose=boat&paper=sky&motion=still`, or `?mood=ideas`;
   `fold=0.5` starts part-folded.
   - The lab is an application, not a page: the window never scrolls. A menu bar,
     a toolbar and a status bar frame four docks. Each view is a panel the View

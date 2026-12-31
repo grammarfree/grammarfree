@@ -5,7 +5,7 @@
 */
 
 import { useRef } from 'preact/hooks';
-import { ease, EASE } from '../../ui/buddy/motion';
+import { crease, ease, EASE } from '../../ui/buddy/motion';
 import { groupStretch, type PoseDef } from '../../ui/buddy/origami';
 import { Button } from '../../ui/components';
 import { creaseGroups, foldNotes } from '../playback';
@@ -117,10 +117,10 @@ export function ModelPanel({ ed }: { ed: EditorState }) {
     <div class="ed-form model-form">
       <Row label="View">
         <div class="ed-views">
-          {(['rx', 'ry', 'rz', 'x', 'y', 's'] as const).map((k) => (
+          {(['rx', 'ry', 'rz', 'pre', 'x', 'y', 's'] as const).map((k) => (
             <label key={k} class="ed-pair">
               <span>{k}</span>
-              <Num label={`View ${k}`} step={k === 's' ? 0.05 : 1} value={view[k]} onChange={(v) => setView({ [k]: v })} />
+              <Num label={`View ${k}`} step={k === 's' ? 0.05 : 1} value={view[k] ?? 0} onChange={(v) => setView({ [k]: v })} />
             </label>
           ))}
         </div>
@@ -145,8 +145,8 @@ function creaseRows(def: PoseDef, stretch: readonly number[]): TimelineRow[] {
   const notes = foldNotes(def);
   return creaseGroups(def).map((group, g) => {
     const first = def.creases[group[0]!]!;
-    const curve = first.roll !== undefined ? EASE.curl : Math.abs(first.angle) >= 179.5 ? EASE.smooth : EASE.fold;
-    return { note: notes[g]!, span: stretch[g] ?? 1, curve: (t) => ease(curve, t), beats: group.map(() => ({ from: 0, to: 1 })), ease: first.roll !== undefined ? 'curl' : 'fold' };
+    const curve = first.roll !== undefined ? (t: number) => ease(EASE.curl, t) : Math.abs(first.angle) >= 179.5 ? crease : (t: number) => ease(EASE.fold, t);
+    return { note: notes[g]!, span: stretch[g] ?? 1, curve, beats: group.map(() => ({ from: 0, to: 1 })), ease: first.roll !== undefined ? 'curl' : 'fold' };
   });
 }
 

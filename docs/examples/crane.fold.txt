@@ -9,11 +9,11 @@ step "Fold the edges in to the middle to narrow the legs"
 step "Reverse-fold the neck and the tail up"
   fold X1:K2 +180 move H1,H2,H2',A,Hs1,Hs1'
   fold X3:K4 +180 move C
-  view rx=-6 ry=14 y=1.2
+  view rx=-8 ry=-10 y=1
 step "Reverse-fold the head down"
   fold H1:H2 +180 move A
-  view rx=-12 ry=28 y=2.2
+  view rx=-14 ry=-20 y=1.6
 step "Pull the wings down" pop
-  fold N1:N3 +50 move B
-  fold N1':N3' -50 move B'
-  view rx=-22 ry=55 y=5.6 s=1.3
+  fold N1:N3 +75 move B
+  fold N1':N3' -75 move B'
+  view rx=-32 ry=-45 y=3 s=1.3

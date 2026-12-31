@@ -26,7 +26,7 @@ export type Liveliness = 'lively' | 'calm' | 'still';
 
 export { CELEBRATION_FOR };
 /** Seconds the all-clear fan stays open before the note lies flat again. */
-export const FAN_FOR = 1.7;
+export const FAN_FOR = 3.4;
 /**
  * Seconds the note takes to gather itself before a fold that leaves the pad: the pad squares up underneath it, the
  * sheet goes taut and, for a fold with no face, the eyes close and the face goes. Only then is the sheet recut.
@@ -65,7 +65,7 @@ export interface PoseContext {
  * The shape the paper takes for a mood. Everyday moods keep it a soft note with its
  * face on: content, a mistake and checking stay flat (the face does the talking),
  * asleep pulls the bottom of the note up like a blanket and an error lets a corner
- * flop. Done folds a paper plane for a few seconds, a sculpture with no face
+ * flop. Done folds a crane for a few seconds, a sculpture with no face
  * that unfolds back into the note; the all-clear opens a fan briefly. Held still,
  * done and the cheer stay flat.
  */
@@ -81,8 +81,8 @@ export function poseFor(mood: Mood, { since = Infinity, cheering = false, reduce
     case 'error':
       return 'droop';
     case 'done':
-      // A plane needs the folding to read; held still, the happy face says it.
-      return reduced || since >= CELEBRATION_FOR ? 'flat' : 'plane';
+      // A crane needs the folding to read; held still, the happy face says it.
+      return reduced || since >= CELEBRATION_FOR ? 'flat' : 'crane';
     default:
       return 'flat';
   }
@@ -129,6 +129,8 @@ export interface PaperState {
   name: PoseName;
   angles: number[];
   amount: number;
+  /** How far its wings are beaten from where they were folded, as a share of that fold. */
+  flap?: number;
 }
 
 /** The frame to draw: every face number, the body, the paper and the props, already blended. */
@@ -307,7 +309,7 @@ export class BuddyMotion {
     this.rest = this.random.between(1.4, 2.6);
     // Everything fixed is a small celebration; nothing found is only relief.
     const fixed = next === 'clear' && (prev === 'curious' || prev === 'surprised');
-    // A calm buddy folds no plane, so it has nothing to launch: it only cheers.
+    // A calm buddy folds no crane, so nothing takes off: it only cheers.
     const enter = this.calm && next === 'done' ? 'cheer' : ENTER[next];
     this.shot = { name: prev === 'asleep' ? 'wake' : fixed ? 'cheer' : enter, t: 0 };
     if (next === 'asleep') this.blinkT = -1;
@@ -444,9 +446,7 @@ export class BuddyMotion {
 
   /** Blend from wherever the clips are now, so a change of plan never jumps. */
   private bridge() {
-    // A looping plane has turned past upright: blend from the same angle the short way round.
-    const rot = this.combined.rot;
-    this.bridgeFrom = { ...this.combined, rot: rot - 360 * Math.round(rot / 360) };
+    this.bridgeFrom = { ...this.combined };
     this.bridgeT = 0;
   }
 
@@ -497,7 +497,7 @@ export class BuddyMotion {
       const lift = 1 - LIFT * (1 + Math.sin(this.lungs.phase - 0.5));
       for (let i = 0; i < angles.length; i++) angles[i]! *= lift;
     }
-    p.paper = { name: fold.current, angles, amount };
+    p.paper = { name: fold.current, angles, amount, flap: def.flies ? b.flap : 0 };
     // Held still or scrubbed, there are no beats: the sheet is simply in the state its fold needs.
     if (reduced || (this.pinned && this.scrubbed !== null)) [this.tuck, this.over] = this.handoff();
     // The face is printed on the note's front. A fold with none is made from its back, so the note turns over to it and
@@ -623,7 +623,7 @@ export class BuddyMotion {
 
     // Performances run first; idling waits its turn.
     if (this.shot) {
-      // Start the reaction once its subject is visible. Launch belongs to the finished plane.
+      // Start the reaction once its subject is visible. Taking off belongs to the finished crane.
       const ready = this.shot.name === 'launch'
         ? !!poseDef(this.fold.current).flies && this.fold.resting
         : this.shot.name === 'cheer' || this.mood === 'done' || this.over <= REACH.front;

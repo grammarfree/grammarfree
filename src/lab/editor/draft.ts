@@ -72,9 +72,10 @@ const viewTs = (v: Partial<View> & Record<string, unknown>) =>
 
 function opTs(op: SculptOp | SculptShape): string {
   if (isShape(op)) {
-    const to = Object.entries(op.to).map(([n, p]) => `${key(n)}: ${pt(p)}`).join(', ');
+    const placed = (at: SculptShape['to']) => `{ ${Object.entries(at).map(([n, p]) => `${key(n)}: ${pt(p)}`).join(', ')} }`;
+    const via = op.via ? `, via: [${op.via.map(placed).join(', ')}]` : '';
     const ride = op.ride ? `, ride: { ${Object.entries(op.ride).map(([n, on]) => `${key(n)}: [${on.map(str).join(', ')}]`).join(', ')} }` : '';
-    return `{ to: { ${to} }${op.arc !== undefined ? `, arc: ${num(op.arc)}` : ''}${ride} }`;
+    return `{ to: ${placed(op.to)}${op.arc !== undefined ? `, arc: ${num(op.arc)}` : ''}${via}${op.loosen !== undefined ? `, loosen: ${op.loosen}` : ''}${ride} }`;
   }
   const list = (a: readonly string[]) => `[${a.map(str).join(', ')}]`;
   const parts = [`set: ${typeof op.set === 'function' ? '/* region */ []' : list(op.set)}`, `axis: ${list(op.axis)}`, `angle: ${num(op.angle)}`];
@@ -82,7 +83,7 @@ function opTs(op: SculptOp | SculptShape): string {
   return `{ ${parts.join(', ')} }`;
 }
 
-/** A sculpture as `const NAME: SculptDef = { ... }`, ready for a model's own file (src/lab/crane.ts, say). */
+/** A sculpture as `const NAME: SculptDef = { ... }`, ready for a model's own file (src/ui/buddy/crane.ts, say). */
 export function sculptToTypeScript(constName: string, s: SculptDef): string {
   const lines: string[] = [`export const ${constName}: SculptDef = {`];
   lines.push('  verts: {');
@@ -97,6 +98,7 @@ export function sculptToTypeScript(constName: string, s: SculptDef): string {
     if (st.pop) lines.push('      pop: true,');
     if (st.ease !== undefined) lines.push(`      ease: ${typeof st.ease === 'string' ? str(st.ease) : pt(st.ease)},`);
     if (st.bounce !== undefined) lines.push(`      bounce: ${num(st.bounce)},`);
+    if (st.time !== undefined) lines.push(`      time: ${num(st.time)},`);
     if (st.view && Object.keys(st.view).length) lines.push(`      view: ${viewTs(st.view as never)},`);
     lines.push('      ops: [');
     for (const op of st.ops) lines.push(`        ${opTs(op)},`);
@@ -110,7 +112,7 @@ export function sculptToTypeScript(constName: string, s: SculptDef): string {
 export function toTypeScript(name: string, def: PoseDef): string {
   const lines: string[] = [];
   const constName = `${name.replace(/[^A-Za-z0-9]/g, '_').toUpperCase()}`;
-  if (def.sculpt) lines.push(`// the model's own file (src/lab/crane.ts, say)`, sculptToTypeScript(constName, def.sculpt), '', `// models.ts`);
+  if (def.sculpt) lines.push(`// the model's own file (src/ui/buddy/crane.ts, say)`, sculptToTypeScript(constName, def.sculpt), '', `// models.ts`);
   else lines.push(`// models.ts`);
   lines.push(`${key(name)}: {`);
   if (def.label) lines.push(`  label: ${str(def.label)},`);

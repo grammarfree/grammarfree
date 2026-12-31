@@ -89,6 +89,7 @@ export function stillBuddy(mood: Mood, id: string, extra = '', pose: PoseName | 
   if (silhouette) out.push(tag('path', { d: silhouette.d, fill: 'none', stroke: HALO.stroke, 'stroke-width': n4(silhouette.width), opacity: n4(silhouette.opacity), 'stroke-linejoin': 'round' }));
   for (const [i, slot] of slots.entries()) {
     out.push(tag('path', { d: slot.d, style: slot.style, 'stroke-width': leafStroke(size), 'stroke-linejoin': 'round' }));
+    if (slot.cuts.d) out.push(tag('path', { d: slot.cuts.d, style: slot.cuts.style, 'stroke-width': n4(slot.cuts.width), 'stroke-linejoin': 'round' }));
     if (slot.forming.d) out.push(tag('path', { d: slot.forming.d, style: slot.forming.style }));
     if (slot.seams.d) out.push(tag('path', { d: slot.seams.d, style: slot.seams.style, 'stroke-width': n4(slot.seams.width), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
     if (!slot.print) continue;

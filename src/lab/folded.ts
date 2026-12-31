@@ -23,7 +23,7 @@ export const BOAT: PoseDef = {
     { ...level(1.54), toward: [1, 1], angle: 180, only: LOWER, note: 'Fold the front tip up for the hull' },
     { ...level(1.12), toward: [1, 1], angle: 180, only: UPPER, note: 'Fold the back tip up for the sail' },
   ],
-  view: { rx: 8, ry: 14, rz: 45, x: 0, y: 0, s: 0.95 },
+  view: { rx: 8, ry: 14, rz: 0, pre: 45, x: 0, y: 0, s: 1 },
   pad: 0,
   faceless: true,
   pace: 0.6,
@@ -44,7 +44,7 @@ export const HELMET: PoseDef = {
     { ...level(1.5), toward: [1, 1], angle: 180, only: BOTTOM_RIGHT, note: 'Fold the brim up' },
     { ...level(1.5), toward: [1, 1], angle: 180, only: TOP_LEFT, note: 'Fold the back corner behind' },
   ],
-  view: { rx: 0, ry: 0, rz: 45, x: 0, y: 0, s: 1.3 },
+  view: { rx: 0, ry: 0, rz: 0, pre: 45, x: 0, y: 0, s: 1.6 },
   pad: 0,
   faceless: true,
   pace: 0.5,
@@ -61,30 +61,22 @@ export const BUTTERFLY: PoseDef = {
     { from: [0.33, 0.53], to: [0.81, 0.85], toward: [0, 1], angle: 104, only: [[0, 0], [1, 1], [0, 1]], note: 'Let the wings down' },
     { from: [0.33, 0.53], to: [0.81, 0.85], toward: [0, 1], angle: 104, only: [[0, 0], [1, 1], [1, 0]], with: true },
   ],
-  view: { rx: 0, ry: 0, rz: 45, x: 0, y: 0, s: 1, tilt: { axis: 45, by: -72 } },
+  view: { rx: 0, ry: 0, rz: 0, pre: 45, x: 0, y: 0, s: 1.2, tilt: { axis: 45, by: -72 } },
   pad: 0,
   faceless: true,
   pace: 0.6,
 };
 
-/** The corner of the sheet each lotus petal is made from, and the crease that turns its tip back out. */
-const petal = (corner: readonly V2[], from: V2, to: V2) => ({ from, to, toward: [0.5, 0.5] as V2, angle: -132, only: corner });
-
-/** A water lily: the corners folded to the middle, then each tip turned back out past the edge as a petal. */
-export const LOTUS: PoseDef = {
-  label: 'Lotus',
+/** Mount Fuji: a corner folded up for the slopes, its tip turned down so the paper's other side is the snow, and the peak levelled. */
+export const FUJI: PoseDef = {
+  label: 'Mount Fuji',
   creases: [
-    { from: [0.5, 0], to: [1, 0.5], toward: [1, 0], angle: 180, note: 'Fold the first corner to the middle' },
-    { from: [1, 0.5], to: [0.5, 1], toward: [1, 1], angle: 180, note: 'Fold the second corner in' },
-    { from: [0.5, 1], to: [0, 0.5], toward: [0, 1], angle: 180, note: 'Fold the third corner in' },
-    { from: [0, 0.5], to: [0.5, 0], toward: [0, 0], angle: 180, note: 'Fold the last corner in' },
-    { ...petal([[0.5, 0], [1, 0], [1, 0.5]], [0.38, 0], [1, 0.62]), note: 'Turn the four tips back out as petals' },
-    { ...petal([[1, 0.5], [1, 1], [0.5, 1]], [1, 0.38], [0.38, 1]), with: true },
-    { ...petal([[0.5, 1], [0, 1], [0, 0.5]], [0.62, 1], [0, 0.38]), with: true },
-    { ...petal([[0, 0.5], [0, 0], [0.5, 0]], [0, 0.62], [0.62, 0]), with: true },
+    { ...level(1), toward: [1, 1], angle: 180, note: 'Fold the bottom corner up for the slopes' },
+    { ...level(0.4), toward: [0, 0], angle: -180, only: LOWER, note: 'Turn the front tip down for the snow' },
+    { ...level(0.22), toward: [0, 0], angle: -180, only: UPPER, note: 'Fold the peak behind, flat' },
   ],
-  view: { rx: 24, ry: 0, rz: 45, x: 0, y: 0, s: 1 },
+  view: { rx: 0, ry: 0, rz: 0, pre: 45, x: 0, y: 0, s: 1 },
   pad: 0,
   faceless: true,
-  pace: 0.5,
+  pace: 0.45,
 };

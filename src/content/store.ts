@@ -69,7 +69,7 @@ class Store {
   /** The caret while the field has focus and nothing is selected, for the buddy to glance at. */
   caret: { x: number; y: number } | null = null;
   surface: 'light' | 'dark' = 'light';
-  /** A rewrite just landed: the buddy folds into a paper plane for a moment. */
+  /** A rewrite just landed: the buddy folds into a crane for a moment. */
   private doneUntil = 0;
   get done() {
     if (this.session?.paused || this.failedSinceDone()) this.doneUntil = 0;

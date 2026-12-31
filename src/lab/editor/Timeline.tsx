@@ -10,19 +10,19 @@ import { useRef } from 'preact/hooks';
 import { Button } from '../../ui/components';
 import { EASE_CURVES, type BuiltSculpt, type SculptStep, type StepEase } from '../../ui/buddy/sculpt';
 import { STEP_EASES } from '../validate';
-import { Check, Num, Row, Slider } from './fields';
+import { Num, Row, Slider } from './fields';
 import { foldAtTime, timeAt, timelineOf } from '../playback';
 
-const EASE_LABEL: Record<(typeof STEP_EASES)[number], string> = { settle: 'Settle', in: 'Ease in', out: 'Ease out', inOut: 'Ease in-out', linear: 'Linear', pop: 'Pop' };
-const kindOf = (s: SculptStep): StepEase => s.ease ?? (s.pop ? 'pop' : 'settle');
-const samples = (curve: (t: number, f?: number) => number, n = 48) => Array.from({ length: n + 1 }, (_, i) => [i / n, curve(i / n, 0.75)] as const);
+const EASE_LABEL: Record<(typeof STEP_EASES)[number], string> = { crease: 'Crease', settle: 'Settle', in: 'Ease in', out: 'Ease out', inOut: 'Ease in-out', linear: 'Linear', pop: 'Pop' };
+const kindOf = (s: SculptStep): StepEase => s.ease ?? (s.pop ? 'pop' : s.bounce === undefined ? 'crease' : 'settle');
+const samples = (curve: (t: number) => number, n = 48) => Array.from({ length: n + 1 }, (_, i) => [i / n, curve(i / n)] as const);
 
 /** One fold on the timeline. */
 export interface TimelineRow {
   note: string;
   /** How long it plays, in folds. */
   span: number;
-  curve: (t: number, fallback?: number) => number;
+  curve: (t: number) => number;
   beats: readonly { from: number; to: number }[];
   /** The curve's name, read out with the bar. */
   ease: string;
@@ -32,7 +32,7 @@ export interface TimelineRow {
 export const sculptRows = (built: BuiltSculpt, steps: readonly SculptStep[]): TimelineRow[] =>
   steps.slice(0, built.beats.length).map((st, k) => {
     const kind = kindOf(st);
-    return { note: st.note ?? 'Untitled step', span: built.span[k]!, curve: built.curves[k]!, beats: built.beats[k]!, ease: typeof kind === 'string' ? kind : 'custom curve' };
+    return { note: st.note ?? 'Untitled step', span: built.span[k]!, curve: (t) => built.curves[k]!(t), beats: built.beats[k]!, ease: typeof kind === 'string' ? kind : 'custom curve' };
   });
 
 interface TimelineProps {
@@ -162,7 +162,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
   const kind = kindOf(step);
   const bezier = typeof kind === 'string' ? (kind in EASE_CURVES ? EASE_CURVES[kind as keyof typeof EASE_CURVES] : null) : kind;
   const custom = typeof kind !== 'string';
-  const pick = (name: (typeof STEP_EASES)[number]) => edit(name === 'settle' ? { ease: undefined, pop: undefined } : { ease: name, pop: undefined });
+  const pick = (name: (typeof STEP_EASES)[number]) => edit({ ease: name === 'crease' ? undefined : name, pop: undefined, ...(name === 'settle' ? {} : { bounce: undefined }) });
   const setBezier = (b: readonly number[], fresh = false) => edit({ ease: [b[0]!, b[1]!, b[2]!, b[3]!], pop: undefined }, fresh);
   const handle = (i: 0 | 1) => ({
     onPointerDown(e: PointerEvent) {
@@ -186,8 +186,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
   });
   const px = (x: number) => BOX.x0 + x * BOX.w;
   const py = (y: number) => BOX.y0 - y * BOX.h;
-  const pts = samples(built.curves[k]!, 64);
-  const bounceAuto = step.bounce === undefined;
+  const pts = samples((t) => built.curves[k]!(t), 64);
 
   return (
     <div class="mi" data-testid="motion">
@@ -233,18 +232,20 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
               </label>
             ))
           ) : (
-            <span class="lab-sub">{kind === 'linear' ? 'Linear has no curve.' : 'Settle is a spring: set its bounce. Pick Custom to draw a bezier instead.'}</span>
+            <span class="lab-sub">{kind === 'linear' ? 'Linear has no curve.' : kind === 'crease' ? 'The flap swings over, stops, and is pressed.' : 'A spring: set its bounce.'}</span>
           )}
         </Row>
         {kind === 'settle' && (
           <Row label="Bounce">
-            <Check label="Follows the fold" checked={bounceAuto} onChange={(auto) => edit({ bounce: auto ? undefined : 0.75 }, false)} />
             <Slider label="Bounce" value={step.bounce ?? 0.75} min={0} max={1} step={0.05} onChange={(bounce) => edit({ bounce }, false)} />
           </Row>
         )}
+        <Row label="Time">
+          <Num label="Time, in folds" step={0.05} min={0.1} max={4} value={step.time ?? 1} onChange={(time) => edit({ time: time === 1 ? undefined : time }, false)} />
+        </Row>
         <p class="lab-sub">
           {built.beats[k]!.length} {built.beats[k]!.length === 1 ? 'beat' : 'beats'}, played over {built.span[k]!.toFixed(2)} {built.span[k] === 1 ? 'fold' : 'folds'}.
-          <Button size="sm" class="mi-reset" disabled={step.ease === undefined && step.bounce === undefined && !step.pop} onClick={() => edit({ ease: undefined, bounce: undefined, pop: undefined })}>Reset motion</Button>
+          <Button size="sm" class="mi-reset" disabled={step.ease === undefined && step.bounce === undefined && step.time === undefined && !step.pop} onClick={() => edit({ ease: undefined, bounce: undefined, time: undefined, pop: undefined })}>Reset motion</Button>
         </p>
       </div>
     </div>

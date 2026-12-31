@@ -78,7 +78,7 @@ function Stage({ lab }: { lab: Lab }) {
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    // The models reach a little past the note, and the plane loops above it: leave room round the drawing.
+    // The models reach a little past the note, and the crane rises above it: leave room round the drawing.
     const measure = () => setSize(Math.max(96, Math.min(480, Math.floor((Math.min(el.clientWidth, el.clientHeight) * 0.84) / 8) * 8)));
     measure();
     const ro = new ResizeObserver(measure);

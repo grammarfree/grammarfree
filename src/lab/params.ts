@@ -30,7 +30,6 @@ export const POSE_LABEL: Record<PoseName, string> = {
   grip: 'Grip',
   peek: 'Corner peek',
   tucked: 'Tucked in',
-  hat: 'Hat',
   plane: 'Paper plane',
   fan: 'Fan',
   droop: 'Droop',
@@ -38,7 +37,7 @@ export const POSE_LABEL: Record<PoseName, string> = {
   boat: 'Boat',
   helmet: 'Samurai helmet',
   butterfly: 'Butterfly',
-  lotus: 'Lotus',
+  fuji: 'Mount Fuji',
 };
 
 export const POSE_NOTE: Record<PoseName, string> = {
@@ -47,15 +46,14 @@ export const POSE_NOTE: Record<PoseName, string> = {
   grip: 'Checking: corner holds the magnifier',
   peek: 'Lab only: a corner lifts to look',
   tucked: 'Paused: the note pulled up like a blanket',
-  hat: 'Lab only: a newspaper hat',
-  plane: `Done: a rewrite just landed, for ${CELEBRATION_FOR}s`,
+  plane: 'Lab only: a dart, ready to throw',
   fan: 'All clear after fixes',
   droop: 'Error',
-  crane: 'Lab only: folded bird',
+  crane: `Done: a rewrite just landed, for ${CELEBRATION_FOR}s`,
   boat: 'Lab only: a small sailing boat',
   helmet: 'Lab only: a kabuto with its horns out',
   butterfly: 'Lab only: wings spread from a folded body',
-  lotus: 'Lab only: four petals turned out of a small square',
+  fuji: 'Lab only: the snow is the back of the paper',
 };
 
 export const POSES: Option<PoseName | 'auto'>[] = [
@@ -91,7 +89,7 @@ export interface LabStart {
   edit: boolean;
 }
 
-/** The lab's starting state from a query string such as `?mood=ideas&pose=hat&paper=sky&motion=still`. */
+/** The lab's starting state from a query string such as `?mood=ideas&pose=boat&paper=sky&motion=still`. */
 export function readParams(search: string): LabStart {
   const q = new URLSearchParams(search);
   const paper = q.get('paper')?.toLowerCase() ?? null;

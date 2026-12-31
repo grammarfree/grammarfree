@@ -48,6 +48,10 @@ export function compileNotation(text: string, mesh: SculptDef): SculptDef {
           const n = Number(value);
           if (!number.test(value) || n < 0 || n > 1) fail(line, 'bounce must be a number from 0 to 1');
           step.bounce = n;
+        } else if (key === 'time' && step.time === undefined) {
+          const n = Number(value);
+          if (!number.test(value) || !(n > 0)) fail(line, 'time must be a number over 0');
+          step.time = n;
         } else fail(line, `Invalid step option "${flag}"`);
       }
       steps.push(step);
@@ -92,7 +96,7 @@ export function formatNotation(mesh: SculptDef): string | null {
   const lines: string[] = [];
   for (const step of mesh.steps) {
     if (step.ops.some((op) => 'to' in op || typeof op.set === 'function' || !op.set.length || (op.land && !('above' in op.land ? op.land.above : op.land.below).length))) return null;
-    const flags = [step.pop ? 'pop' : '', step.ease !== undefined ? `ease=${formatEase(step.ease)}` : '', step.bounce !== undefined ? `bounce=${step.bounce}` : ''].filter(Boolean);
+    const flags = [step.pop ? 'pop' : '', step.ease !== undefined ? `ease=${formatEase(step.ease)}` : '', step.bounce !== undefined ? `bounce=${step.bounce}` : '', step.time !== undefined ? `time=${step.time}` : ''].filter(Boolean);
     lines.push(`step ${JSON.stringify(step.note)}${flags.map((f) => ` ${f}`).join('')}`);
     for (const item of step.ops) {
       const op = item as SculptOp & { set: readonly string[] };
@@ -144,7 +148,7 @@ export function tokenizeLine(line: string): Token[] {
         if (word === 'move') mode = 'vertex';
         else if (word === 'above' || word === 'below') mode = 'panel';
       } else if (kind === 'fold') push(word, mode === 'panel' ? 'panel' : 'vertex');
-      else push(word, /^(?:true|false|settle|linear|in|out|inOut|pop|bezier)$/.test(word) ? 'val' : 'bad');
+      else push(word, /^(?:true|false|crease|settle|linear|in|out|inOut|pop|bezier)$/.test(word) ? 'val' : 'bad');
     } else if (m[5]) {
       push(m[5], 'num');
       if (kind === 'fold') axisDone = true;

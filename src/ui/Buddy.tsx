@@ -141,7 +141,7 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      // The plane loops out of the box, and what is dropped falls past it.
+      // The crane rises out of the box, and what is dropped falls past it.
       style={{ overflow: 'visible' }}
       aria-hidden="true"
       onPointerEnter={react ? enter : undefined}
