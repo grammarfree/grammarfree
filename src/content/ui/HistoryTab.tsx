@@ -19,7 +19,7 @@ function label(e: HistoryEntry): string {
     case 'dismiss':
       return kind ? `Dismissed ${kind} suggestion` : 'Dismissed a suggestion';
     case 'hide':
-      return `Hid ${kind} suggestions on this page`;
+      return e.rule ? `Turned off the “${e.before}” rule` : `Hid ${kind} suggestions on this page`;
   }
 }
 

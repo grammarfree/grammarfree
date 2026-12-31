@@ -2,12 +2,13 @@ import { matchesFilter } from './mood';
 import { isClearFix } from '../core/local/map';
 import { send, withWord } from '../core/storage';
 import type { Category, QuickSet, Request, Result, ReviewFilter, RewriteMode, Suggestion } from '../core/types';
+import { ruleName } from '../core/local/map';
 import { CATEGORY_LABEL } from '../ui/components';
 import { after, editField, editPending, isTextControl, revealRange, sameText } from './geometry';
 import { changeEntry, declineEntry, pushEntry, undoPlan, type HistoryEntry } from './history';
 import type { Box } from './layout';
 import { DONE_FOR } from './mood';
-import type { FieldSession } from './session';
+import { markOf, type FieldSession } from './session';
 import { adapterFor } from './sites';
 import { store, type Pill, type Tab, type Toolbar } from './store';
 import { dismissKey, rebase, sentenceAround, successorAfterEdit } from './text';
@@ -173,12 +174,23 @@ export function dismiss(id: string) {
   if (!s || !session) return;
   const anchor = leave(id);
   const key = dismissKey(s);
+  const marks = rememberDismissed(session, [key]);
   store.dismissed.add(key);
   void send({ type: 'dismissed', category: s.category, word: canLearn(s) ? s.original.trim() : undefined });
   const shown = { before: s.original, after: s.replacements[0] ?? s.original, category: s.category };
-  const entry = record(declineEntry(session.historyField, shown, { dismissKey: key }));
+  const entry = record(declineEntry(session.historyField, shown, { dismissKey: key, marks }));
   session.remerge();
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: 'Dismissed', entry: entry.id });
+}
+
+/**
+ * Ask the worker to remember, for after a reload, every suggestion in the field
+ * that dismissing `keys` hides. Call it before they leave the field's list.
+ */
+function rememberDismissed(session: FieldSession, keys: string[]) {
+  const marks = session.suggestions.filter((s) => keys.includes(dismissKey(s))).map((s) => markOf(s, session.text));
+  void send({ type: 'remember', marks });
+  return marks;
 }
 
 /** Suggestions on this field like `s`: the same kind and title, so the same rule. */
@@ -193,9 +205,10 @@ export function dismissAllLike(id: string) {
   const anchor = leave(id);
   store.card = null;
   const keys = all.map(dismissKey);
+  const marks = rememberDismissed(session, keys);
   for (const k of keys) store.dismissed.add(k);
   const entry = record(
-    declineEntry(session.historyField, { before: s.title, after: s.title, category: s.category }, { dismissKey: keys[0]!, moreKeys: keys.slice(1) }),
+    declineEntry(session.historyField, { before: s.title, after: s.title, category: s.category }, { dismissKey: keys[0]!, moreKeys: keys.slice(1), marks }),
   );
   session.remerge();
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Dismissed ${all.length} like this`, entry: entry.id });
@@ -239,6 +252,26 @@ export function hideKind(category: Category) {
   const entry = record(declineEntry(session.historyField, { before: label, after: label, category }, { hidden: category }));
   session.remerge();
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Hiding ${label.toLowerCase()} suggestions on this page`, entry: entry.id });
+}
+
+const setRuleOff = (rule: string, off: boolean) => {
+  const rest = store.settings.rulesOff.filter((r) => r !== rule);
+  // Optimistic: the worker writes it and the settings come back the same.
+  store.settings = { ...store.settings, rulesOff: off ? [...rest, rule] : rest };
+  void send({ type: off ? 'rule-off' : 'rule-on', rule });
+};
+
+/** Stop one Harper rule everywhere, until the user turns it back on in Settings or undoes it here. */
+export function turnOffRule(id: string) {
+  const s = find(id);
+  const session = store.session;
+  if (!s?.rule || !session) return;
+  const anchor = leave(id);
+  const name = ruleName(s.rule);
+  setRuleOff(s.rule, true);
+  const entry = record(declineEntry(session.historyField, { before: name, after: name, category: s.category }, { rule: s.rule }));
+  session.remerge();
+  if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Turned off the “${name}” rule`, entry: entry.id });
 }
 
 export async function addToDictionary(id: string) {
@@ -371,6 +404,11 @@ export function undo(entryId: number): boolean | Promise<boolean> {
     if (e.dismissKey) store.dismissed.delete(e.dismissKey);
     for (const k of e.moreKeys ?? []) store.dismissed.delete(k);
     if (e.hidden) store.hiddenKinds.delete(e.hidden);
+    if (e.rule) setRuleOff(e.rule, false);
+    if (e.marks) {
+      void send({ type: 'forget', marks: e.marks });
+      store.session?.restore(e.marks.map((m) => m.key));
+    }
     // Every field on the page shares these; the active one shows the change now, others when they resume.
     store.session?.remerge();
     store.update();
@@ -416,9 +454,8 @@ export function stepCard(dir: 1 | -1): boolean {
   const next = all[(i + dir + all.length) % all.length];
   if (!next || next.id === store.card?.id) return false;
   reveal(next.id);
-  store.card = { id: next.id };
+  store.card = { id: next.id, focus: true };
   store.highlight = next.id;
-  store.cardFocus = true;
   store.update();
   return true;
 }
@@ -428,15 +465,14 @@ export function focusFirstCard() {
   const first = shown()[0] ?? store.session?.suggestions[0];
   if (!first) return false;
   reveal(first.id);
-  openCard(first.id);
-  store.cardFocus = true;
+  openCard(first.id, { focus: true });
   return true;
 }
 
-export function openCard(id: string) {
+export function openCard(id: string, how: { clicked?: boolean; focus?: boolean } = {}) {
   clearTimeout(pillTimer);
   store.pill = null;
-  store.card = { id };
+  store.card = { id, ...how };
   store.highlight = id;
   store.toolbar = null;
   store.update();

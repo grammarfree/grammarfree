@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   localChecks: true,
   aiChecks: true,
   dictionary: [],
+  rulesOff: [],
   savedProviders: {},
   fallbackProviders: [],
   buddy: { color: 'lemon', motion: 'lively' },
@@ -103,6 +104,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     buddy: { ...DEFAULT_SETTINGS.buddy, ...(isRecord(s.buddy) ? s.buddy : {}) },
     disabledSites: strings(s.disabledSites ?? DEFAULT_SETTINGS.disabledSites),
     dictionary: strings(s.dictionary ?? DEFAULT_SETTINGS.dictionary),
+    rulesOff: strings(s.rulesOff),
     showBuddy: typeof s.showBuddy === 'boolean' ? s.showBuddy : true,
     pausedUntil: typeof s.pausedUntil === 'number' && s.pausedUntil > now ? s.pausedUntil : null,
     sitePauses,
@@ -208,9 +210,9 @@ export async function providerRevision(p: ProviderConfig, includeModel = true): 
 }
 
 export async function contentSettings(s: Settings, host: string) {
-  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
+  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, rulesOff, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
   return {
-    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
+    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, rulesOff, showBuddy, pausedUntil, styles, activeStyle, enabled,
     goals: { audience: goals.audience, formality: goals.formality, domain: goals.domain, intent: goals.intent },
     categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
     writingHelpers: { factCheck: writingHelpers.factCheck, aiTells: writingHelpers.aiTells },
