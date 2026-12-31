@@ -590,7 +590,6 @@ const BACK_MID: Op = ['translate', -12, -12];
 export function scene(p: Pose, size = 88): Scene {
   // Below MAGNIFIER_MIN pixels the lens is a smudge over the mouth: the face does the checking on its own.
   const lens = size < MAGNIFIER_MIN ? 0 : clamp(p.magnifier, 0, 1);
-  const squash = clamp(1 - 0.9 * p.blink, 0.08, 1.3);
   // 3D lean simulated with shear and scale: yaw tilts left/right, pitch tilts forward/back, z pops/recedes.
   const zScale = 1 + p.z * 0.015;
   const paper = drawPaper(p, size);
@@ -606,8 +605,10 @@ export function scene(p: Pose, size = 88): Scene {
     // The eye behind the lens looks bigger.
     const e = eyeOf(p, side);
     if (side === MAGNIFIER.eye) [e.w, e.h] = [e.w * (1 + 0.28 * lens), e.h * (1 + 0.22 * lens)];
-    const g = glint(e, side, p.gx, p.gy, squash);
-    eye[k] = { t: at(e.x, e.y), d: eyePath(e, side, squash) };
+    // Turning to look, the eye further away narrows a little.
+    e.w *= 1 - 0.1 * clamp(side * p.gx, 0, 1);
+    const g = glint(e, side, p.gx, p.gy, p.blink);
+    eye[k] = { t: at(e.x, e.y), d: eyePath(e, side, p.blink) };
     glints[k] = { t: at(e.x + g.x, e.y + g.y), r: g.r, opacity: g.opacity };
   }
 
@@ -665,7 +666,7 @@ export function scene(p: Pose, size = 88): Scene {
       t: [['translate', p.gx * 0.3, p.gy * 0.25]],
       opacity: clamp(p.face, 0, 1),
     },
-    eyes: at(p.gx * 0.55, p.gy * 0.45),
+    eyes: at(p.gx * 0.8, p.gy * 0.6),
     mouth: { t: at(p.mx, p.my), d: mouthPath(p.mw, p.mb, p.mwave, p.mt, clamp(p.mo, 0, 1)) },
     eye,
     glint: glints,

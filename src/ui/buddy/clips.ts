@@ -45,7 +45,7 @@ const BASE: Look = {
   elx: 9.3, ely: 11, erx: 14.7, ery: 11,
   ew: 1.4, elh: 2, erh: 2,
   ltl: 0, ltr: 0, lsl: 0, lsr: 0, lbl: 0, lbr: 0, cl: 0, cr: 0, tl: 0, tr: 0,
-  mx: 12, my: 15.2, mw: 1.15, mb: 0.55, mwave: 0, mt: 0, mo: 0,
+  mx: 12, my: 15, mw: 1.4, mb: 0.62, mwave: 0, mt: 0, mo: 0,
   magnifier: 0,
   ideas: 0,
   zz: 0,
@@ -60,7 +60,7 @@ export const LOOKS: Record<Mood, Look> = {
     ...BASE,
     ew: 1.35, elh: 1.9, erh: 1.9, ely: 11.1, ery: 11.1,
     ltl: 0.08, ltr: 0.08,
-    mx: 12, mw: 0.7, mb: 0.15, my: 15.3,
+    mx: 11, mw: 0.95, mb: 0.28, my: 15.5, mt: -0.15,
     magnifier: 1,
     rot: 1,
   },
@@ -69,7 +69,7 @@ export const LOOKS: Record<Mood, Look> = {
     ...BASE,
     elh: 2.5, erh: 2.5, ely: 10.7, ery: 10.7, ew: 1.6,
     tl: 5, tr: -5,
-    mx: 12.3, mw: 1.1, mb: 0.6, mo: 0.35, mt: -0.4,
+    mx: 12.2, my: 15, mw: 1.35, mb: 0.75, mo: 0.5, mt: -0.2,
     ideas: 1,
     rot: 3,
   },
@@ -77,33 +77,33 @@ export const LOOKS: Record<Mood, Look> = {
   surprised: {
     ...BASE,
     ew: 1.55, elh: 2.15, erh: 2.15, ely: 11, ery: 11,
-    ltl: 0.1, ltr: 0.1, lsl: -12, lsr: -12,
-    my: 15.7, mw: 0.8, mb: -0.15, mwave: 0.3, mt: 0.3, mo: 0.15,
+    ltl: 0.14, ltr: 0.14, lsl: -16, lsr: -16,
+    my: 15.7, mw: 1.15, mb: -0.05, mwave: 0.55,
     rot: 2.5, sy: 0.99,
   },
   /** Paused: eyes shut into sleepy arcs. */
   asleep: {
     ...BASE,
-    ew: 1.9, elh: 1.25, erh: 1.25, ely: 11.4, ery: 11.4,
-    ltl: 0.2, ltr: 0.2, lbl: 1.32, lbr: 1.32,
-    my: 15.6, mw: 0.8, mb: 0.12,
+    ew: 1.75, elh: 1.25, erh: 1.25, ely: 11.9, ery: 11.9,
+    lbl: 1, lbr: 1,
+    my: 15.5, mw: 0.85, mb: 0.3,
     zz: 1,
     rot: -1, sy: 0.98, by: 0.3,
   },
-  /** Something broke: heavy lids sagging outward, a flat dull stare, a wide downturned mouth. */
+  /** Something broke: lids sagging outward over wet, bright eyes, a small downturned mouth. */
   error: {
     ...BASE,
-    elh: 1.7, erh: 1.7, ely: 11.6, ery: 11.6,
-    ltl: 0.42, ltr: 0.42, lsl: -22, lsr: -22,
-    my: 15.9, mw: 1.35, mb: -0.8, mwave: 0.25,
+    ew: 1.5, elh: 1.75, erh: 1.75, ely: 11.6, ery: 11.6,
+    ltl: 0.3, ltr: 0.3, lsl: -24, lsr: -24,
+    my: 16.1, mw: 1.35, mb: -0.7,
     rot: 3, sy: 0.97, by: 0.3,
   },
   /** Done: happy arches and a grin. */
   done: {
     ...BASE,
-    ew: 1.7, elh: 1.2, erh: 1.2, ely: 11.2, ery: 11.2,
+    ew: 1.75, elh: 1.2, erh: 1.2, ely: 11.1, ery: 11.1,
     cl: 1, cr: 1,
-    my: 15.1, mw: 1.55, mb: 0.95, mo: 0.2,
+    my: 14.8, mw: 1.6, mb: 0.85, mo: 0.55,
     rot: -3,
   },
 };
@@ -115,9 +115,9 @@ export const LOOKS: Record<Mood, Look> = {
  */
 export const OVERLAYS = {
   joy: {
-    ew: 1.7, elh: 1.2, erh: 1.2, ely: 11.2, ery: 11.2,
+    ew: 1.75, elh: 1.2, erh: 1.2, ely: 11.1, ery: 11.1,
     ltl: 0, ltr: 0, lsl: 0, lsr: 0, lbl: 0, lbr: 0, cl: 1, cr: 1, tl: 0, tr: 0,
-    mx: 12, my: 15.1, mw: 1.55, mb: 0.95, mwave: 0, mt: 0, mo: 0.2,
+    mx: 12, my: 14.8, mw: 1.6, mb: 0.85, mwave: 0, mt: 0, mo: 0.55,
   },
   think: {
     ew: 1.4, elh: 1.9, erh: 1.7, ely: 10.9, ery: 11.3,
@@ -310,9 +310,11 @@ export const CLIPS = {
   lookAround: {
     dur: 2.6,
     tracks: {
-      gx: [[0, 0, S], [0.35, -1, S], [1.2, -1, S], [1.55, 0.9, S], [2.2, 0.9, S], [2.6, 0]],
-      gy: [[0, 0, S], [0.35, -0.2, S], [1.55, -0.1, S], [2.6, 0]],
-      br: [[1.4, 0, S], [1.6, -0.5, S], [2.2, -0.5, S], [2.5, 0]],
+      gx: [[0, 0, O], [0.13, -1, S], [1.15, -0.9, O], [1.33, 1, S], [2.2, 0.9, O], [2.36, 0]],
+      gy: [[0, 0, O], [0.13, -0.2, S], [1.15, -0.2, O], [1.33, -0.1, S], [2.2, -0.1, O], [2.36, 0]],
+      lid: [[1.12, 0, I], [1.21, 1.2, O], [1.36, 0]],
+      br: [[1.4, 0, S], [1.6, -0.5, S], [2.1, -0.5, S], [2.36, 0]],
+      rot: [[0.05, 0, S], [0.35, -1, S], [1.2, -1, S], [1.55, 1.2, S], [2.25, 1.2, S], [2.6, 0]],
     },
   },
   sway: {
@@ -368,7 +370,8 @@ export const CLIPS = {
   flick: {
     dur: 1.8,
     tracks: {
-      gx: [[0, 0, S], [0.3, -1, S], [0.9, -1, S], [1.1, 1, S], [1.6, 1, S], [1.8, 0]],
+      gx: [[0, 0, O], [0.1, -1, S], [0.55, -1, O], [0.67, 1, S], [1.05, 1, O], [1.17, -0.6, S], [1.6, -0.6, O], [1.72, 0]],
+      lid: [[1.6, 0, I], [1.68, 1, O], [1.8, 0]],
     },
   },
   snore: {
@@ -404,12 +407,15 @@ export const CLIPS = {
   },
 
   // ---- The checking routine: read, flip the page, jot a note, think
-  /** Eyes sweep along a line of text and back. */
+  /** Eyes read along a line of text in little jumps, as eyes do, and fly back to the start of the next. */
   scan: {
     dur: 2.2,
     tracks: {
-      gx: [[0, -0.2, S], [0.3, -1, S], [0.5, -1, S], [1.3, 1, S], [1.5, 1, S], [2.2, -0.2]],
-      gy: [[0, 0.5, S], [1.1, 0.6, S], [2.2, 0.5]],
+      gx: [
+        [0, -0.2, O], [0.15, -1, S], [0.4, -0.95, O], [0.5, -0.45, S], [0.7, -0.4, O], [0.8, 0.1, S], [1, 0.15, O], [1.1, 0.6, S],
+        [1.3, 0.65, O], [1.4, 1, S], [1.62, 1, O], [1.8, -1, S], [2, -0.95, O], [2.2, -0.2],
+      ],
+      gy: [[0, 0.5, S], [1.62, 0.5, O], [1.8, 0.75, S], [2.2, 0.5]],
       y: [[0, 0, S], [1.1, -0.12, S], [2.2, 0]],
     },
   },

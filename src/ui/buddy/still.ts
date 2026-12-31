@@ -17,13 +17,15 @@ import type { PoseName } from './origami';
 const INK = 'var(--gf-sticky-ink)';
 export const EYE = `fill:${INK};stroke:${INK};stroke-width:0.3;stroke-linejoin:round`;
 export const GLINT = 'fill:#fff;stroke:none';
-export const MOUTH = `fill:${INK};stroke:${INK};stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round`;
+/** Its outline only rounds the mouth's corners: the line's weight is in its shape (`mouthPath`). */
+export const MOUTH_WIDTH = 0.5;
+export const MOUTH = `fill:${INK};stroke:${INK};stroke-width:${MOUTH_WIDTH};stroke-linecap:round;stroke-linejoin:round`;
 /** A panel's outline in its own colour, which keeps a hairline of page from showing between neighbours. */
 export const leafStroke = (size: number) => n4(HALO.width * lineScale(size));
 /** A creased edge drawn over it: thin and solid, so it stays crisp and even instead of blotching where edges meet. */
 export const SEAM_STROKE = '0.1';
-/** Clear glass: only a little light on it, so the eye behind stays sharp. */
-export const MAGNIFIER_LENS = `fill:rgb(255 255 255 / 0.12);stroke:${INK};stroke-width:${MAGNIFIER.lens.width}`;
+/** Clear glass: nothing over the eye behind it but the light on its rim, so the ink stays ink. */
+export const MAGNIFIER_LENS = `fill:none;stroke:${INK};stroke-width:${MAGNIFIER.lens.width}`;
 export const MAGNIFIER_HANDLE = `fill:none;stroke:${INK};stroke-width:${MAGNIFIER.handleWidth};stroke-linecap:round`;
 export const MAGNIFIER_SHINE = `fill:none;stroke:#fff;stroke-width:0.45;stroke-linecap:round;opacity:0.9`;
 /** An idea's cut-out: its paper, outlined in ink. */

@@ -3,6 +3,7 @@
   matrices so the icon is rounded exactly as the page's buddy is. `pnpm icons` writes them to
   src/ui/buddy/icon-shapes.json, which is all the extension ships.
 */
+import { MOUTH_WIDTH } from '../src/ui/buddy/still';
 import { BuddyMotion, scene, SQUARE, toAttrs, Z_PATH } from '../src/ui/buddy/character';
 import type { IconMood, Matrix, Shape } from '../src/ui/buddy/icon';
 const INK = '#2b2a22';
@@ -65,7 +66,7 @@ export function iconTemplate(mood: IconMood, small: boolean): Shape[] {
     // The glint only earns its place at sizes where it will not blur.
     if (!small) add({ d: ellipse(0, 0, Number(f[`glint${side}:r`]), Number(f[`glint${side}:r`])), m: at(eyes, `glint${side}`), fill: '#fff' }, num(`glint${side}:opacity`));
   }
-  add({ d: f['mouth:d']!, m: at(face, 'mouth'), fill: INK, stroke: INK, width: 1.05 + bold });
+  add({ d: f['mouth:d']!, m: at(face, 'mouth'), fill: INK, stroke: INK, width: MOUTH_WIDTH + bold });
   if (!small) for (const z of ['z1', 'z2']) add({ d: Z_PATH, m: at(rig, z), stroke: INK, width: 0.9 }, num(`${z}:opacity`));
   return out;
 }

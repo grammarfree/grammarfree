@@ -140,7 +140,7 @@ export interface Pose extends Omit<Look, 'by'> {
   gx: number; gy: number;
   /** 3D lean: yaw (left/right tilt), pitch (forward/back tilt), z (depth pop/recede). */
   yaw: number; pitch: number; z: number;
-  /** A blink, 0 (open) to 1 (shut): the eyes squash to dashes. */
+  /** A blink, 0 (open) to 1 (shut), when the eyes are a sagging line; a little below 0 they are extra wide. */
   blink: number;
   paper: PaperState;
   /** How much the printed face shows: all of it on the note and the folds that keep it, none on a fold with no face. */
@@ -171,7 +171,8 @@ const MAX_FRAME = 0.5;
 /** The longest frame a spring takes in one go. */
 const SPRING_FRAME = 1 / 20;
 const PROPS = new Set<Channel>(['pen', 'pena', 'ink']);
-const BLINK: readonly Key[] = [[0, 0, EASE.in], [0.06, 1], [0.09, 1, EASE.out], [0.2, 0]];
+/** Shut fast, held a moment, opened slower and a touch too wide before it settles. */
+const BLINK: readonly Key[] = [[0, 0, EASE.in], [0.07, 1], [0.1, 1, EASE.out], [0.22, -0.1, EASE.smooth], [0.36, 0]];
 
 export interface MotionOptions {
   mood: Mood;
@@ -204,8 +205,8 @@ export class BuddyMotion {
   private thud = new Spring(0, 22, 0.3);
   /** The paper's softness: slow springs, so it settles like a sheet and not like a hinge. */
   private flexes = { bow: new Spring(0, 9, 0.5), curl: new Spring(0, 8, 0.45), sag: new Spring(0, 7, 0.4) };
-  private gazeX = new Spring(0, 12, 0.8);
-  private gazeY = new Spring(0, 12, 0.8);
+  private gazeX = new Spring(0, 18, 0.8);
+  private gazeY = new Spring(0, 18, 0.8);
   /** 3D lean springs: yaw (left/right), pitch (forward/back), z (depth). */
   private leanYaw = new Spring(0, 10, 0.65);
   private leanPitch = new Spring(0, 10, 0.65);
@@ -312,7 +313,9 @@ export class BuddyMotion {
     // A calm buddy folds no crane, so nothing takes off: it only cheers.
     const enter = this.calm && next === 'done' ? 'cheer' : ENTER[next];
     this.shot = { name: prev === 'asleep' ? 'wake' : fixed ? 'cheer' : enter, t: 0 };
-    if (next === 'asleep') this.blinkT = -1;
+    // A change of heart happens behind a blink: one expression shuts and the next opens.
+    this.blinkT = next === 'asleep' ? -1 : 0;
+    this.blinkAgain = false;
   }
 
   setReduced(reduced: boolean) {
@@ -536,9 +539,9 @@ export class BuddyMotion {
     p.sy = (p.sy + b.sy + breath + thud) * grow * (1 - 0.1 * squeeze);
     p.sx = (1 + b.sx - breath * 0.5 - thud * 0.6) * grow * (1 + 0.08 * squeeze);
 
-    // A blink squashes the eyes flat; eyes already shut (arches) don't blink.
+    // Eyes already shut (arches) don't blink.
     const shut = this.blinkT >= 0 ? sample(BLINK, this.blinkT) : 0;
-    const upright = clamp(1 - Math.max(p.cl, p.cr, p.lbl / 1.1), 0, 1);
+    const upright = clamp(1 - Math.max(p.cl, p.cr, p.lbl), 0, 1);
     p.blink = clamp(shut * upright + b.lid * 0.7, -0.5, 1);
     // A lifted brow reads as a wider eye.
     p.elh *= 1 - b.bl * 0.22;
