@@ -1,24 +1,32 @@
-# Browser smoke for the unpacked extension. Runs only when extension code changes
-# so docs/site PRs don't spend minutes downloading Chromium.
+# Browser smoke for the unpacked extension. On pull requests and main it runs only when
+# extension code or the test itself changes, so docs/site changes don't spend minutes
+# downloading Chromium. beta-release.yml and release.yml call it for every tag, and publish
+# nothing unless it passes on that commit.
 name: ext-e2e
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - 'entrypoints/**'
       - 'src/**'
       - 'public/**'
       - 'wxt.config.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
-      - 'scripts/ext-e2e*'
+      - 'scripts/test-ext*'
+      - 'tests/fixtures/**'
       - '.github/workflows/ext-e2e.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_call:
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name in a called run, so a push to main never cancels a release's test.
 concurrency:
-  group: ext-e2e-${{ github.ref }}
+  group: ext-e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

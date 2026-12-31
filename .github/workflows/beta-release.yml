@@ -1,9 +1,10 @@
 name: Beta release
 
 # `pnpm beta` (scripts/beta.mjs) tags main as vX.Y.Z-beta.N. That tag starts this workflow, which:
-#   1. builds the zip with version_name X.Y.Z-beta.N (wxt.config.ts reads GF_VERSION_NAME),
-#   2. publishes it as its own pre-release, which is never changed again,
-#   3. points the rolling `beta` release, the download link /start uses, at the same zip.
+#   1. runs the browser test (ext-e2e.yml) on the tagged commit and stops if it fails,
+#   2. builds the zip with version_name X.Y.Z-beta.N (wxt.config.ts reads GF_VERSION_NAME),
+#   3. publishes it as its own pre-release, which is never changed again,
+#   4. points the rolling `beta` release, the download link /start uses, at the same zip.
 # Store releases are plain vX.Y.Z tags and go through release.yml instead.
 on:
   push:
@@ -17,7 +18,14 @@ defaults:
     shell: bash
 
 jobs:
+  # Everything below waits for this: a failed, cancelled or skipped browser test publishes nothing.
+  test-ext:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ext-e2e.yml
+
   publish:
+    needs: test-ext
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Per tag, so betas cut close together never cancel each other's builds.

@@ -1,14 +1,16 @@
 name: Release
 
-# Pushing a tag vX.Y.Z builds the extension, attaches the zip to a GitHub Release
-# and submits it to the Chrome Web Store. The tag must equal the version in package.json
-# and point at a commit on main.
+# Pushing a tag vX.Y.Z runs the browser test (ext-e2e.yml), builds the extension, attaches
+# the zip to a GitHub Release and submits it to the Chrome Web Store. The tag must equal the
+# version in package.json and point at a commit on main.
 #
 # Running this by hand from a tag does the same only with dry_run unticked; it is ticked by
 # default, and a dry run neither creates a release nor uploads anything. Running it from a
 # branch is always a dry run: it builds and checks the store credentials.
 #
-# Missing store credentials fail the run, dry or not, rather than skipping the submit.
+# Missing store credentials: a tag push still publishes the GitHub Release, skips the store submit
+# with a notice, and passes. A run by hand, dry or not, fails at the credentials check; with dry_run
+# unticked, the GitHub Release has already been published by then.
 on:
   push:
     tags: ['v*.*.*', '!v*.*.*-*']
@@ -40,7 +42,16 @@ defaults:
     shell: bash
 
 jobs:
+  # build waits for this, and release and submit need build to succeed: a failed, cancelled or
+  # skipped browser test publishes nothing. Gating only release would not be enough, because
+  # submit still runs when release is skipped.
+  test-ext:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ext-e2e.yml
+
   build:
+    needs: test-ext
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
