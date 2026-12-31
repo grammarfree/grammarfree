@@ -38,6 +38,13 @@ export const POSE_LABEL: Record<PoseName, string> = {
   helmet: 'Samurai helmet',
   butterfly: 'Butterfly',
   fuji: 'Mount Fuji',
+  cup: 'Cup',
+  cicada: 'Cicada',
+  cat: 'Cat',
+  pinwheel: 'Pinwheel',
+  masu: 'Masu box',
+  swan: 'Swan',
+  orizuru: 'Crane, step by step',
 };
 
 export const POSE_NOTE: Record<PoseName, string> = {
@@ -54,6 +61,13 @@ export const POSE_NOTE: Record<PoseName, string> = {
   helmet: 'Lab only: a kabuto with its horns out',
   butterfly: 'Lab only: wings spread from a folded body',
   fuji: 'Lab only: the snow is the back of the paper',
+  cup: 'Lab only: a cup that holds water',
+  cicada: 'Lab only: its wings folded back',
+  cat: 'Lab only: a cat with its muzzle in the other colour',
+  pinwheel: 'Lab only: four sails from a windmill base',
+  masu: 'Lab only: a measuring box with its walls stood up',
+  swan: 'Lab only: a swan with its neck reversed',
+  orizuru: 'Lab only: the orizuru, every fold from the square',
 };
 
 export const POSES: Option<PoseName | 'auto'>[] = [

@@ -22,7 +22,7 @@ export const MODELS = {
     pad: 1,
     pace: 0.8,
   },
-  // A rewrite is done: a crane, folded in the order it is taught, that beats its wings.
+  // A rewrite is done: a crane that beats its wings. Its folds are a short version, to fit the celebration; the lab's `orizuru` has them all.
   crane: {
     label: 'Crane',
     flies: true,

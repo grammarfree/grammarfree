@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BuddyMotion, describe as describeFrame } from '../src/ui/buddy/character';
 import { POSE_NAMES, POSES } from '../src/lab/models';
 import { build, foldGroups, FoldPlayer, poseDef, render, SHEET, split, type PoseDef, type PoseName, type V2 } from '../src/ui/buddy/origami';
-import { overlap } from '../src/ui/buddy/layers';
+import { overlap, paintOrder } from '../src/ui/buddy/layers';
+import type { V3 } from '../src/ui/buddy/mat';
 import { faceShown } from './helpers/buddy-play';
 
 const area = (poly: readonly V2[]) => Math.abs(poly.reduce((a, [x, y], i) => {
@@ -16,11 +17,11 @@ const folds = (name: PoseName) => {
   return def.sculpt ? def.sculpt.steps.length : def.creases.length;
 };
 
-/** The most any fold may turn in one 60fps frame, in degrees. A crease is quickest just before it lands. */
-const MAX_STEP = 48;
+/** The most any fold may turn in one 60fps frame, in degrees. A crease is quickest just before it lands, and the plane opens all six of its folds in half a second. */
+const MAX_STEP = 64;
 
 /** Play a player at 60fps until it rests, recording the largest change in any fold angle between frames. */
-function play(p: FoldPlayer, limit = 12) {
+function play(p: FoldPlayer, limit = 40) {
   let jump = 0;
   let prev = { name: p.current, angles: p.angles() };
   let t = 0;
@@ -297,5 +298,18 @@ describe('crane last fold', () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('paint order', () => {
+  it('puts a folded edge over the flat paper it lies against', () => {
+    const sheet = (x: number, seams: number[]) => {
+      const corners: V2[] = [[x, 8], [x + 4, 8], [x + 4, 16], [x, 16]];
+      return { pts: corners.map(([a, b]): V3 => [a, b, 0]), n: [0, 0, 1] as V3, screen: corners, c: [x + 2, 12, 0] as V3, seams };
+    };
+    const folded = sheet(8, [0, 1, 0, 0]);
+    const flat = sheet(12, [0, 0, 0, 0]);
+    expect(paintOrder([folded, flat])).toEqual([1, 0]);
+    expect(paintOrder([flat, folded])).toEqual([0, 1]);
   });
 });

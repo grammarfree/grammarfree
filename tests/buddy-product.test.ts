@@ -253,7 +253,7 @@ const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 
 suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000 }, () => {
   /** The folds with no face that the product plays, and the lab's that the sweep covers. */
-  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly'];
+  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'cup', 'cicada', 'cat', 'pinwheel', 'masu', 'swan', 'orizuru'];
 
   for (const name of BLANK) {
     it(`${name}: at the start of its folds it is a blank square in the note's own outline`, () => {
@@ -479,7 +479,7 @@ function scrubbed(name: PoseName, n: number) {
 }
 
 /** The folds the product plays and the lab models the pixel sweep covers (`pnpm buddy:sweep`). */
-const SWEPT: readonly PoseName[] = ['grip', 'tucked', 'droop', 'fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly'];
+const SWEPT: readonly PoseName[] = ['grip', 'tucked', 'droop', 'fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'cup', 'cicada', 'cat', 'pinwheel', 'masu', 'swan', 'orizuru'];
 const STEPS = 500;
 /** The most a whole-drawing opacity may change in 1/500 of a model's folds: 0.004 per 1/1000 of the scrubber. */
 const TICK = 0.008;

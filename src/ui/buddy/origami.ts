@@ -403,8 +403,10 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     // A fold across part of the sheet hinges on a facet that has moved just as its flap has (through every earlier open fold), wherever it lies.
     const first = facets.find((f) => f.moves[k]);
     const kin = (f: (typeof facets)[number]) => !first || steps.every((st, j) => st.flat || (st.soft && !st.angle) || f.moves[j] === first.moves[j]);
+    // A layer opened again whole, back over the crease that folded it, leaves none of itself behind: it hinges on the paper it lay on.
+    const whole = !c.within && facets.every((f) => f.moves[k] || !eligible(f));
     for (const [i, f] of facets.entries()) {
-      if (f.moves[k] || (c.within ? !kin(f) : !eligible(f))) continue;
+      if (f.moves[k] || (c.within ? !kin(f) : !whole && !eligible(f))) continue;
       if (ref < 0 || (onLine(f) && !onLine(facets[ref]!)) || (onLine(f) === onLine(facets[ref]!) && score(f) < score(facets[ref]!))) ref = i;
     }
     if (ref < 0) throw new Error(`${name}: crease ${k} moves the whole sheet`);
@@ -836,7 +838,7 @@ export function render(folded: Folded, angles: readonly number[], weight: number
     info.push({ p: piece, n, c: centre, pts: f.poly.map(([x, y]) => apply(m, x, y, up)) });
   }
 
-  const sheets = info.map((x) => ({ pts: x.pts, n: x.n, screen: x.p.points, c: x.c }));
+  const sheets = info.map((x) => ({ pts: x.pts, n: x.n, screen: x.p.points, c: x.c, seams: x.p.seams }));
   const order = paintOrder(sheets);
   const shades = depth ? shadesOf(sheets, order) : null;
   const ridges = depth && edges && seams ? ridgesOf(sheets, seams, edges.map((row) => row.map((edge) => edge.other))) : null;

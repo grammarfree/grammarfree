@@ -5,10 +5,6 @@
 */
 import type { PoseDef, V2 } from '../ui/buddy/origami';
 
-const TOP_RIGHT: readonly V2[] = [[0.5, 0], [1, 0], [1, 0.5], [0.5, 0.5]];
-const BOTTOM_LEFT: readonly V2[] = [[0, 0.5], [0.5, 0.5], [0.5, 1], [0, 1]];
-const TOP_LEFT: readonly V2[] = [[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]];
-const BOTTOM_RIGHT: readonly V2[] = [[0.5, 0.5], [1, 0.5], [1, 1], [0.5, 1]];
 const UPPER: readonly V2[] = [[0, 0], [1, 0], [0, 1]];
 const LOWER: readonly V2[] = [[1, 0], [1, 1], [0, 1]];
 
@@ -27,27 +23,6 @@ export const BOAT: PoseDef = {
   pad: 0,
   faceless: true,
   pace: 0.6,
-};
-
-/** The samurai helmet (kabuto), fold for fold. */
-export const HELMET: PoseDef = {
-  label: 'Samurai helmet',
-  creases: [
-    { ...level(1), toward: [0, 0], angle: -180, note: 'Fold the top corner behind' },
-    { from: [0.5, 0.5], to: [1, 0.5], toward: [1, 0], angle: 180, note: 'Fold both sides down to the bottom corner' },
-    { from: [0.5, 0.5], to: [0.5, 1], toward: [0, 1], angle: 180, with: true },
-    { ...level(1.5), toward: [1, 1], angle: 180, only: TOP_RIGHT, note: 'Fold both tips up to the top' },
-    { ...level(1.5), toward: [1, 1], angle: 180, only: BOTTOM_LEFT, with: true },
-    { from: [0.75, 0.75], to: [0.66, 0.5], toward: [0.5, 0.5], angle: 180, only: [[0.5, 0], [1, 0], [1, 0.5]], note: 'Fold the horns out' },
-    { from: [0.75, 0.75], to: [0.5, 0.66], toward: [0.5, 0.5], angle: 180, only: [[0, 0.5], [0.5, 1], [0, 1]], with: true },
-    { ...level(1.63), toward: [1, 1], angle: 180, only: BOTTOM_RIGHT, note: 'Fold the front corner up' },
-    { ...level(1.5), toward: [1, 1], angle: 180, only: BOTTOM_RIGHT, note: 'Fold the brim up' },
-    { ...level(1.5), toward: [1, 1], angle: 180, only: TOP_LEFT, note: 'Fold the back corner behind' },
-  ],
-  view: { rx: 0, ry: 0, rz: 0, pre: 45, x: 0, y: 0, s: 1.6 },
-  pad: 0,
-  faceless: true,
-  pace: 0.5,
 };
 
 /** A butterfly seen from above: a triangle with a contrasting edge, pinched along the middle with its wings let down. */

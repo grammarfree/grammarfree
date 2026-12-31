@@ -1,6 +1,7 @@
 import { MODELS } from '../ui/buddy/models';
 import { buildDef, defineModel, type PoseDef, type PoseName } from '../ui/buddy/origami';
-import { BOAT, BUTTERFLY, FUJI, HELMET } from './folded';
+import { BOAT, BUTTERFLY, FUJI } from './folded';
+import { CAT, CICADA, CRANE, CUP, HELMET, MASU, PINWHEEL, SWAN } from './recipes';
 import { checkSculpt } from './validate';
 
 export const LAB_MODELS = {
@@ -21,6 +22,8 @@ export const LAB_MODELS = {
     label: 'Paper plane',
     flies: true,
     creases: [
+      { from: [0.5, 0], to: [0.5, 1], toward: [0, 0.5], angle: -180, note: 'Fold it in half' },
+      { from: [0.5, 0], to: [0.5, 1], toward: [1, 0.5], angle: -180, only: [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], note: 'Open it again: the crease is the middle' },
       { from: [0.5, 0], to: [0, 0.5], toward: [0, 0], angle: -180, note: 'Fold both corners to the middle' },
       { from: [0.5, 0], to: [1, 0.5], toward: [1, 0], angle: -180, with: true },
       { from: [0.5, 0], to: [0.0858, 1], toward: [0, 0.9], angle: -180, note: 'Fold the edges in again' },
@@ -39,6 +42,14 @@ export const LAB_MODELS = {
   helmet: HELMET,
   fuji: FUJI,
   butterfly: BUTTERFLY,
+  cup: CUP,
+  cicada: CICADA,
+  cat: CAT,
+  pinwheel: PINWHEEL,
+  masu: MASU,
+  swan: SWAN,
+  // The whole crane, every fold of it. The product's own `crane` is a short version of this one, for a few seconds' celebration.
+  orizuru: CRANE,
 } as const satisfies Record<string, PoseDef>;
 export type LabPoseName = keyof typeof MODELS | keyof typeof LAB_MODELS;
 export const POSES: Readonly<Record<LabPoseName, PoseDef>> = { ...MODELS, ...LAB_MODELS };

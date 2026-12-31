@@ -31,6 +31,8 @@ export interface Sheetlet {
   screen: readonly V2[];
   /** Centre in 3D. */
   c: V3;
+  /** How strongly each edge shows as a line, 0 to 1, where that is known. */
+  seams?: readonly number[];
 }
 
 const EPS = 5e-3;
@@ -38,7 +40,7 @@ const EPS = 5e-3;
 /** How far past a panel's edge its lines reach: neighbours closer than this paint over each other's edges. */
 const REACH_OF_LINES = 0.08;
 
-/** How far two panels reach over each other on screen: 0 when they do not overlap. */
+/** How far two panels reach over each other on screen (with `apart` < 0, how far they are within that reach): 0 when they do not. */
 export function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02): number {
   let least = Infinity;
   // Separating axis on convex polygons; touching edges do not count as overlap (`apart` > 0), or panels that only
@@ -68,7 +70,7 @@ export function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02): numbe
       least = Math.min(least, reach);
     }
   }
-  return least;
+  return least - Math.min(apart, 0);
 }
 
 /** A panel lies on one side of a plane when it reaches this many times further out there than on the other side. */
@@ -93,6 +95,21 @@ function side(a: Sheetlet, b: Sheetlet, mostly = false): number {
   if (near && (!far || near > far * least)) return 1;
   if (far && (!near || far > near * least)) return -1;
   return 0;
+}
+
+/** How strongly the edge of `a` that runs along its neighbour `b` shows as a line. */
+function lineAgainst(a: Sheetlet, b: Sheetlet): number {
+  const wind = doubleArea(a.screen) < 0 ? -1 : 1;
+  let line = 0;
+  for (const [e, p] of a.screen.entries()) {
+    const seam = a.seams?.[e] ?? 0;
+    const q = a.screen[(e + 1) % a.screen.length]!;
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (seam <= line || len < 1e-9) continue;
+    const apart = Math.min(...b.screen.map((v) => (((v[0] - p[0]) * (q[1] - p[1]) - (v[1] - p[1]) * (q[0] - p[0])) / len) * wind));
+    if (Math.abs(apart) < REACH_OF_LINES) line = seam;
+  }
+  return line;
 }
 
 /** The order to draw `items` in, back to front, as indices. */
@@ -123,7 +140,12 @@ export function paintOrder(items: readonly Sheetlet[]): number[] {
       if (s === 0) s = side(A, B, true) || -side(B, A, true);
       if (s > 0) edge(j, i);
       else if (s < 0) edge(i, j);
-      else if (!over) continue;
+      // Side by side in one layer. A folded edge lying against flat paper goes on top, or half its line is painted over
+      // for as long as the rest of the pile happens to put it first, and comes back at once when that changes.
+      else if (!over) {
+        const more = lineAgainst(A, B) - lineAgainst(B, A);
+        if (Math.abs(more) > 0.5) more > 0 ? edge(j, i) : edge(i, j);
+      }
       // No plane separates them (they lie together or cross): the one whose face looks at the eye goes on top, so a
       // reverse side never covers a front side it only touches; two facing the same way go by depth.
       else if (facesYou(A.n, A.c) !== facesYou(B.n, B.c)) facesYou(A.n, A.c) ? edge(j, i) : edge(i, j);

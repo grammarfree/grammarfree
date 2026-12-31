@@ -39,6 +39,7 @@ import { inflateSync } from 'node:zlib';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { MOODS } from '../src/ui/buddy/clips';
 import { build } from '../src/ui/buddy/origami';
+import { buildSculpt } from '../src/ui/buddy/sculpt';
 import { POSES, type LabPoseName } from '../src/lab/models';
 import { SCENARIOS, shotsOf, type Scenario } from '../tests/helpers/buddy-play';
 
@@ -69,8 +70,25 @@ const PARTS = ['scrub', 'product', 'moods', 'ext'] as const;
 type Part = (typeof PARTS)[number];
 const only = (list('only') as Part[] | undefined) ?? [...PARTS];
 /** The lab models the audit swept, and the folds the product plays. */
-const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['crane', 'fan', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'grip', 'tucked', 'droop'];
-const STEP = Number(value('step') ?? 4);
+const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['crane', 'fan', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'cup', 'cicada', 'cat', 'pinwheel', 'masu', 'swan', 'orizuru', 'grip', 'tucked', 'droop'];
+/**
+ * Where the scrubber stops for a model. Every single fold gets at least 36 pictures, whatever model it belongs to and
+ * however many share its step: at one stride for all, each of the crane's 22 steps had 11, and its honest motion
+ * counted as pops. `--step` sets one stride instead.
+ */
+function stopsOf(model: LabPoseName): number[] {
+  const every = value('step');
+  if (every) return Array.from({ length: Math.floor(1000 / Number(every)) + 1 }, (_, i) => i * Number(every));
+  const steps = build(model).groups.length || 1;
+  const sculpt = POSES[model].sculpt;
+  const beats = sculpt && buildSculpt(sculpt).beats;
+  const stops = [1000];
+  for (let k = 0; k < steps; k++) {
+    const n = Math.max(Math.ceil(250 / steps), 36 * (beats?.[k]?.length ?? 1));
+    for (let i = 0; i < n; i++) stops.push((1000 * (k + i / n)) / steps);
+  }
+  return stops.sort((a, b) => a - b);
+}
 const PRODUCT = list('scenarios') ?? ['arrive', 'checking', 'mistake', 'error', 'paused', 'done', 'done-held', 'done-then-checking'];
 const outRoot = resolve(root, value('out') ?? '.output/buddy-sweep');
 const label = value('label') ?? 'run';
@@ -349,6 +367,7 @@ const check = (id: string, subject: string, faults: string[], pass = 'none') =>
 
 const median = (xs: number[]) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 const STAGE = '[data-testid=stage] svg.gf-buddy';
+const r1 = (n: number) => Math.round(n * 10) / 10;
 const name4 = (n: number) => String(n).padStart(4, '0');
 
 // --- Scrub -----------------------------------------------------------------------------------------------------------
@@ -359,6 +378,7 @@ const KEY = new Set([0, 4, 8, 12, 16, 20, 40, 60, 80, 100, 152, 200, 300, 400, 5
 async function setSlider(page: Page, v: number) {
   await page.evaluate((v) => {
     const el = document.querySelector<HTMLInputElement>('input.tb-scrub')!;
+    el.step = 'any';
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(v));
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, v);
@@ -381,18 +401,21 @@ async function scrub(browser: Browser, base: string) {
     const faceless = !!POSES[model].faceless;
     const [faced, ghost] = [[] as string[], [] as string[]];
     const strip: { label: string; png: Buffer }[] = [];
-    for (let v = 0; v <= 1000; v += STEP) {
+    const stops = new Set(stopsOf(model));
+    for (const v of [...new Set([...stops, ...KEY])].sort((a, b) => a - b)) {
       await setSlider(page, v);
       const m = await measure(page, STAGE, clip);
-      if (flag('frames') || KEY.has(v)) writeFileSync(join(dir, `${name4(v)}.png`), m.png);
-      if (v <= 60 && strip.length < 16) strip.push({ label: `${model} ${v}`, png: m.png });
+      if (flag('frames') || KEY.has(v)) writeFileSync(join(dir, `${name4(r1(v))}.png`), m.png);
+      // A still between two stops is only for looking at: measured, it would make one stride shorter than the rest.
+      if (!stops.has(v)) continue;
+      if (v <= 60 && strip.length < 16) strip.push({ label: `${model} ${r1(v)}`, png: m.png });
       const d = prev ? diff(prev, m.image) : { subVisible: 0, changed: 0, big: 0, sum: 0, over: 0, mild: 0 };
       rows.push({ v, ...d, facePx: m.facePx, padAlpha: m.padAlpha, off: m.probe.off });
-      if (faceless && m.probe.off > OFF && m.facePx > 2) faced.push(`${v}: ${m.facePx} px of face`);
-      if (m.padAlpha > 0.06 && m.padAlpha < 0.94) ghost.push(`${v}: pad at ${Math.round(m.padAlpha * 100)}%`);
+      if (faceless && m.probe.off > OFF && m.facePx > 2) faced.push(`${r1(v)}: ${m.facePx} px of face`);
+      if (m.padAlpha > 0.06 && m.padAlpha < 0.94) ghost.push(`${r1(v)}: pad at ${Math.round(m.padAlpha * 100)}%`);
       prev = m.image;
     }
-    writeFileSync(join(out, 'scrub', `${model}.csv`), 'slider,subVisible,changed,big,sum,facePx,padAlpha,off\n' + rows.map((r) => `${r.v},${r.subVisible},${r.changed},${r.big},${r.sum},${r.facePx},${r.padAlpha.toFixed(3)},${r.off.toFixed(2)}`).join('\n') + '\n');
+    writeFileSync(join(out, 'scrub', `${model}.csv`), 'slider,subVisible,changed,big,sum,facePx,padAlpha,off\n' + rows.map((r) => `${r1(r.v)},${r.subVisible},${r.changed},${r.big},${r.sum},${r.facePx},${r.padAlpha.toFixed(3)},${r.off.toFixed(2)}`).join('\n') + '\n');
     await sheet(browser, join(out, 'strips', `scrub-${model}-start.png`), strip);
 
     // A pop: a step that changes far more than the steps around it. A tick: the same on a small scale, where a
@@ -403,8 +426,8 @@ async function scrub(browser: Browser, base: string) {
     for (const [i, r] of moving.entries()) {
       const near = [...moving.slice(Math.max(0, i - 4), i), ...moving.slice(i + 1, i + 5)];
       const [sum, over, changed] = [median(near.map((q) => q.sum)), median(near.map((q) => q.over)), median(near.map((q) => q.changed))];
-      if (r.sum > 2.5 * sum + 40_000) pops.push(`${r.v}: x${(r.sum / (sum || 1)).toFixed(1)}`);
-      else if (r.over - r.mild > 1.8 * over + 4_000 && r.changed < 1.3 * changed + 200) ticks.push(`${r.v}: x${(r.over / (over || 1)).toFixed(1)}`);
+      if (r.over - r.mild > 2.5 * sum + 40_000) pops.push(`${r1(r.v)}: x${(r.sum / (sum || 1)).toFixed(1)}`);
+      else if (r.over - r.mild > 1.8 * over + 4_000 && r.changed < 1.3 * changed + 200) ticks.push(`${r1(r.v)}: x${(r.over / (over || 1)).toFixed(1)}`);
     }
     if (faceless) check('face-on-fold', `scrub ${model}`, faced);
     check('pad-ghost', `scrub ${model}`, ghost);

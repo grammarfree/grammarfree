@@ -158,7 +158,7 @@ One animation frame drives every buddy on a page and writes only what changed.
   | Droop (the top corner flops forward) | The AI check failed |
   | Crane, which beats its wings and settles | A rewrite just landed |
   | Fan | The cheer when the last suggestion is fixed |
-  | Dog-ear, corner peek, paper plane, boat, samurai helmet, Mount Fuji, butterfly | The lab only |
+  | Dog-ear, corner peek, paper plane, boat, samurai helmet, Mount Fuji, butterfly, cup, cicada, cat, pinwheel, masu box, swan, the full crane | The lab only |
 
 - **Motion.** Springs move the face and body: it squashes and stretches and
   always settles back to a crisp square. Its breath deepens and fades with the
