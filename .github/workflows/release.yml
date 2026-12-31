@@ -52,6 +52,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    cache-mode: none
     outputs:
       zip: ${{ steps.version.outputs.zip }}
     steps:
@@ -63,7 +64,11 @@ jobs:
       - name: Check the tag matches package.json
         id: version
         run: |
-          version=$(node -p "require('./package.json').version")
+          # Read as data, so nothing from the commit can run before the checks below.
+          if ! version=$(git show "$GITHUB_SHA:package.json" | jq -er '.version | strings'); then
+            echo "::error::package.json at $GITHUB_SHA has no version that can be read."
+            exit 1
+          fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::package.json version '$version' is not plain x.y.z. The Chrome Web Store rejects pre-release suffixes."
             exit 1

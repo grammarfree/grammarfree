@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    cache-mode: none
     env:
       TAG: ${{ github.ref_name }}
     outputs:
@@ -40,7 +41,11 @@ jobs:
       - name: Check the tag
         id: tag
         run: |
-          version=$(node -p "require('./package.json').version")
+          # Read as data, so nothing from the commit can run before the checks below.
+          if ! version=$(git show "$GITHUB_SHA:package.json" | jq -er '.version | strings'); then
+            echo "::error::package.json at $GITHUB_SHA has no version that can be read."
+            exit 1
+          fi
           if ! [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-beta\.([1-9][0-9]*)$ ]]; then
             echo "::error::Tag '$TAG' is not vX.Y.Z-beta.N. Cut betas with pnpm beta."
             exit 1
