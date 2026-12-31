@@ -74,6 +74,15 @@ export async function testAi({ context, worker, base, record, log }) {
       return waiting(text);
     };
     const closes = (call, when) => until(() => call.closed, `the AI request stayed open after ${when}`);
+    // Known failure (issue #36): from 161.0.8210.0, Chromium's sign-in proxy drops the cancel of an
+    // extension request that has no response headers yet. There such a request has to stay open, so
+    // this fails once Chromium cancels it again; then delete these lines and use `closes`.
+    const [major, , build] = context.browser().version().split('.').map(Number);
+    const leaks = major > 161 || (major === 161 && build >= 8210);
+    const closesBeforeHeaders = !leaks ? closes : async (call, when) => {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      if (call.closed) throw new Error(`Chromium ${context.browser().version()} closed the AI request after ${when}: remove the known failure for issue #36`);
+    };
 
     answer = () => 'started';
     const begun = await stalls(field, 'This reply starts and then stalls.');
@@ -87,21 +96,23 @@ export async function testAi({ context, worker, base, record, log }) {
 
     const old = await stalls(field, 'This first version stalls.');
     const newer = await stalls(field, 'This second version stalls too.');
-    await closes(old, 'the text changed');
+    await closesBeforeHeaders(old, 'the text changed');
     if (newer.closed) throw new Error('the newer AI request was closed with the old one');
     await page.locator('textarea').nth(1).click();
-    await closes(newer, 'moving to another field');
+    await closesBeforeHeaders(newer, 'moving to another field');
     await field.click();
     const left = await stalls(field, 'This page is about to be left.');
     await page.goto(`${base}/__ai/next`);
-    await closes(left, 'leaving the page');
+    await closesBeforeHeaders(left, 'leaving the page');
     await page.close();
 
     const last = await open('tab');
     const shut = await stalls(last.field, 'This tab is about to be closed.');
     await last.page.close();
-    await closes(shut, 'closing the tab');
-    log('a stalled AI request is closed on newer text, another field, leaving the page and closing the tab');
+    await closesBeforeHeaders(shut, 'closing the tab');
+    log(leaks
+      ? 'known failure (#36): an AI request cancelled before its response headers stays open in this Chromium'
+      : 'a stalled AI request is closed on newer text, another field, leaving the page and closing the tab');
   } finally {
     await worker.evaluate((settings) => settings ? chrome.storage.local.set({ settings }) : chrome.storage.local.remove('settings'), before);
     server.closeAllConnections();
