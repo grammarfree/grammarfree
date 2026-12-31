@@ -101,7 +101,8 @@ export class FieldSession {
     if (this.settledText !== null && text !== this.settledText) this.settledText = null;
     // One diff over the whole of such an edit would drop every mark between the first change and the last.
     let from = old;
-    for (const to of this.steps?.at(-1) === text ? this.steps : [text]) {
+    // The steps are used once, on the sync that first sees the edit.
+    for (const to of old !== text && this.steps?.at(-1) === text ? this.steps : [text]) {
       rebaseEntries(store.history, this.historyField, from, to);
       this.local = rebase(this.local, from, to);
       this.aiResults = rebase(this.aiResults, from, to);
