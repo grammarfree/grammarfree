@@ -208,7 +208,9 @@ export interface Tone {
 export type Request =
   | { type: 'get-content-settings' }
   | { type: 'lint'; text: string; fieldId?: number; revision?: number }
-  | { type: 'check'; text: string; goals?: Goals }
+  | { type: 'check'; text: string; goals?: Goals; fieldId?: number }
+  // The field was closed or its page left: stop the check it sent.
+  | { type: 'cancel-check'; fieldId: number }
   | { type: 'rewrite'; text: string; mode: RewriteMode; instruction?: string; context?: string; goals?: Goals; styleId?: string | null }
   | { type: 'synonyms'; word: string; sentence: string }
   | { type: 'tone'; text: string }
@@ -244,6 +246,7 @@ export interface ResponseMap {
   'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>>;
   lint: Suggestion[];
   check: Suggestion[];
+  'cancel-check': null;
   rewrite: string;
   synonyms: string[];
   tone: Tone[];

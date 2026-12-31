@@ -1,0 +1,91 @@
+// AI checks in `pnpm test:ext`, against a stand-in for an OpenAI-compatible server on this computer.
+// No real provider is called and no key is needed.
+import { createServer } from 'node:http';
+
+export async function testAi({ context, worker, base, record, log }) {
+  const calls = [];
+  let answer = () => undefined;
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; });
+    req.on('end', () => {
+      const body = JSON.parse(raw);
+      const call = { body, text: body.messages.at(-1).content, closed: false };
+      res.on('close', () => { call.closed = !res.writableEnded; });
+      calls.push(call);
+      // No answer leaves the request open, like a stalled provider.
+      const out = answer(call);
+      if (!out) return;
+      res.writeHead(out.status ?? 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(out.status ? { error: out.status } : { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ suggestions: out }) } }] }));
+    });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+
+  const until = async (test, problem) => {
+    for (const end = Date.now() + 10000; Date.now() < end; await new Promise((ok) => setTimeout(ok, 50))) if (test()) return;
+    throw new Error(problem);
+  };
+  const waiting = (text) => calls.find((c) => c.text.includes(text));
+  const open = async (path = 'text') => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => record('pageerror', page.url(), e.message, e.stack));
+    page.on('console', (m) => m.type() === 'error' && record('console.error', m.location().url, m.text()));
+    await page.route('**/__ai/*', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><textarea style="width:600px;height:160px;font-size:16px"></textarea><textarea></textarea>' }));
+    await page.goto(`${base}/__ai/${path}`);
+    const field = page.locator('textarea').first();
+    await field.click();
+    return { page, field };
+  };
+
+  const before = await worker.evaluate(async (baseUrl) => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, localChecks: false, aiChecks: true, provider: { kind: 'openai-compatible', baseUrl, apiKey: 'test', model: 'stand-in' } } });
+    return settings;
+  }, `http://127.0.0.1:${server.address().port}/v1`);
+  try {
+    // The server refuses the reply schema, then answers with one unusable suggestion and one good one.
+    answer = ({ body }) => body.response_format ? { status: 400 } : [
+      { p: 0, original: 'The', replacements: 7 },
+      { p: 0, original: 'utilize', replacements: ['use'], title: 'Simpler word', explanation: '', category: 'clarity', kind: 'none' },
+    ];
+    const { page, field } = await open();
+    await field.fill('The team will utilize this plan tomorrow.');
+    await page.locator('grammarfree-ui .mark').first().waitFor({ state: 'attached', timeout: 15000 })
+      .catch(() => { throw new Error('one unusable AI suggestion lost the good one next to it'); });
+    // The /try page is still open and checks its text too, so the refusal may have been to that request.
+    const withSchema = calls.filter((c) => c.body.response_format).length;
+    if (withSchema !== 1 || !calls[0].body.response_format) throw new Error(`the reply schema was sent ${withSchema} times to a server that refuses it, not once`);
+    log('a good AI suggestion survives a bad one, on a server that refuses the reply schema');
+
+    answer = () => undefined;
+    const stalls = async (f, text) => {
+      await f.fill(text);
+      await until(() => waiting(text), `no AI check was sent for "${text}"`);
+      return waiting(text);
+    };
+    const closes = (call, when) => until(() => call.closed, `the AI request stayed open after ${when}`);
+
+    const old = await stalls(field, 'This first version stalls.');
+    const newer = await stalls(field, 'This second version stalls too.');
+    await closes(old, 'the text changed');
+    if (newer.closed) throw new Error('the newer AI request was closed with the old one');
+    await page.locator('textarea').nth(1).click();
+    await closes(newer, 'moving to another field');
+    await field.click();
+    const left = await stalls(field, 'This page is about to be left.');
+    await page.goto(`${base}/__ai/next`);
+    await closes(left, 'leaving the page');
+    await page.close();
+
+    const last = await open('tab');
+    const shut = await stalls(last.field, 'This tab is about to be closed.');
+    await last.page.close();
+    await closes(shut, 'closing the tab');
+    log('a stalled AI request is closed on newer text, another field, leaving the page and closing the tab');
+  } finally {
+    await worker.evaluate((settings) => settings ? chrome.storage.local.set({ settings }) : chrome.storage.local.remove('settings'), before);
+    server.closeAllConnections();
+    await new Promise((ok) => server.close(ok));
+  }
+}

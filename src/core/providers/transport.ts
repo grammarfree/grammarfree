@@ -9,8 +9,21 @@ export class ProviderError extends Error {
   }
 }
 
+/** How long any provider gets to answer. */
+export const DEADLINE_MS = 60_000;
+
+/** `work`, or the signal's reason as soon as it aborts, even if `work` never settles. */
+export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
+}
+
 export async function requestJson(url: string, init: RequestInit = {}): Promise<any> {
-  const timeout = AbortSignal.timeout(60_000);
+  const timeout = AbortSignal.timeout(DEADLINE_MS);
   const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
   const res = await fetch(url, { ...init, signal });
   if (res.status === 429) {

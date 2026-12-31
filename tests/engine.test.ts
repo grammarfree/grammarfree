@@ -231,3 +231,90 @@ it('admits only fourteen Gemini requests when concurrent waiters wake together',
     vi.useRealTimers();
   }
 });
+
+describe('cancelling checks', () => {
+  const s = { ...DEFAULT_SETTINGS, provider: { kind: 'ollama' as const } };
+  /** A provider whose replies are given by hand, and which stops when told to. */
+  const manual = () => {
+    const calls: { text: string; signal: AbortSignal; reply: (r?: string) => void }[] = [];
+    const complete = vi.fn((_s: string, text: string, opts?: { signal?: AbortSignal }) => new Promise<string>((resolve, reject) => {
+      const signal = opts!.signal!;
+      signal.addEventListener('abort', () => reject(signal.reason));
+      calls.push({ text, signal, reply: (r = '{"suggestions":[]}') => resolve(r) });
+    }));
+    const engine = new Engine(() => ({ complete }));
+    const sent = (n: number) => vi.waitFor(() => expect(calls).toHaveLength(n));
+    return { engine, calls, sent };
+  };
+  const outcome = (p: Promise<unknown>) => p.then(() => 'done', (e) => e.name);
+
+  it('cancels the older request when the field has newer text', async () => {
+    const { engine, calls, sent } = manual();
+    const first = outcome(engine.check('One two', s, s.goals, { field: 'a' }));
+    await sent(1);
+    const second = outcome(engine.check('One two three', s, s.goals, { field: 'a' }));
+    expect(await first).toBe('AbortError');
+    await sent(2);
+    expect(calls[0]!.signal.aborted).toBe(true);
+    expect(calls[1]!.signal.aborted).toBe(false);
+    calls[1]!.reply();
+    expect(await second).toBe('done');
+  });
+
+  it('keeps a request the newer check still needs, and asks only about the new paragraph', async () => {
+    const { engine, calls, sent } = manual();
+    const first = outcome(engine.check('Kept line.\nOld line.', s, s.goals, { field: 'a' }));
+    await sent(1);
+    const second = engine.check('Kept line.\nNew line.', s, s.goals, { field: 'a' });
+    expect(await first).toBe('AbortError');
+    await sent(2);
+    expect(calls[0]!.signal.aborted).toBe(false);
+    expect(calls[1]!.text).toContain('New line');
+    expect(calls[1]!.text).not.toContain('Kept line');
+    calls[1]!.reply();
+    calls[0]!.reply('{"suggestions":[{"p":0,"original":"Kept","replacements":["Held"]}]}');
+    expect((await second).map((x) => x.original)).toEqual(['Kept']);
+  });
+
+  it('stops when the field is closed, but not while another field waits for the same request', async () => {
+    const { engine, calls, sent } = manual();
+    const a = outcome(engine.check('Same text here.', s, s.goals, { field: 'a' }));
+    const b = outcome(engine.check('Same text here.', s, s.goals, { field: 'b' }));
+    await sent(1);
+    engine.cancel('a');
+    expect(await a).toBe('AbortError');
+    expect(calls[0]!.signal.aborted).toBe(false);
+    engine.cancel('b');
+    expect(await b).toBe('AbortError');
+    expect(calls[0]!.signal.aborted).toBe(true);
+    // A new check doesn't join the cancelled request.
+    const again = outcome(engine.check('Same text here.', s, s.goals, { field: 'a' }));
+    await sent(2);
+    calls[1]!.reply();
+    expect(await again).toBe('done');
+  });
+
+  it('sends nothing for a check cancelled before it starts, and no backup provider takes over', async () => {
+    const { engine, calls, sent } = manual();
+    const backed = { ...s, fallbackProviders: ['lmstudio' as const], savedProviders: { lmstudio: { kind: 'lmstudio' as const, baseUrl: 'http://localhost:1234/v1', model: 'm' } } };
+    const early = outcome(engine.check('Early text.', backed, s.goals, { field: 'a' }));
+    engine.cancel('a');
+    expect(await early).toBe('AbortError');
+    expect(calls).toHaveLength(0);
+    const late = outcome(engine.check('Late text.', backed, s.goals, { field: 'a' }));
+    await sent(1);
+    engine.cancel('a');
+    expect(await late).toBe('AbortError');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(1);
+  });
+
+  it('lets each field finish its own check', async () => {
+    const { engine, calls, sent } = manual();
+    const a = outcome(engine.check('First field.', s, s.goals, { field: 'a' }));
+    const b = outcome(engine.check('Second field.', s, s.goals, { field: 'b' }));
+    await sent(2);
+    calls.forEach((c) => c.reply());
+    expect([await a, await b]).toEqual(['done', 'done']);
+  });
+});

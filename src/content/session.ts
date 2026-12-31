@@ -116,6 +116,9 @@ export class FieldSession {
     clearTimeout(this.timers.local);
     clearTimeout(this.timers.ai);
     this.timers = {};
+    if (this.ai.state !== 'checking') return;
+    this.invalidate('ai');
+    this.ai = { state: 'idle' };
   }
 
   /**
@@ -180,8 +183,9 @@ export class FieldSession {
     }, now ? 0 : aiDelay);
   }
 
-  /** Make any result still in flight arrive as stale, so it is ignored. */
+  /** Make any result still in flight arrive as stale, so it is ignored, and stop paying for an AI one. */
   private invalidate(kind: 'local' | 'ai') {
+    if (kind === 'ai' && this.applied.ai < this.seq.ai) void send({ type: 'cancel-check', fieldId: this.id });
     this.applied[kind] = ++this.seq[kind];
   }
 
@@ -234,7 +238,7 @@ export class FieldSession {
     const seq = ++this.seq.ai;
     this.ai = { state: 'checking' };
     store.update();
-    const res = await send({ type: 'check', text, goals: store.goals() });
+    const res = await send({ type: 'check', text, goals: store.goals(), fieldId: this.id });
     if (this.disposed || seq < this.applied.ai || identity !== aiInputs()) return;
     this.applied.ai = seq;
     if (res.ok) {
@@ -255,7 +259,6 @@ export class FieldSession {
 
   dispose() {
     this.disposed = true;
-    clearTimeout(this.timers.local);
-    clearTimeout(this.timers.ai);
+    this.pause();
   }
 }

@@ -177,6 +177,9 @@ function start() {
   document.addEventListener('selectionchange', onSelectionChange, capture);
   window.addEventListener('blur', onWindowBlur, { signal });
   document.addEventListener('visibilitychange', onVisibilityChange, { signal });
+  // Leaving the page stops its check; coming back to it with the Back button starts one again.
+  window.addEventListener('pagehide', () => store.session?.pause(), { signal });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) store.session?.resume(); }, { signal });
   const field = fieldFor(deepActiveElement());
   if (field) activate(field);
 }

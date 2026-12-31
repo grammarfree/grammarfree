@@ -110,7 +110,10 @@ export async function complete(
   deps: SessionDeps = {},
 ): Promise<string> {
   const f = deps.fetch ?? fetch;
-  const token = await getAccessToken({ ...deps, signal: opts.signal ?? deps.signal });
+  // Not cancelled with the request: the refresh token rotates, so a refresh cut short
+  // could end the sign-in. It has its own time limit.
+  const token = await getAccessToken(deps);
+  opts.signal?.throwIfAborted();
   let res: Response;
   try {
     res = await f(`${RESOURCE}/responses`, {
@@ -126,7 +129,7 @@ export async function complete(
       }),
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    opts.signal?.throwIfAborted();
     throw new ChatGptError('network', "grammarfree couldn't reach ChatGPT.");
   }
   if (!res.ok) throw await failure(res);
