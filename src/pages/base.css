@@ -6,7 +6,8 @@ body {
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--gf-focus); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+/* Text in an accent colour takes some ink, so it reads at 4.5:1 on paper and wash in both themes. */
+a { color: color-mix(in srgb, var(--gf-focus) 80%, var(--gf-ink)); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 a:hover { text-decoration-thickness: 2px; }
 p { margin: 0; }
 h1, h2, h3 { margin: 0; color: var(--gf-ink); }
@@ -26,14 +27,14 @@ h1, h2, h3 { margin: 0; color: var(--gf-ink); }
 /* A button that reads as a link. */
 .link {
   padding: 0; border: 0; background: none; cursor: pointer;
-  font: inherit; color: var(--gf-focus); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
+  font: inherit; color: color-mix(in srgb, var(--gf-focus) 80%, var(--gf-ink)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
 }
 .link:hover { text-decoration-thickness: 2px; }
 
 /* Supporting copy, errors and a row of controls. */
 .intro { max-width: 64ch; }
 .desc { font-size: var(--gf-fs-sm); line-height: 1.5; color: var(--gf-graphite); max-width: 64ch; }
-.error { font-size: var(--gf-fs-sm); color: var(--gf-correctness); }
+.error { font-size: var(--gf-fs-sm); color: color-mix(in srgb, var(--gf-correctness) 75%, var(--gf-ink)); }
 .inline { display: flex; gap: 8px; align-items: center; max-width: 460px; }
 .step-title { font-size: var(--gf-fs-sm); font-weight: 600; line-height: 20px; }
 

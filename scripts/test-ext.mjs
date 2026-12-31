@@ -15,8 +15,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testClosing } from './test-ext-closing.mjs';
 import { chromium } from 'playwright-core';
+import { testEditors } from './test-ext-editors.mjs';
 import { testAi } from './test-ext-ai.mjs';
-import { testFields } from './test-ext-fields.mjs';
+import { testFields, testRemembered } from './test-ext-fields.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const extDir = resolve(process.env.GF_EXT_DIR ?? join(root, '.output/chrome-mv3-test'));
@@ -190,7 +191,9 @@ try {
   log('undo restored the text');
 
   await testFields({ context, worker, base, record, log });
+  await testRemembered({ context, worker, base, record, log });
   await testAi({ context, worker, base, record, log });
+  await testEditors({ context, base, record, log });
 
   await testClosing({ context, worker, record, log });
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);

@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   localChecks: true,
   aiChecks: true,
   dictionary: [],
+  rulesOff: [],
   savedProviders: {},
   fallbackProviders: [],
   buddy: { color: 'lemon', motion: 'lively' },
@@ -104,6 +105,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     buddy: { ...DEFAULT_SETTINGS.buddy, ...(isRecord(s.buddy) ? s.buddy : {}) },
     disabledSites: strings(s.disabledSites ?? DEFAULT_SETTINGS.disabledSites),
     dictionary: strings(s.dictionary ?? DEFAULT_SETTINGS.dictionary),
+    rulesOff: strings(s.rulesOff),
     showBuddy: typeof s.showBuddy === 'boolean' ? s.showBuddy : true,
     pausedUntil: typeof s.pausedUntil === 'number' && s.pausedUntil > now ? s.pausedUntil : null,
     sitePauses,
@@ -308,7 +310,7 @@ function mergeEntries(before: object, after: object, now: object): object {
 /** Erases everything. Under each writer's lock, so none of them puts back what it had read before. */
 export async function eraseAll(): Promise<void> {
   const clear = (): Promise<unknown> => chrome.storage.local.clear();
-  await ['grammarfree:stats', 'grammarfree:reports', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
+  await ['grammarfree:stats', 'grammarfree:reports', 'grammarfree:dismissals', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
   // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for it: a sign-in saved meanwhile goes after.
   await withLock(() => chrome.storage.local.remove(STORAGE_KEY));
 }
@@ -335,9 +337,9 @@ export async function providerRevision(p: ProviderConfig, includeModel = true): 
 }
 
 export async function contentSettings(s: Settings, host: string) {
-  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
+  const { goals, dialect, categories, strictness, checkDelay, writingHelpers, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, rulesOff, buddy, showBuddy, pausedUntil, styles, activeStyle, enabled } = s;
   return {
-    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, showBuddy, pausedUntil, styles, activeStyle, enabled,
+    dialect, strictness, checkDelay, selectionToolbar, suppressNativeSpellcheck, cardDetail, localChecks, aiChecks, dictionary, rulesOff, showBuddy, pausedUntil, styles, activeStyle, enabled,
     goals: { audience: goals.audience, formality: goals.formality, domain: goals.domain, intent: goals.intent },
     categories: { clarity: categories.clarity, engagement: categories.engagement, delivery: categories.delivery },
     writingHelpers: { factCheck: writingHelpers.factCheck, aiTells: writingHelpers.aiTells },

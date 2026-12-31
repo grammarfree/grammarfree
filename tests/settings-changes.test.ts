@@ -2,6 +2,7 @@ import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearGeminiKey, switchProvider } from '../entrypoints/welcome/setup';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
+import { remember } from '../src/core/dismissals';
 import { addReport, changeSettings, eraseAll, leftChange, loadSettings, saveLeftChanges, SETTINGS_VERSION, updateSettings, withWord, type SettingsPatch } from '../src/core/storage';
 import { blankStyle, exportStyles, importStyles, STYLE_LIMITS } from '../src/core/styles';
 import type { ProviderConfig, Settings } from '../src/core/types';
@@ -409,10 +410,12 @@ describe('when storage is nearly full or fails', () => {
 describe('erasing everything', () => {
   it('waits for a save under way and drops what is waiting', async () => {
     const seen = await loadSettings();
-    // One half done, one behind it, one from a page that has closed, and a report being added.
+    // One half done, one behind it, one from a page that has closed, a report being added,
+    // and a suggestion being dismissed.
     void change(seen, { provider: gemini }, 'one');
     void change(seen, add('two'), 'two');
     void addReport({ original: 'reported' } as never);
+    void remember('example.com', [{ key: 'teh', sentence: 'Teh end' }]);
     void change(seen, { provider: other }, 'three');
     close('three');
     await pages.run('options', eraseAll);

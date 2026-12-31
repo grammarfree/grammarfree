@@ -1,5 +1,5 @@
 import { addPiece, type Box, cutToScroller, fieldDrawable, intersectBoxes, intersects, MAX_RECTS, type Piece, underlineDrop } from './layout';
-import { editableRange, insertAtSelection, selectRange } from './edit';
+import { editableRange, insertAtSelection, selectRange, slateEditor } from './edit';
 import { adapterFor } from './sites';
 import { offsetOf, pointAt, readEditable, runsIn, type TextModel, trimSpan } from './text';
 
@@ -661,14 +661,64 @@ export function deepActiveElement(): Element | null {
 
 // ---- Editing ---------------------------------------------------------------------
 
-export function editField(session: { el: Field; text: string; sync(force?: boolean): boolean }, start: number, end: number, text: string) {
+/** How long an editor that redraws after the event gets to show a change it took. */
+const REDRAW_MS = 1000;
+const redrawing = new WeakSet<Element>();
+
+/** A change to `el` is still waiting to show. Another made now would be worked out from text about to go. */
+export const editPending = (el: Element) => redrawing.has(el);
+
+/** `then(value)`, at once unless the value is still on its way, so edits that land at once stay synchronous. */
+export const after = <T, R>(value: T | Promise<T>, then: (value: T) => R): R | Promise<R> =>
+  value instanceof Promise ? value.then(then) : then(value);
+
+/** Slate draws an empty paragraph with an invisible U+FEFF, which is not text the edit should have left. */
+export const sameText = (a: string, b: string) => a.replace(/\uFEFF/g, '') === b.replace(/\uFEFF/g, '');
+
+/**
+ * Put `text` in place of [start, end) of the field, and say whether the field then reads as it should.
+ * A promise only for an editor that redraws later (Slate).
+ */
+export function editField(
+  session: { el: Field; text: string; sync(force?: boolean): boolean },
+  start: number,
+  end: number,
+  text: string,
+): boolean | Promise<boolean> {
+  const { el } = session;
   const before = session.text;
-  if (!session.el.isConnected || readField(session.el).text !== before || start < 0 || end < start || end > before.length) return false;
+  if (redrawing.has(el) || !el.isConnected || readField(el).text !== before || start < 0 || end < start || end > before.length) return false;
   const expected = before.slice(0, start) + text + before.slice(end);
   if (expected === before) return false;
-  const applied = replaceRange(session.el, start, end, text, before);
+  const applied = replaceRange(el, start, end, text, before);
+  if (applied && !isTextControl(el) && slateEditor(el) && !sameText(readField(el).text, expected)) {
+    redrawing.add(el);
+    return redrawn(el, expected).then((shown) => {
+      redrawing.delete(el);
+      if (el.isConnected) session.sync(true);
+      return shown;
+    });
+  }
   session.sync(true);
-  return applied && session.text === expected;
+  return applied && sameText(session.text, expected);
+}
+
+/**
+ * Resolves true once the field reads `expected`. False if it never does in time, or the field has gone.
+ * Only watches: nothing is written, so nothing the person types meanwhile is touched.
+ */
+function redrawn(el: HTMLElement, expected: string): Promise<boolean> {
+  const shown = () => el.isConnected && sameText(readField(el).text, expected);
+  return new Promise((resolve) => {
+    const done = (ok: boolean) => {
+      watch.disconnect();
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const watch = new MutationObserver(() => shown() && done(true));
+    const timer = setTimeout(() => done(shown()), REDRAW_MS);
+    watch.observe(el, { subtree: true, childList: true, characterData: true });
+  });
 }
 
 /** Replace [start, end) of the field's text. Returns false if the editor refused. */

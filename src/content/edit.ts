@@ -2,8 +2,11 @@ import { pointAt, type TextModel } from './text';
 
 /** Insert text over the current selection the way typing would, so undo and frameworks keep working. */
 export function insertAtSelection(text: string, rich: boolean) {
-  const ck = rich && ckEditor();
+  const at = rich ? selectionElement() : null;
+  const ck = at?.closest<HTMLElement>('.ck-editor__editable');
   if (ck) return insertInCkEditor(ck, text);
+  const slate = at && slateEditor(at);
+  if (slate) return insertInSlate(slate, text);
   if (!text) return document.execCommand('delete');
   if (!rich || !text.includes('\n')) return document.execCommand('insertText', false, text);
   // Rich editors treat a raw newline inconsistently; insert paragraphs instead.
@@ -14,11 +17,37 @@ export function insertAtSelection(text: string, rich: boolean) {
   return true;
 }
 
-/** The CKEditor 5 field holding the selection, if any. */
-function ckEditor(): HTMLElement | null {
+/** The element the selection starts in, if any. */
+function selectionElement(): Element | null {
   const node = getSelection()?.anchorNode;
-  const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
-  return el?.closest<HTMLElement>('.ck-editor__editable') ?? null;
+  return (node?.nodeType === 1 ? (node as Element) : node?.parentElement) ?? null;
+}
+
+/**
+ * The Slate editor `el` is being typed into, if any. slate-react (and so Plate) marks its editable. An editable
+ * of the page's own inside one (in a void block) is not Slate's, so only the nearest editable counts.
+ */
+export function slateEditor(el: Element): HTMLElement | null {
+  const host = el.closest?.<HTMLElement>('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
+  return host?.hasAttribute('data-slate-editor') ? host : null;
+}
+
+/**
+ * Slate edits its own model on `beforeinput` and draws the page from it, after the event has returned
+ * (editField waits for that). Cancelled means it took the edit; there is no other way in, so never fall back.
+ * The kinds are ones it applies itself, at the target range: it leaves a typed letter to the browser, and
+ * a plain deletion ignores the range.
+ */
+function insertInSlate(el: HTMLElement, text: string): boolean {
+  const range = getSelection()!.getRangeAt(0);
+  const init: InputEventInit = { bubbles: true, cancelable: true, composed: true, targetRanges: [new StaticRange(range)] };
+  init.inputType = text ? 'insertReplacementText' : 'deleteByCut';
+  if (text.includes('\n')) {
+    // As pasted text, which it splits into paragraphs.
+    init.dataTransfer = new DataTransfer();
+    init.dataTransfer.setData('text/plain', text);
+  } else if (text) init.data = text;
+  return !el.dispatchEvent(new InputEvent('beforeinput', init));
 }
 
 /**

@@ -31,7 +31,11 @@ const onAlarm = hooks();
 const onActivated = hooks();
 const alarms = new Map<string, number>();
 
+/** Each change to the header rule, with how many message listeners there were at the time. */
+const ruleUpdates: object[] = [];
+
 const chromeMock = {
+  declarativeNetRequest: { updateSessionRules: async (update: object) => void ruleUpdates.push({ ...update, listeners: onMessage.fns.length }) },
   action: {
     // A paint can be held at its first step, so a test can act while it is in flight.
     setIcon: async () => {
@@ -78,7 +82,7 @@ const chromeMock = {
     create: async () => {},
   },
   runtime: { id: 'extension', onInstalled: hooks(), onStartup: hooks(), onMessage, getURL: (p: string) => `chrome-extension://extension${p}` },
-  commands: { onCommand: hooks() },
+  commands: { onCommand: hooks(), getAll: vi.fn(async () => [{ name: 'check-page', shortcut: 'Alt+Shift+K' }]) },
   alarms: {
     create: async (name: string, { when }: { when: number }) => void alarms.set(name, when),
     clear: async (name: string) => alarms.delete(name),
@@ -108,6 +112,10 @@ beforeAll(async () => {
     defineBackground: (main: () => void) => main(),
   });
   await import('../entrypoints/background');
+});
+
+it('takes away a header rule left by a worker Chrome stopped, before any message can start a request', () => {
+  expect(ruleUpdates).toEqual([{ removeRuleIds: [1], addRules: [], listeners: 0 }]);
 });
 
 describe('toolbar button', () => {

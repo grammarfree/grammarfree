@@ -53,7 +53,7 @@ function Reports() {
 
 export function Privacy() {
   const erase = async () => {
-    if (!confirm('Erase all grammarfree data? This removes your settings, API key, styles, dictionary and reports from this browser.')) return;
+    if (!confirm('Erase all grammarfree data? This removes your settings, API key, styles, dictionary, dismissed suggestions and reports from this browser.')) return;
     await eraseAll();
     location.reload();
   };
@@ -61,7 +61,7 @@ export function Privacy() {
     <>
       <div class="prose">
         <p>Your settings and API keys stay in this browser's extension storage. They aren't synced or uploaded anywhere.</p>
-        <p>Only the text of the field you're editing is sent, only to the provider you chose, and only after you pause typing.</p>
+        <p>Only the text of the field you're editing is sent, and only after you pause typing. It goes to the provider you chose and, if that request fails, to backups you added.</p>
         <p>Google may use text sent on Gemini's free tier to improve its products. For private writing, use a paid key or a local model.</p>
       </div>
       <Button variant="quiet" onClick={erase}>Erase all grammarfree data</Button>

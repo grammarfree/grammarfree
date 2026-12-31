@@ -5,6 +5,7 @@ import { allStyles } from '../../core/styles';
 import { Button, Proof } from '../../ui/components';
 import { Select } from '../../ui/Select';
 import { change, MODE_LABEL, openSettings, setPageStyle } from '../actions';
+import { after, editPending } from '../geometry';
 import { store } from '../store';
 import { adapterFor } from '../sites';
 import { Scribble } from './icons';
@@ -108,18 +109,17 @@ export function RewriteTab() {
   };
 
   const apply = (s: Extract<State, { phase: 'result' }>) => {
+    if (editPending(session.el)) return;
     session.sync();
     if (session.text !== s.source) {
       setState({ phase: 'error', message: "The text changed while I was writing. Try again and I'll rewrite what's there now.", again: s.again });
       return;
     }
-    const after = s.result.trim();
-    const entry = change(session, 'rewrite', 0, session.text.length, after, { before: s.source.trim(), after });
-    if (!entry) {
-      setState({ ...s, notice: "This text box wouldn't take the change. You can select the result below and copy it." });
-      return;
-    }
-    setState({ phase: 'idle' });
+    const draft = s.result.trim();
+    const changed = change(session, 'rewrite', 0, session.text.length, draft, { before: s.source.trim(), after: draft });
+    void after(changed, (entry) => {
+      setState(entry ? { phase: 'idle' } : { ...s, notice: "This text box wouldn't take the change. You can select the result below and copy it." });
+    });
   };
 
   if (state.phase === 'loading') {
