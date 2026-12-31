@@ -173,7 +173,10 @@ const locked = <T>(work: () => Promise<T>): Promise<T> => (globalThis.navigator?
  * would belong to the web page, so content scripts send their changes to the
  * worker instead of calling this.
  */
-export const updateSettings = (patch: SettingsPatch): Promise<Settings> => locked(() => write(patch));
+export function updateSettings(patch: SettingsPatch): Promise<Settings> {
+  const at = place();
+  return locked(() => write(patch, at));
+}
 
 /** What an open page is changing, one key per change, in the order they were made. It is null once saved. */
 const LEFT = 'change:';
@@ -188,8 +191,12 @@ export const leftChange = (changes: Record<string, { newValue?: unknown }>) => O
  */
 export const warmLocks = (): Promise<unknown> => navigator.locks.query().catch(() => {});
 
-/** When this page's last change was made. The next one sorts after it even if the clock goes back. */
+/**
+ * A change's place among all others, taken when it is asked for: a page can wait for its turn while a
+ * newer change is made elsewhere. A page's next one sorts after its last even if the clock goes back.
+ */
 let last = 0;
+const place = () => `${LEFT}${(last = Math.max(Date.now(), last + 1))}:${crypto.randomUUID()}`;
 
 /**
  * Makes a page's change like updateSettings, but the change survives the page closing at once.
@@ -201,13 +208,15 @@ let last = 0;
 export function changeSettings(shown: Settings, patch: SettingsPatch): Promise<Settings> {
   const after = typeof patch === 'function' ? patch(shown) : patch;
   const before = Object.fromEntries(Object.keys(after).map((k) => [k, shown[k as keyof Settings]]));
-  const key = `${LEFT}${(last = Math.max(Date.now(), last + 1))}:${crypto.randomUUID()}`;
+  const key = place();
   // Both locks are asked for before the write, so the worker it wakes queues behind this page (see warmLocks).
-  const saved = locked(async () => write(patch, (await leaving) ? key : undefined));
+  const saved = locked(async () => write(patch, key, await leaving));
   // Held until the change is saved or the page is gone. It tells others whose change this is.
   void globalThis.navigator?.locks?.request(key, () => saved.catch(() => {}));
-  // Storage too full for the copy may still have room for the change itself.
-  const leaving = chrome.storage.local.set({ [key]: { before, after } }).then(() => true, () => false);
+  // Storage too full for the copy may still have room for the change itself. The settings, if there
+  // are any yet, then tell whether everything was erased before this page's turn.
+  const leaving = chrome.storage.local.set({ [key]: { before, after } }).then(() => key, () => had);
+  const had = chrome.storage.local.get('settings').then((all) => (all.settings ? 'settings' : undefined), () => undefined);
   return saved;
 }
 
@@ -220,26 +229,31 @@ const waitingIn = (all: Record<string, unknown>) => Object.keys(all).filter((k) 
 export async function saveLeftChanges(): Promise<void> {
   const left = waitingIn(await chrome.storage.local.get(null));
   await Promise.all(left.map((k) => globalThis.navigator?.locks?.request(k, () => {})));
-  await locked(() => write(undefined, undefined, left));
+  await locked(() => write(undefined, '', undefined, left));
 }
 
-/** Only inside the lock. `own` is where the calling page left this same change; `orphans` are known to have no page to save them. */
-async function write(patch?: SettingsPatch, own?: string, orphans: string[] = []): Promise<Settings> {
+/**
+ * Only inside the lock. `at` is the patch's place, and where a page left its copy of it. `needs` is what
+ * must still be stored for the patch to count. `orphans` are known to have no page to save them.
+ */
+async function write(patch?: SettingsPatch, at = '', needs?: string, orphans: string[] = []): Promise<Settings> {
   const all = await chrome.storage.local.get(null);
   const raw: unknown = all.settings;
   const cur = migrateSettings(raw);
   // Already saved for this page, or erased.
-  if (own && !all[own]) return cur;
-  // Changes whose page is gone are older than this one, so they go first. An open page saves its own.
+  if (needs && !all[needs]) return cur;
+  // Changes whose page is gone are saved here too, each in its place. An open page saves its own.
   // To save it, that page must be waiting for this lock. Its change's own lock is no sign of life: Chrome
   // frees a closed page's locks one by one, so that one can outlast the page's place in this queue.
   const { held = [], pending = [] } = (await globalThis.navigator?.locks?.query()) ?? {};
   const waiting = new Set(pending.filter((l) => l.name === LOCK).map((l) => l.clientId));
   const open = new Set(held.filter((l) => waiting.has(l.clientId) && !orphans.includes(l.name!)).map((l) => l.name));
-  const gone = waitingIn(all).filter((k) => k !== own && !open.has(k));
+  const gone = waitingIn(all).filter((k) => k !== at && !open.has(k));
   if (!patch && !gone.length) return cur;
 
-  const next = applyPatch(gone.reduce((s, k) => merge(s, all[k] as Left), cur), patch ?? {});
+  const mergeAll = (s: Settings, keys: string[]) => keys.reduce((now, k) => merge(now, all[k] as Left), s);
+  const older = mergeAll(cur, gone.filter((k) => k < at));
+  const next = mergeAll(applyPatch(older, patch ?? {}), gone.filter((k) => k > at));
   let settings: object = next;
   if (isRecord(raw) && typeof raw.version === 'number' && raw.version > SETTINGS_VERSION) {
     // Written by a newer build: store only what this change touched, over what that
@@ -251,14 +265,14 @@ async function write(patch?: SettingsPatch, own?: string, orphans: string[] = []
   // One write saves the settings and ends the changes in them: both land, or neither does.
   const save = (done: string[]) => chrome.storage.local.set({ settings, ...Object.fromEntries(done.map((k) => [k, null])) });
   try {
-    await save(own ? [...gone, own] : gone);
+    await save(needs === at ? [...gone, at] : gone);
   } catch (e) {
-    if (!own) throw e;
+    if (needs !== at) throw e;
     // This page is still open, so it can do without its copy, and shows it if there is no room even so.
-    await chrome.storage.local.remove(own);
+    await chrome.storage.local.remove(at);
     await save(gone);
   }
-  const over = Object.keys(all).filter((k) => k.startsWith(LEFT) && (k === own || !open.has(k)));
+  const over = Object.keys(all).filter((k) => k.startsWith(LEFT) && (k === at || !open.has(k)));
   if (over.length) await chrome.storage.local.remove(over).catch(() => {});
   return next;
 }

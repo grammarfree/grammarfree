@@ -247,6 +247,42 @@ describe('a change from a page that closed at once', () => {
     expect((await loadSettings()).strictness).toBe('thorough');
   });
 
+  it.each(['page', 'worker'])('goes after an older change of the %s that is still waiting, and before a newer one', async (who) => {
+    for (const version of [SETTINGS_VERSION, SETTINGS_VERSION + 1]) {
+      for (const on of [true, false]) {
+        awake = on;
+        stored = { settings: { version, strictness: 'balanced' } };
+        const seen = await loadSettings();
+        const open = (strictness: Settings['strictness']) => (who === 'page' ? change(seen, { strictness }) : updateSettings({ strictness }));
+        const shut = (strictness: Settings['strictness']) => {
+          void change(seen, { strictness }, `shut ${closed.size}`);
+          close(`shut ${closed.size}`);
+        };
+        const tick = () => new Promise((done) => setTimeout(done, 5));
+
+        let free = block();
+        const first = open('light');
+        await tick();
+        shut('thorough');
+        await tick();
+        free();
+        await first;
+        await settle();
+        expect(stored).toEqual({ settings: expect.objectContaining({ version, strictness: 'thorough' }) });
+
+        free = block();
+        shut('balanced');
+        await tick();
+        const second = open('light');
+        await tick();
+        free();
+        await second;
+        await settle();
+        expect(stored).toEqual({ settings: expect.objectContaining({ version, strictness: 'light' }) });
+      }
+    }
+  });
+
   it('keeps what others changed since the page last looked', async () => {
     await updateSettings({ dictionary: ['kept', 'gone'], sitePauses: { 'a.example': 9e15, 'b.example': 9e15 } });
     const seen = await loadSettings();
@@ -324,6 +360,26 @@ describe('when storage is nearly full or fails', () => {
     }
   });
 
+  it('gives up its copy for room, and still saves a newer change after its own', async () => {
+    await updateSettings({ strictness: 'light', dictionary: long });
+    const final = { settings: stored.settings };
+    await updateSettings({ strictness: 'balanced', dictionary: [] });
+    const seen = await loadSettings();
+    const free = block();
+    const first = change(seen, { strictness: 'thorough', dictionary: long });
+    await vi.waitFor(() => expect(waiting()).toHaveLength(1));
+    void change(seen, { strictness: 'light' }, 'newer');
+    close('newer');
+    await vi.waitFor(() => expect(waiting()).toHaveLength(2));
+    const [own, newer] = waiting().sort();
+    // Room for the settings and one cleared copy, not two.
+    quota = size({ ...final, [newer!]: null }) + own!.length;
+    free();
+    await first;
+    await settle();
+    expect(stored).toEqual(final);
+  });
+
   it('says so, and leaves nothing behind, when the change does not fit at all', async () => {
     await updateSettings({});
     quota = size(stored) + 10;
@@ -375,5 +431,24 @@ describe('erasing everything', () => {
     await Promise.all([erased, late]);
     await settle();
     expect(stored).toEqual({});
+  });
+
+  it('drops a waiting change that had no room for its copy, but not the first one ever', async () => {
+    for (const settings of [{ version: SETTINGS_VERSION, provider: gemini }, undefined]) {
+      stored = settings ? { settings, reports: 'x'.repeat(2000) } : { reports: 'x'.repeat(2000) };
+      const seen = await loadSettings();
+      quota = size(stored) + 10;
+      const free = block();
+      const erased = settings && pages.run('options', eraseAll);
+      const late = change(seen, { provider: other });
+      await new Promise((done) => setTimeout(done, 5));
+      expect(waiting()).toEqual([]);
+      if (!settings) quota = Infinity;
+      free();
+      await Promise.all([erased, late]);
+      await settle();
+      if (settings) expect(stored).toEqual({});
+      else expect(stored.settings.provider).toEqual(other);
+    }
   });
 });
