@@ -1,4 +1,4 @@
-import { abortable, DEADLINE_MS, ProviderError, requestJson } from './transport';
+import { abortable, closable, DEADLINE_MS, ProviderError, requestJson } from './transport';
 export { ProviderError } from './transport';
 import { ChatGptError } from '../chatgpt/oauth';
 import { complete as completeChatGpt, DEFAULT_CHATGPT_MODEL, listChatGptModels } from '../chatgpt/inference';
@@ -186,6 +186,7 @@ function ollama(c: ProviderConfig): Provider {
           messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         }),
       });
+      requireWhole(c, data.done_reason);
       return data.message?.content ?? '';
     },
   };
@@ -222,6 +223,13 @@ function anthropic(c: ProviderConfig): Provider {
 /** Gemini 1.x and 2.x, which still take sampling settings. */
 export const legacyGemini = (model = '') => /^gemini-[12](\.|-)/.test(model);
 
+/** Gemini's reasons for stopping, in the words requireWhole knows. Only STOP, or no reason at all, is a whole reply. */
+function geminiStop(reason?: string) {
+  if (!reason || reason === 'STOP') return undefined;
+  if (reason === 'MAX_TOKENS' || reason === 'CONTINUATION') return 'length';
+  return /^(SAFETY|RECITATION|LANGUAGE|BLOCKLIST|PROHIBITED_CONTENT|SPII|ESCALATION)$/.test(reason) ? 'content_filter' : 'schema_enforcement_failed';
+}
+
 function gemini(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
@@ -240,7 +248,9 @@ function gemini(c: ProviderConfig): Provider {
           },
         }),
       });
-      return (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
+      const candidate = data.candidates?.[0];
+      requireWhole(c, data.promptFeedback?.blockReason ? 'content_filter' : geminiStop(candidate?.finishReason));
+      return (candidate?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
     },
   };
 }
@@ -299,7 +309,10 @@ function bounded(c: ProviderConfig, p: Provider): Provider {
       const deadline = AbortSignal.timeout(DEADLINE_MS);
       const signal = opts?.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       try {
-        return await abortable(p.complete(system, user, { ...opts, signal }), signal);
+        return await closable(async () => {
+          signal.throwIfAborted();
+          return abortable(p.complete(system, user, { ...opts, signal }), signal);
+        });
       } catch (e) {
         opts?.signal?.throwIfAborted();
         if (deadline.aborted || (e instanceof DOMException && e.name === 'TimeoutError')) {
