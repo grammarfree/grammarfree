@@ -139,10 +139,14 @@ interface Diff {
   big: number;
   /** The total movement, summed over pixels (the largest channel's). */
   sum: number;
+  /** `sum` with the unseen two levels taken off every pixel, so it grows evenly as a shade moves faster instead of leaping when a panel goes from two levels to three. */
+  over: number;
+  /** Pixels that moved a little (3 to 8 levels): rounding to whole levels alone can add one to each. */
+  mild: number;
 }
 function diff(a: Image, b: Image): Diff {
-  if (a.width !== b.width || a.height !== b.height) return { subVisible: 0, changed: a.width * a.height, big: a.width * a.height, sum: a.width * a.height * 255 };
-  let [changed, big, sum, subVisible] = [0, 0, 0, 0];
+  if (a.width !== b.width || a.height !== b.height) return { subVisible: 0, changed: a.width * a.height, big: a.width * a.height, sum: a.width * a.height * 255, over: a.width * a.height * 253, mild: 0 };
+  let [changed, big, sum, over, mild, subVisible] = [0, 0, 0, 0, 0, 0];
   for (let i = 0; i < a.data.length; i += 4) {
     const d = Math.max(Math.abs(a.data[i]! - b.data[i]!), Math.abs(a.data[i + 1]! - b.data[i + 1]!), Math.abs(a.data[i + 2]! - b.data[i + 2]!), Math.abs(a.data[i + 3]! - b.data[i + 3]!));
     if (d <= 2) {
@@ -150,11 +154,13 @@ function diff(a: Image, b: Image): Diff {
       continue;
     }
     if (d > 8) changed++;
+    else mild++;
     if (d > 60) big++;
     sum += d;
+    over += d - 2;
   }
   subVisibleTotal += subVisible;
-  return { changed, big, sum, subVisible };
+  return { changed, big, sum, over, mild, subVisible };
 }
 /** The most opaque pixel of a picture taken with no background, 0 to 1, and how many pixels are painted at all. */
 function alphaOf(img: Image) {
@@ -370,7 +376,7 @@ async function scrub(browser: Browser, base: string) {
     await page.addStyleTag({ content: ISOLATE });
     await page.waitForTimeout(300);
     const clip = await clipOf(page, STAGE, 0.12);
-    const rows: { v: number; subVisible: number; changed: number; big: number; sum: number; facePx: number; padAlpha: number; off: number }[] = [];
+    const rows: { v: number; subVisible: number; changed: number; big: number; sum: number; over: number; mild: number; facePx: number; padAlpha: number; off: number }[] = [];
     let prev: Image | null = null;
     const faceless = !!POSES[model].faceless;
     const [faced, ghost] = [[] as string[], [] as string[]];
@@ -380,7 +386,7 @@ async function scrub(browser: Browser, base: string) {
       const m = await measure(page, STAGE, clip);
       if (flag('frames') || KEY.has(v)) writeFileSync(join(dir, `${name4(v)}.png`), m.png);
       if (v <= 60 && strip.length < 16) strip.push({ label: `${model} ${v}`, png: m.png });
-      const d = prev ? diff(prev, m.image) : { subVisible: 0, changed: 0, big: 0, sum: 0 };
+      const d = prev ? diff(prev, m.image) : { subVisible: 0, changed: 0, big: 0, sum: 0, over: 0, mild: 0 };
       rows.push({ v, ...d, facePx: m.facePx, padAlpha: m.padAlpha, off: m.probe.off });
       if (faceless && m.probe.off > OFF && m.facePx > 2) faced.push(`${v}: ${m.facePx} px of face`);
       if (m.padAlpha > 0.06 && m.padAlpha < 0.94) ghost.push(`${v}: pad at ${Math.round(m.padAlpha * 100)}%`);
@@ -390,14 +396,15 @@ async function scrub(browser: Browser, base: string) {
     await sheet(browser, join(out, 'strips', `scrub-${model}-start.png`), strip);
 
     // A pop: a step that changes far more than the steps around it. A tick: the same on a small scale, where a
-    // rounded value moves at once while the paper barely does (the count of changed pixels stays level).
+    // rounded value moves at once while the paper barely does (the count of changed pixels stays level). One level over
+    // a whole panel is the least a screen can show, so it is taken off first.
     const moving = rows.slice(1);
     const [pops, ticks] = [[] as string[], [] as string[]];
     for (const [i, r] of moving.entries()) {
       const near = [...moving.slice(Math.max(0, i - 4), i), ...moving.slice(i + 1, i + 5)];
-      const [sum, changed] = [median(near.map((q) => q.sum)), median(near.map((q) => q.changed))];
+      const [sum, over, changed] = [median(near.map((q) => q.sum)), median(near.map((q) => q.over)), median(near.map((q) => q.changed))];
       if (r.sum > 2.5 * sum + 40_000) pops.push(`${r.v}: x${(r.sum / (sum || 1)).toFixed(1)}`);
-      else if (r.sum > 1.8 * sum + 4_000 && r.changed < 1.3 * changed + 200) ticks.push(`${r.v}: x${(r.sum / (sum || 1)).toFixed(1)}`);
+      else if (r.over - r.mild > 1.8 * over + 4_000 && r.changed < 1.3 * changed + 200) ticks.push(`${r.v}: x${(r.over / (over || 1)).toFixed(1)}`);
     }
     if (faceless) check('face-on-fold', `scrub ${model}`, faced);
     check('pad-ghost', `scrub ${model}`, ghost);
