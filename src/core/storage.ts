@@ -152,8 +152,6 @@ export function nextWake(s: Pick<Settings, 'pausedUntil' | 'sitePauses'>, host: 
   return times.length ? Math.min(...times) : null;
 }
 
-export const saveSettings = (settings: Settings) => chrome.storage.local.set({ settings });
-
 /**
  * A change to settings. Pass a function when the change depends on a current
  * value (adding to a list, flipping one goal): it runs against what is stored at
@@ -163,28 +161,96 @@ export type SettingsPatch = Partial<Settings> | ((s: Settings) => Partial<Settin
 
 export const applyPatch = (s: Settings, patch: SettingsPatch): Settings => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) });
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const locked = async <T>(work: () => Promise<T>): Promise<T> =>
+  globalThis.navigator?.locks ? navigator.locks.request('grammarfree:settings', work) : work();
+
 /**
  * Settings are read, changed and written whole, so writers take turns through a
  * lock shared by the extension's pages and its worker. A content script's lock
  * would belong to the web page, so content scripts send their changes to the
  * worker instead of calling this.
  */
-export function updateSettings(patch: SettingsPatch): Promise<Settings> {
-  const write = async () => {
-    const { settings: raw } = await chrome.storage.local.get('settings');
-    const cur = migrateSettings(raw);
-    const next = applyPatch(cur, patch);
-    if (isRecord(raw) && typeof raw.version === 'number' && raw.version > SETTINGS_VERSION) {
-      // Written by a newer build: store only what this change touched, over what that
-      // build stored, so this build's cleanup of data it can't read isn't saved.
-      const touched = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(cur[k as keyof Settings])));
-      if (touched.styles) touched.styles = keepNewerStyles(raw.styles, cur.styles, next.styles);
-      await chrome.storage.local.set({ settings: { ...raw, ...touched } });
-    } else await saveSettings(next);
-    return next;
-  };
-  return globalThis.navigator?.locks ? navigator.locks.request('grammarfree:settings', write) : write();
+export const updateSettings = (patch: SettingsPatch): Promise<Settings> => locked(() => write(patch));
+
+/** Only inside the lock. `done` names what to take out of storage in the same go. */
+async function write(patch: SettingsPatch, done: string[] = []): Promise<Settings> {
+  const { settings: raw } = await chrome.storage.local.get('settings');
+  const cur = migrateSettings(raw);
+  const next = applyPatch(cur, patch);
+  let settings: object = next;
+  if (isRecord(raw) && typeof raw.version === 'number' && raw.version > SETTINGS_VERSION) {
+    // Written by a newer build: store only what this change touched, over what that
+    // build stored, so this build's cleanup of data it can't read isn't saved.
+    const touched = Object.fromEntries(Object.entries(next).filter(([k, v]) => !same(v, cur[k as keyof Settings])));
+    if (touched.styles) touched.styles = keepNewerStyles(raw.styles, cur.styles, next.styles);
+    settings = { ...raw, ...touched };
+  }
+  await Promise.all([chrome.storage.local.set({ settings }), done.length ? chrome.storage.local.remove(done) : undefined]);
+  return next;
 }
+
+/**
+ * What a page changed (`before` to `after`), made to what is stored `now`. Records and lists are
+ * merged entry by entry, so a change made meanwhile in another page or tab is kept.
+ */
+function merge(before: unknown, after: unknown, now: unknown): unknown {
+  if (same(before, after)) return now;
+  if (same(before, now)) return after;
+  if (Array.isArray(before) && Array.isArray(after) && Array.isArray(now)) {
+    // Styles go by their id; words, sites and backup providers by themselves.
+    const byId = (list: unknown[]) => new Map(list.map((x) => [isRecord(x) ? x.id : x, x]));
+    const [was, mine, theirs] = [byId(before), byId(after), byId(now)];
+    // The stored order holds unless this change was a move.
+    const moved = !same([...was.keys()].filter((id) => mine.has(id)), [...mine.keys()].filter((id) => was.has(id)));
+    return [...new Set(moved ? [...mine.keys(), ...theirs.keys()] : [...theirs.keys(), ...mine.keys()])]
+      // Added on either side, or removed on neither.
+      .filter((id) => !was.has(id) || (mine.has(id) && theirs.has(id)))
+      .map((id) => (!mine.has(id) ? theirs.get(id) : !theirs.has(id) ? mine.get(id) : merge(was.get(id), mine.get(id), theirs.get(id))));
+  }
+  // A provider goes in whole: merged, one's key could end up with another's address.
+  if (isRecord(before) && isRecord(after) && isRecord(now) && !('kind' in after)) {
+    const out = { ...now };
+    for (const k of Object.keys({ ...before, ...after })) {
+      out[k] = merge(before[k], after[k], now[k]);
+      if (out[k] === undefined) delete out[k];
+    }
+    return out;
+  }
+  return after;
+}
+
+/** Changes that pages have made but not saved yet, one per key, in the order they were made. */
+const LEFT = 'change:';
+let made = 0;
+
+/** Whether a storage event says that a page left a change to save. */
+export const leftChange = (changes: Record<string, { newValue?: unknown }>) => Object.keys(changes).some((k) => k.startsWith(LEFT) && changes[k]!.newValue);
+
+/**
+ * Saves what a page changed. Saving takes a read and then a write, and a page that closes in between
+ * loses it. So the change is first left in storage with one write, sent before this returns: that
+ * lands even if the page closes at once, and wakes the worker to save it (a message to a sleeping
+ * worker is dropped with its page). Whoever gets the lock first saves it, the page or the worker.
+ */
+export async function changeSettings(before: Settings, after: Settings): Promise<void> {
+  const keys = (Object.keys(after) as (keyof Settings)[]).filter((k) => !same(before[k], after[k]));
+  const only = (s: Settings) => Object.fromEntries(keys.map((k) => [k, s[k]]));
+  if (keys.length) {
+    const key = [Date.now(), String(made++).padStart(6, '0'), crypto.randomUUID()].join(':');
+    await chrome.storage.local.set({ [LEFT + key]: { before: only(before), after: only(after) } });
+  }
+  await saveLeftChanges();
+}
+
+export const saveLeftChanges = (): Promise<void> => locked(async () => {
+  const all = await chrome.storage.local.get(null);
+  const left = Object.keys(all).filter((k) => k.startsWith(LEFT)).sort();
+  if (!left.length) return;
+  const changes = left.map((k) => all[k] as { before: unknown; after: unknown });
+  await write((cur) => changes.reduce((s, c) => merge(c.before, c.after, s) as Settings, cur), left);
+});
 
 /** Adds a word unless it is already there in any case. */
 export const withWord = (dictionary: string[], word: string) =>

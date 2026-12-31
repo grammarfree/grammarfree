@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testClosing } from './test-ext-closing.mjs';
 import { chromium } from 'playwright-core';
 import { testAi } from './test-ext-ai.mjs';
 import { testFields } from './test-ext-fields.mjs';
@@ -191,6 +192,7 @@ try {
   await testFields({ context, worker, base, record, log });
   await testAi({ context, worker, base, record, log });
 
+  await testClosing({ context, worker, record, log });
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
   else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');
 } catch (e) {
