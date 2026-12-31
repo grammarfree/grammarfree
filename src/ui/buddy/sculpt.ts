@@ -11,7 +11,7 @@
   Nothing here touches the DOM.
 */
 
-import { doubleArea, about, apply, compose, euler, SHEET, EYE, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
+import { doubleArea, about, apply, compose, euler, SHEET, EYE, facesYou, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
 import { clamp, ease, EASE, lerp, settle, type Ease } from './motion';
 import { n2 as r2 } from './format';
@@ -646,6 +646,7 @@ export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth 
     const n = normal(placed);
     const c: V3 = [0, 0, 0];
     for (const p of placed) for (let k = 0; k < 3; k++) c[k]! += p[k]! / placed.length;
+    const facing = facesYou(n, c);
     const piece: SculptPiece = {
       panel: i,
       seams: creases[i]!,
@@ -655,8 +656,8 @@ export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth 
         const k = EYE / (EYE - z);
         return [12 + (x - 12) * k, 12 + (y - 12) * k] as V2;
       }),
-      front: n[2] >= 0 || b.doubled[i]!,
-      light: lightOn(n, n[2] >= 0),
+      front: facing || b.doubled[i]!,
+      light: lightOn(n, facing),
       z: c[2],
       shade: { wide: [], lit: 0 },
       ridges: [],

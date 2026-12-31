@@ -10,6 +10,7 @@ import { MOODS } from './clips';
 import { BuddyMotion, HALO, type Mood, PAPER, printAttr, scene, SQUARE, toAttrs, Z_PATH } from './character';
 import { MAGNIFIER, THOUGHT_DOODLES } from './face';
 import { n4 } from './format';
+import { lineScale } from './scene';
 import type { PoseName } from './origami';
 
 // Inline, so the buddy looks the same wherever it is drawn: Buddy.tsx uses these too.
@@ -18,7 +19,7 @@ export const EYE = `fill:${INK};stroke:${INK};stroke-width:0.3;stroke-linejoin:r
 export const GLINT = 'fill:#fff;stroke:none';
 export const MOUTH = `fill:${INK};stroke:${INK};stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round`;
 /** A panel's outline in its own colour, which keeps a hairline of page from showing between neighbours. */
-export const LEAF_STROKE = String(HALO.width);
+export const leafStroke = (size: number) => n4(HALO.width * lineScale(size));
 /** A creased edge drawn over it: thin and solid, so it stays crisp and even instead of blotching where edges meet. */
 export const SEAM_STROKE = '0.1';
 /** Clear glass: only a little light on it, so the eye behind stays sharp. */
@@ -29,7 +30,7 @@ export const MAGNIFIER_SHINE = `fill:none;stroke:#fff;stroke-width:0.45;stroke-l
 export const ideaDoodleStyle = (color: string) =>
   `fill:${color};stroke:${INK};stroke-width:${THOUGHT_DOODLES.strokeWidth};stroke-linecap:round;stroke-linejoin:round`;
 export const LEAF = `fill:${PAPER};stroke:${HALO.stroke}`;
-export const sheet = (k: number, pad: 'a' | 'b') => `fill:color-mix(in srgb, var(--gf-sticky-pad-${pad}, ${PAPER}) ${k}%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round`;
+export const sheet = (k: number, pad: 'a' | 'b', size: number) => `fill:color-mix(in srgb, var(--gf-sticky-pad-${pad}, ${PAPER}) ${k}%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:${n4(0.35 * lineScale(size))};stroke-linejoin:round`;
 
 /** Attributes in a fixed order, leaving out empty ones. */
 const attrs = (a: Record<string, string | undefined>) =>
@@ -82,20 +83,20 @@ export function stillBuddy(mood: Mood, id: string, extra = '', pose: PoseName | 
 
   for (const i of [1, 0]) {
     const o = f[`sheet${i}:opacity`];
-    if (shown(o)) out.push(tag('path', { d: SQUARE, transform: f[`sheet${i}:transform`], style: sheet(i ? 86 : 93, i ? 'b' : 'a'), opacity: fade(o) }));
+    if (shown(o)) out.push(tag('path', { d: SQUARE, transform: f[`sheet${i}:transform`], style: sheet(i ? 86 : 93, i ? 'b' : 'a', size), opacity: fade(o) }));
   }
   const { silhouette, slots, rim } = s.paper;
-  if (silhouette) out.push(tag('path', { d: silhouette.d, fill: 'none', stroke: HALO.stroke, 'stroke-width': String(silhouette.width), opacity: n4(silhouette.opacity), 'stroke-linejoin': 'round' }));
+  if (silhouette) out.push(tag('path', { d: silhouette.d, fill: 'none', stroke: HALO.stroke, 'stroke-width': n4(silhouette.width), opacity: n4(silhouette.opacity), 'stroke-linejoin': 'round' }));
   for (const [i, slot] of slots.entries()) {
-    out.push(tag('path', { d: slot.d, style: slot.style, 'stroke-width': LEAF_STROKE, 'stroke-linejoin': 'round' }));
+    out.push(tag('path', { d: slot.d, style: slot.style, 'stroke-width': leafStroke(size), 'stroke-linejoin': 'round' }));
     if (slot.forming.d) out.push(tag('path', { d: slot.forming.d, style: slot.forming.style }));
-    if (slot.seams.d) out.push(tag('path', { d: slot.seams.d, style: slot.seams.style, 'stroke-width': String(slot.seams.width), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    if (slot.seams.d) out.push(tag('path', { d: slot.seams.d, style: slot.seams.style, 'stroke-width': n4(slot.seams.width), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
     if (!slot.print) continue;
     defs.push(`<clipPath id="${id}-c${i}">${tag('path', { d: slot.print.clip })}</clipPath>`);
     out.push(tag('use', { href: `#${id}-face`, transform: printAttr(slot.print.m), 'clip-path': `url(#${id}-c${i})`, opacity: fade(n4(slot.print.opacity)) }));
   }
   // A cut sheet that still lies flat wears the note's outline as one line (a still buddy is folded, so this is rare).
-  if (rim) out.push(tag('path', { d: rim.d, style: `fill:none;stroke:${HALO.stroke}`, 'stroke-width': LEAF_STROKE, 'stroke-linejoin': 'round', opacity: fade(n4(rim.opacity)) }));
+  if (rim) out.push(tag('path', { d: rim.d, style: `fill:none;stroke:${HALO.stroke}`, 'stroke-width': leafStroke(size), 'stroke-linejoin': 'round', opacity: fade(n4(rim.opacity)) }));
   // Props are added after the paper slots so they're not clipped
   out.push(...props);
   for (const z of ['z1', 'z2']) {

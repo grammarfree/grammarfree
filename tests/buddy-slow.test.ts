@@ -26,8 +26,8 @@ group('a slow page', () => {
     const frames = playDone(fps);
     const landed = frames.find((f) => f.current === 'plane' && f.resting);
     expect(landed, 'the plane never finished folding').toBeDefined();
-    // At 60 fps it lands a little before one second; a slow page must not stretch that out.
-    expect(landed!.t).toBeLessThan(1.1);
+    // At 60 fps it lands a little after one second, the turn over included; a slow page must not stretch that out.
+    expect(landed!.t).toBeLessThan(1.25);
     // And it is then held long enough to read before the mood moves on.
     expect(CELEBRATION_FOR - landed!.t).toBeGreaterThan(1.2);
   });
@@ -77,7 +77,7 @@ group('what shows at a size', () => {
 
   it('keeps the lens on the note however far the eyes look', () => {
     const p = { ...checking(), gx: 1.3, gy: -1.3 };
-    expect(describe(p, 88)['magnifier:transform']).toBe('translate(0.65 -0.35)');
+    expect(describe(p, 88)['magnifier:transform']).toBe('translate(0.8 -0.65)');
   });
 
   it('the still buddy agrees with the live one', () => {

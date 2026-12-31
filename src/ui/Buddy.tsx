@@ -12,7 +12,7 @@ import { BuddyMotion, poseFor, CREASE, HALO, type Mood, type PoseName, PENCIL, R
 import { MAGNIFIER, THOUGHT_DOODLES } from './buddy/face';
 import { build } from './buddy/origami';
 import { buddyId } from './buddy/ids';
-import { EYE, GLINT, LEAF, LEAF_STROKE, MAGNIFIER_HANDLE, MAGNIFIER_LENS, MAGNIFIER_SHINE, ideaDoodleStyle, MOUTH, SEAM_STROKE, sheet } from './buddy/still';
+import { EYE, GLINT, LEAF, leafStroke, MAGNIFIER_HANDLE, MAGNIFIER_LENS, MAGNIFIER_SHINE, ideaDoodleStyle, MOUTH, SEAM_STROKE, sheet } from './buddy/still';
 import { kick, mount, prefersCalm, prefersStill, type Mounted } from './buddy/runner';
 
 export type { Mood };
@@ -141,6 +141,8 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
       width={size}
       height={size}
       viewBox="0 0 24 24"
+      // The plane loops out of the box, and what is dropped falls past it.
+      style={{ overflow: 'visible' }}
       aria-hidden="true"
       onPointerEnter={react ? enter : undefined}
       onPointerDown={react ? press(true) : undefined}
@@ -179,13 +181,13 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
         )}
       </defs>
       <g data-part="rig">
-        <path data-part="sheet1" d={SQUARE} style={sheet(86, 'b')} />
-        <path data-part="sheet0" d={SQUARE} style={sheet(93, 'a')} />
+        <path data-part="sheet1" d={SQUARE} style={sheet(86, 'b', size)} />
+        <path data-part="sheet0" d={SQUARE} style={sheet(93, 'a', size)} />
         {depth && <path data-part="ground" fill="#000" filter={`url(#${id}-blur)`} display="none" />}
         <path data-part="silhouette" fill="none" stroke={HALO.stroke} stroke-linejoin="round" display="none" />
         {slots.map((i) => (
           <g key={i} data-part={`s${i}`}>
-            <path data-part={`p${i}`} style={LEAF} stroke-width={LEAF_STROKE} stroke-linejoin="round" />
+            <path data-part={`p${i}`} style={LEAF} stroke-width={leafStroke(size)} stroke-linejoin="round" />
             {depth && (
               // What falls on the panel, clipped to it: the shadows of the panels above, blurred within the receiving panel.
               <g data-part={`h${i}`} clip-path={`url(#${id}-k${i})`} display="none">
@@ -200,7 +202,7 @@ export function Buddy({ mood, size = 24, class: cls, count = 0, still = false, l
           </g>
         ))}
         {/* The note's own outline round a sheet that is cut into panels but still lies flat (see `rimPath`). */}
-        <path data-part="rim" fill="none" stroke={HALO.stroke} stroke-width={HALO.width} stroke-linejoin="round" display="none" />
+        <path data-part="rim" fill="none" stroke={HALO.stroke} stroke-width={leafStroke(size)} stroke-linejoin="round" display="none" />
         <g data-part="magnifier">
           <circle cx={MAGNIFIER.lens.x} cy={MAGNIFIER.lens.y} r={MAGNIFIER.lens.r} style={MAGNIFIER_LENS} />
           <path d={MAGNIFIER.handle} style={MAGNIFIER_HANDLE} />

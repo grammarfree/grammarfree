@@ -26,7 +26,7 @@ export type Liveliness = 'lively' | 'calm' | 'still';
 
 export { CELEBRATION_FOR };
 /** Seconds the all-clear fan stays open before the note lies flat again. */
-export const FAN_FOR = 1.45;
+export const FAN_FOR = 1.7;
 /**
  * Seconds the note takes to gather itself before a fold that leaves the pad: the pad squares up underneath it, the
  * sheet goes taut and, for a fold with no face, the eyes close and the face goes. Only then is the sheet recut.
@@ -43,10 +43,12 @@ export const SETTLE = 0.2;
 const TUCKED = 0.8;
 /** Seconds to a breath, and how much of its angle a folded flap gives with one. */
 const BREATH = { awake: 3.6, asleep: 4.2 };
+/** How deep each mood breathes, as a share of the note's height. */
+const DEPTH = { clear: 0.012, surprised: 0.006, asleep: 0.022 } as { clear: number } & Partial<Record<Mood, number>>;
 const LIFT = 0.022;
 
 /** Seconds the note takes to turn over. */
-const FLIP = 0.36;
+export const TURN_OVER = 0.36;
 /** How far over the note is when a fold on its back may start, and when one on its front may. */
 const REACH = { back: 0.72, front: 0.2 } as const;
 
@@ -232,11 +234,15 @@ export class BuddyMotion {
   private layer = offsets();
   private mark: Mark = 'jot';
 
+  /** Its breathing: how far round the breath is, how deep, and how awake it is (1) or asleep (0). Each eases from mood to mood. */
+  private lungs: { phase: number; depth: number; awake: number };
+
   readonly pose: Pose;
 
   constructor({ mood, seed = 1, reduced = false, intro = false, calm = false, since = 0 }: MotionOptions) {
     this.mood = mood;
     this.since = Math.max(0, since);
+    this.lungs = { phase: 0, depth: DEPTH[mood] ?? DEPTH.clear, awake: mood === 'asleep' ? 0 : 1 };
     this.reduced = reduced;
     this.calm = calm;
     this.random = rng(seed);
@@ -411,8 +417,8 @@ export class BuddyMotion {
     const tucked = this.tuck >= 1;
     if (tuck > this.tuck) this.tuck = Math.min(1, this.tuck + dt / GATHER, this.tuck < TUCKED ? TUCKED : 1);
     else if (tuck < this.tuck && this.over <= 0) this.tuck = tucked ? TUCKED : Math.max(0, this.tuck - dt / SETTLE);
-    if (over > this.over && (this.tuck >= 1 || tuck < 1)) this.over = Math.min(1, this.over + dt / FLIP, this.over < 0.5 ? 0.5 : 1);
-    else if (over < this.over) this.over = Math.max(0, this.over - dt / FLIP, this.over > 0.5 ? 0.5 : 0);
+    if (over > this.over && (this.tuck >= 1 || tuck < 1)) this.over = Math.min(1, this.over + dt / TURN_OVER, this.over < 0.5 ? 0.5 : 1);
+    else if (over < this.over) this.over = Math.max(0, this.over - dt / TURN_OVER, this.over > 0.5 ? 0.5 : 0);
     const leaving = next.pad < 1 && this.tuck < 1;
     // Only a note turned edge-on can become the other side of itself.
     const turning = !!next.faceless !== !!now.faceless && this.over !== 0.5;
@@ -444,6 +450,16 @@ export class BuddyMotion {
     this.bridgeT = 0;
   }
 
+  /** Carry the breath on: a change of mood slows or deepens the breath it is in, and never cuts it off. */
+  private breathe(dt: number) {
+    const { lungs } = this;
+    const near = 1 - Math.exp(-3 * dt);
+    const awake = this.mood === 'asleep' ? 0 : 1;
+    lungs.awake += (awake - lungs.awake) * near;
+    lungs.depth += ((DEPTH[this.mood] ?? DEPTH.clear) - lungs.depth) * near;
+    lungs.phase += (dt * Math.PI * 2) / lerp(BREATH.asleep, BREATH.awake, lungs.awake);
+  }
+
   private resetIdle() {
     this.bag = [];
     this.routineAt = 0;
@@ -455,6 +471,7 @@ export class BuddyMotion {
     dt = Math.min(dt, MAX_FRAME);
     const reduced = this.reduced;
     if (!reduced && dt > 0) this.advance(dt);
+    if (!reduced) this.breathe(dt);
     // Held still, anything floating rests mid-float instead of drifting.
     this.time = reduced ? 1.1 : this.time + dt;
 
@@ -477,7 +494,7 @@ export class BuddyMotion {
     const angles = fold.angles();
     // A flap is held up by nothing but its crease, so it lifts and sinks a little with each breath.
     if (!reduced && !def.faceless && amount > 0) {
-      const lift = 1 - LIFT * (1 + Math.sin((this.time * Math.PI * 2) / BREATH[this.mood === 'asleep' ? 'asleep' : 'awake'] - 0.5));
+      const lift = 1 - LIFT * (1 + Math.sin(this.lungs.phase - 0.5));
       for (let i = 0; i < angles.length; i++) angles[i]! *= lift;
     }
     p.paper = { name: fold.current, angles, amount };
@@ -493,10 +510,9 @@ export class BuddyMotion {
     p.pad = this.tuck >= 1 ? 0 : 1;
 
     const live = reduced ? 0 : 1;
-    const asleep = this.mood === 'asleep';
     const flying = def.flies ? amount * live : 0;
-    const breath = live * Math.sin((this.time * Math.PI * 2) / BREATH[asleep ? 'asleep' : 'awake']) * (asleep ? 0.022 : this.mood === 'surprised' ? 0.006 : 0.012);
-    const sway = asleep ? 0 : live * Math.sin(this.time * 0.9) * 0.35;
+    const breath = live * Math.sin(this.lungs.phase) * this.lungs.depth;
+    const sway = live * this.lungs.awake * Math.sin(this.time * 0.9) * 0.35;
     const grow = this.scale.x;
     const squeeze = this.press.x;
     const thud = this.thud.x;

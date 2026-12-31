@@ -29,6 +29,8 @@ export interface Shot {
   /** Read off the pose: how much of the face and the pad it asks for. */
   face: number;
   pad: number;
+  /** How far the note is turned over, in degrees: 0 lying flat, 90 either way edge-on. */
+  turn: number;
   frame: Frame;
 }
 
@@ -81,7 +83,7 @@ export function play(sc: Scenario, seed = 7, fps = 60): Shot[] {
   const queue = [...sc.actions];
   const shots: Shot[] = [];
   const shoot = (t: number, pose: Pose) =>
-    shots.push({ t, mood: m.mood, current: m.fold.current, goal: m.fold.goal, clock: [...m.fold.clock], resting: m.fold.resting, face: pose.face, pad: pose.pad, frame: describe(pose) });
+    shots.push({ t, mood: m.mood, current: m.fold.current, goal: m.fold.goal, clock: [...m.fold.clock], resting: m.fold.resting, face: pose.face, pad: pose.pad, turn: pose.turn, frame: describe(pose) });
   // The frame before anything happens, so the first hand-off has something to be measured against.
   shoot(0, m.pose);
   const frames = Math.round(sc.seconds * fps);

@@ -17,7 +17,7 @@
 */
 
 import { clamp, EASE, ease, lerp } from './motion';
-import { doubleArea, EYE, lightOn, LAYER, SHEET, about, apply, compose, euler, ID, invert, landFlap, type Mat, type V3 } from './mat';
+import { doubleArea, EYE, facesYou, lightOn, LAYER, SHEET, about, apply, compose, euler, ID, invert, landFlap, type Mat, type V3 } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
 import { MODELS } from './models';
 import { buildSculpt, creaseOfBend, renderSculpt, type BuiltSculpt, type SculptDef } from './sculpt';
@@ -39,9 +39,9 @@ export interface Crease {
   angle: number;
   /** Folds at the same time as the crease before it (it must not depend on it). */
   with?: boolean;
-  /** Only paper whose unfolded position is in this half moves (and is cut). */
-  only?: 'left' | 'right';
-  /** Only paper whose unfolded centre is inside this convex polygon (0..1 square) is cut and moved: a fold that spans part of the sheet. */
+  /** Pick a layer: only paper whose unfolded position is in this half of the sheet, or in this convex polygon (0..1 square), is cut and moved. */
+  only?: 'left' | 'right' | readonly V2[];
+  /** Only paper lying inside this convex polygon (0..1 square) after the earlier folds is cut and moved: a fold that spans part of the sheet. */
   within?: readonly V2[];
   /** What the step does, for the lab's step list ("Fold the wings up"). */
   note?: string;
@@ -138,11 +138,6 @@ export interface PoseDef {
   faceless?: boolean;
   /** Drift and bank once the paper has folded into a flying model. */
   flies?: boolean;
-  /**
-   * Where the face is printed once folded: its centre in the 0..1 square, a scale and a turn in degrees.
-   * The face lives on the facet under that point, and slides there from the middle as the pose folds.
-   */
-  face?: { u: number; v: number; s?: number; r?: number };
   /** Shown in the lab. */
   label?: string;
   /** Seconds per fold. */
@@ -254,7 +249,7 @@ export interface Folded {
   steps: Step[];
   /** Per number of completed folds, each facet's lift off the sheet so stacked layers draw in order. */
   lift: number[][];
-  /** The facet the face is printed on once folded: the one under the pose's face point (-1: none, the sculpture has no face). */
+  /** The facet the face is printed on once folded: the one in the middle of the sheet (-1: none, the sculpture has no face). */
   panel: number;
   /** Set for a sculpture: its panels are the facets and each step is one stage of its folding. */
   sculpt?: BuiltSculpt;
@@ -378,9 +373,10 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
       }
     }
     const inZone = (poly: V2[], at: Mat) => !zone || contains(zone, flatOf(at, centroid(poly)));
+    const layer = typeof c.only === 'object' ? c.only.map(toSheet) : null;
     const eligible = (f: { poly: V2[] }) => {
       const centre = centroid(f.poly);
-      return !c.only || (c.only === 'left' ? centre[0] < 12 : centre[0] > 12);
+      return layer ? contains(layer, centre) : !c.only || (c.only === 'left' ? centre[0] < 12 : centre[0] > 12);
     };
     for (const f of facets) {
       if (!eligible(f)) {
@@ -436,13 +432,13 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     if (flat) {
       // Lay the flap flat: it lands on top of everything on the side it turned to, its own layers reversed.
       const turn = about([a[0], a[1], 0], [b[0], b[1], 0], c.angle);
-      const layer = facets.map((f) => f.layer);
+      const stack = facets.map((f) => f.layer);
       const idx = facets.flatMap((f, i) => (f.moves[k] ? [i] : []));
-      landFlap(layer, idx, Math.sign(c.angle) * towards);
+      landFlap(stack, idx, Math.sign(c.angle) * towards);
       for (const i of idx) {
         const f = facets[i]!;
         f.at = compose(turn, f.at);
-        f.layer = layer[i]!;
+        f.layer = stack[i]!;
       }
     }
   }
@@ -474,8 +470,7 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     record(n);
   }
 
-  const at = def.face ?? { u: 0.5, v: 0.5 };
-  const spot = toSheet([at.u, at.v]);
+  const spot = toSheet([0.5, 0.5]);
   const panel = Math.max(0, facets.findIndex((f) => contains(f.poly, spot)));
   return grouped({
     name,
@@ -509,10 +504,12 @@ const bends = (st: Step) => !!st.soft || !!st.bend?.rest;
 /** The longest tick (seconds) a fold is played in. */
 const TICK = 1 / 120;
 /** Seconds a celebration takes to open again. */
-const EXIT = 0.46;
+export const EXIT = 0.46;
+/** Paper opens this much faster than it folds (let go of a corner and it springs back), but no faster than `SNAP` seconds. */
+const SPRING = 1.6;
+const SNAP = 0.35;
 /** Seconds a model takes to fold, its folds overlapping. */
 const lasts = (pace: readonly number[], lead: readonly number[]) => pace.reduce((sum, p, g) => sum + (g + 1 < pace.length ? p * lead[g + 1]! : p), 0);
-
 
 /** How many paces each group of folds takes (a sculpture's many-hinge step plays longer than a lone fold). */
 export const groupStretch = (name: PoseName): number[] => build(name).stretch;
@@ -598,7 +595,8 @@ export class FoldPlayer {
     // for it, when it was asked for this one again.
     if (!back && this.hold.start && now.every((c) => c <= 0)) return false;
     // A celebration opens the way it was folded, only quickly.
-    const rush = back && folded.def.exit && !poseDef(this.goal).faceless ? Math.max(1, lasts(pace, lead) / EXIT) : 1;
+    const whole = lasts(pace, lead);
+    const rush = !back ? 1 : folded.def.exit && !poseDef(this.goal).faceless ? Math.max(1, whole / EXIT) : clamp(whole / SNAP, 1, SPRING);
     for (const [g, span] of groups.entries()) {
       if (back) {
         // The folds played backwards: this one opens when the next has opened as far as it had gone when this one landed.
@@ -768,15 +766,6 @@ export function render(folded: Folded, angles: readonly number[], weight: number
     return result;
   }
   const { facets, steps, def, lift } = folded;
-  const at = facets.map(() => ID);
-  for (const [k, st] of steps.entries()) {
-    const deg = angles[k] ?? 0;
-    if (Math.abs(deg) < 1e-4) continue;
-    const held = at[st.ref]!;
-    const turn = about(apply(held, ...st.a), apply(held, ...st.b), deg);
-    for (const [i, f] of facets.entries()) if (f.moves[k]) at[i] = compose(turn, at[i]!);
-  }
-
   // Each layer moves to its place in the stack as the fold that carries it goes, and has it by the time the flap
   // stands edge-on: nothing jumps, and the layers never swap order as the flap lands.
   let lifts = lift[0]!;
@@ -788,6 +777,18 @@ export function render(folded: Folded, angles: readonly number[], weight: number
     if (f <= 0) continue;
     const to = lift[k + 1]!;
     lifts = lifts.map((x, i) => lerp(x, to[i]!, f));
+  }
+
+  // A flap that stands open turns about its crease where that layer lies in the stack: about the sheet's own plane the
+  // top layers would swing down through the ones beneath them. One pressed flat has its new place in `lifts` already.
+  const at = facets.map(() => ID);
+  for (const [k, st] of steps.entries()) {
+    const deg = angles[k] ?? 0;
+    if (Math.abs(deg) < 1e-4) continue;
+    const held = at[st.ref]!;
+    const up = st.flat ? 0 : lifts[st.ref]!;
+    const turn = about(apply(held, st.a[0], st.a[1], up), apply(held, st.b[0], st.b[1], up), deg);
+    for (const [i, f] of facets.entries()) if (f.moves[k]) at[i] = compose(turn, at[i]!);
   }
 
   // A folded model (no face) is drawn like the sculptures: its creases as lines that grow with their own folds.
@@ -824,7 +825,7 @@ export function render(folded: Folded, angles: readonly number[], weight: number
     const e = ox - a * c[0] - cc * c[1];
     const ff = oy - b * c[0] - d * c[1];
     const n: V3 = [m[2]!, m[5]!, m[8]!];
-    const front = n[2] >= 0;
+    const front = facesYou(n, centre);
     const piece: Piece = { facet: i, points: f.poly.map(([x, y]) => project(x, y)), m: [a, b, cc, d, e, ff], front, light: lightOn(n, front), z: centre[2], ...(seams ? { seams: seams[i]!, ink } : {}) };
     pieces.push(piece);
     info.push({ p: piece, n, c: centre, pts: f.poly.map(([x, y]) => apply(m, x, y, up)) });

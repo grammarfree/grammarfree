@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POSE_NAMES, POSES } from '../src/lab/models';
-import { build, FoldPlayer, render, SHEET, groupStretch } from '../src/ui/buddy/origami';
+import { build, EXIT, FoldPlayer, render, SHEET, groupStretch } from '../src/ui/buddy/origami';
 import { memoryOf, buildSculpt, EASE_CURVES, fractions, positions, renderSculpt, stepCurve, swayOf, viewAt, type SculptDef } from '../src/ui/buddy/sculpt';
 import { shadesOf, type Sheetlet } from '../src/ui/buddy/layers';
 import { ease as bezierEase, settle } from '../src/ui/buddy/motion';
@@ -17,8 +17,8 @@ describe('sculptures', () => {
     expect(memoryOf(buildSculpt(def))).toEqual(memoryOf(buildSculpt({ ...def, memory: undefined })));
   });
 
-  it('include a crane, a boat and a samurai helmet', () => {
-    for (const name of ['crane', 'boat', 'helmet'] as const) expect(SCULPTURES, name).toContain(name);
+  it('include the crane, whose neck and tail no straight fold can make', () => {
+    expect(SCULPTURES).toContain('crane');
   });
 
   it('cut the square into panels that tile it, with every edge shared (no gaps, no cracks)', () => {
@@ -140,12 +140,12 @@ describe('fold timing', () => {
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!, `fold ${i}`).toBeCloseTo(pace * groupStretch('crane')[i]!, 1);
   });
 
-  it('opens a departing celebration in a single beat', () => {
+  it('opens a departing celebration in about half a second, its folds overlapping', () => {
     const p = new FoldPlayer('plane');
     p.set('flat');
     const { times } = play(p);
-    expect(times).toHaveLength(1);
-    expect(times[0]).toBeLessThan(0.3);
+    expect(times.length).toBeGreaterThan(1);
+    expect(times[times.length - 1]).toBeLessThan(EXIT + 0.05);
     expect(p.current).toBe('flat');
   });
 
@@ -250,6 +250,25 @@ describe('fold playback', () => {
     const shadow = shadesOf(neighbours, [0, 1])[0]!.wide;
     expect(shadow).toHaveLength(1);
     expect(shadesOf(neighbours, [1, 0])[0]!.wide).toEqual(shadow);
+  });
+
+  it('holds a shadow off a panel it only touches, by as much as its blur would carry it over the edge', () => {
+    // Two halves of a sheet creased across the middle, the lower one bent up by `deg`, its shadow falling away downwards.
+    const halves = (deg: number): Sheetlet[] => {
+      const [c, k] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+      const make = (pts: [number, number, number][], n: [number, number, number]): Sheetlet => ({
+        pts, n, c: [0, 1, 2].map((i) => pts.reduce((sum, p) => sum + p[i]!, 0) / 4) as [number, number, number],
+        screen: pts.map(([x, y, z]) => [12 + ((x - 12) * 70) / (70 - z), 12 + ((y - 12) * 70) / (70 - z)] as const),
+      });
+      return [
+        make([[4, 4, 0], [20, 4, 0], [20, 12, 0], [4, 12, 0]], [0, 0, 1]),
+        make([[4, 12, 0], [20, 12, 0], [20, 12 + 8 * c, 8 * k], [4, 12 + 8 * c, 8 * k]], [0, -k, c]),
+      ];
+    };
+    const top = (deg: number) => Math.min(...shadesOf(halves(deg), [0, 1])[0]!.wide.flat().map(([, y]) => y));
+    expect(top(1)).toBeGreaterThan(12.8);
+    // Folded right over it, the flap throws its whole shadow there.
+    expect(top(150)).toBeLessThan(8);
   });
 
   it('moves smoothly: no panel corner jumps between small steps of progress', () => {

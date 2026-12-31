@@ -114,6 +114,9 @@ export function landFlap(layer: number[], movers: readonly number[], up: number)
   for (const i of movers) layer[i] = up > 0 ? hi + 1 + (mhi - layer[i]!) : lo - 1 - (layer[i]! - mlo);
 }
 
+/** Whether a panel shows you the side its normal `n` points out of, `c` being any point on it. You stand `EYE` away, so near edge-on it matters where on the page the panel is. */
+export const facesYou = (n: V3, c: V3) => (12 - c[0]) * n[0] + (12 - c[1]) * n[1] + (EYE - c[2]) * n[2] >= 0;
+
 /** Light on a unit normal for paper facing the viewer (`front`), -1 (dark) .. 1 (bright); 0 is the paper lying flat. */
 export function lightOn(n: V3, front: boolean): number {
   const s = front ? 1 : -1;

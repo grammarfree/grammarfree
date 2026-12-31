@@ -84,6 +84,8 @@ suite('clips', () => {
         // The checking routine blends one clip into the next, so its eyes can start and end anywhere on the field.
         const roams = ROUTINE.includes(name as never) && (channel === 'gx' || channel === 'gy');
         if (channel === 'pen' || channel === 'spark') expect([0, 1]).toContain(ends[1]);
+        // A looping plane goes right round: whole turns are upright again.
+        else if (channel === 'rot') expect(Math.abs(ends[1]! % 360), `${name}.${channel} ends at rest`).toBeCloseTo(0, 5);
         else if (!roams) expect(ends[1], `${name}.${channel} ends at rest`).toBeCloseTo(0, 5);
         // The intro is the one clip that starts away from rest: the note opens out of a fold.
         const unseen = (channel === 'ink' && written(0) === 0) || name === 'unfold' || roams;
@@ -278,7 +280,7 @@ suite('the buddy', () => {
       return m;
     };
     expect(settle('curious').fold.current).toBe('flat'); // Ideas: face on flat note, thought cloud does the talking
-    expect(settle('asleep').fold.current).toBe('half');
+    expect(settle('asleep').fold.current).toBe('tucked');
     expect(settle('error').fold.current).toBe('droop');
     const done = settle('done');
     expect(done.fold.current).toBe('plane');
@@ -348,7 +350,7 @@ suite('the buddy', () => {
     live.setMood('asleep');
     run(live, 0.1);
     live.setReduced(true);
-    expect(live.fold.current).toBe('half');
+    expect(live.fold.current).toBe('tucked');
     expect(live.fold.resting).toBe(true);
   });
 
@@ -411,7 +413,7 @@ suite('mood to pose', () => {
     expect(poseFor('clear')).toBe('flat');
     expect(poseFor('surprised')).toBe('flat');
     expect(poseFor('curious')).toBe('flat'); // Ideas: face on flat note, thought cloud does the talking
-    expect(poseFor('asleep')).toBe('half');
+    expect(poseFor('asleep')).toBe('tucked');
     expect(poseFor('error')).toBe('droop');
     expect(poseFor('checking')).toBe('grip');
     expect(poseFor('done', { since: 0 })).toBe('plane');

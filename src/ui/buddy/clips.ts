@@ -304,7 +304,7 @@ export const CLIPS = {
   },
   /** Nothing left to fix: a happy hop and a few sparkles. */
   cheer: {
-    dur: 1.5,
+    dur: 1.75,
     tracks: {
       y: [[0, 0, I], [0.1, 0.4, O], [0.3, -2.2, O], [0.5, 0, I], [0.6, 0.3, O], [0.8, -0.6, O], [0.95, 0, S], [1.5, 0]],
       sy: [[0, 0, S], [0.1, -0.1, O], [0.3, 0.1, S], [0.5, -0.1, O], [0.62, 0.03, S], [0.95, 0, S], [1.5, 0]],
