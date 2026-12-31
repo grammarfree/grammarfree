@@ -24,7 +24,7 @@ Click through the running site. Passing tests do not show that a page works.
 
 ### Extension
 
-1. `pnpm test:ext` is required for any content-script, UI, rewrite or underline change. It builds `.output/chrome-mv3-test`, serves the site on 127.0.0.1:4179, launches its own throwaway Chrome profile with the extension loaded (never your Chrome Default profile), waits for the service worker, opens `/try`, types a misspelling, waits for Harper underlines, and fails on any `pageerror`, uncaught exception or `console.error` from the extension, printing message and stack. No AI key needed.
+1. `pnpm test:ext` is required for any content-script, UI, rewrite or underline change. It builds `.output/chrome-mv3-test`, serves the site on 127.0.0.1:4179, launches its own throwaway Chrome profile with the extension loaded (never your Chrome Default profile), waits for the service worker, opens `/try`, types a misspelling, waits for Harper underlines, tries the harder kinds of field (`scripts/test-ext-fields.mjs`: a CKEditor stand-in, a frame that grows, a right-clicked search box, Spanish), checks with a stand-in AI server on this computer (`scripts/test-ext-ai.mjs`), and fails on any `pageerror`, uncaught exception or `console.error` from the extension, printing message and stack. No AI key needed.
 2. The browser must honour `--load-extension`. Branded Google Chrome 137+ does not, so the runner never uses it. It looks for `GF_EXT_CHROMIUM`, then Playwright's Chromium (`pnpm exec playwright-core install chromium`), then Chrome for Testing in `.cache/browsers`. Other knobs: `GF_EXT_SKIP_BUILD=1`, `GF_EXT_HEADED=1`, `GF_EXT_PORT`.
 3. `pnpm test:ext:selftest` runs the same runner against a fixture whose content script throws and expects failure. Run it after changing the runner.
 4. Do not say the extension was tested unless `pnpm test:ext` passed. If it cannot run (no suitable browser), say so.
@@ -70,7 +70,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 ## Conventions
 
 - The buddy is one engine. A change to its face or rig also updates `src/ui/buddy/icon.ts`, `.output/site/buddy.js` (`pnpm build:site`) and the still buddies in the site's HTML (`pnpm site:buddies` and build-time staging), which show before `buddy.js` loads.
-- The buddy's paper is paper. The face is printed on the flat note and on the folds that keep one (grip, half, droop); a fold with no face (the crane, the fan, every sculpture) never shows one, not even for a frame. The pad never fades: it squares up under the note and is taken away there. The sheet is recut from one model to another only while it lies flat, and that frame changes nothing on screen. `tests/buddy-product.test.ts` enforces these.
+- The buddy's paper is paper. The face is printed on the front of the note, and shows on the flat note and the folds that keep it (grip, tucked, droop); a fold with no face (the crane, the fan, every model of the lab's) is made from the note's back and never shows one, not even for a frame. The pad never fades: it squares up under the note and is taken away there. The sheet is recut from one model to another only while it lies flat or, as it turns over, at the instant it is edge-on, and that frame changes nothing on screen. `tests/buddy-product.test.ts` enforces these.
 - Check UI changes in Chrome with the unpacked build; passing tests do not show that a page works.
 - The product name is always lowercase: grammarfree.
 

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { redrawStillBuddies, stillBuddy } from '../src/ui/buddy/still';
+import { THOUGHT_DOODLES } from '../src/ui/buddy/face';
+import { ideaDoodleStyle, redrawStillBuddies, stillBuddy } from '../src/ui/buddy/still';
 
 const site = join(import.meta.dirname, '..', 'site');
 const pages = readdirSync(site, { recursive: true, encoding: 'utf8' }).filter((p) => p.endsWith('.html'));
@@ -20,7 +21,8 @@ describe('the site\'s still buddies', () => {
   });
 
   it('folds with the mood it holds still in', () => {
-    expect(stillBuddy('curious', 't')).toContain('color-mix(in srgb, var(--gf-sticky-ink) 50%, var(--gf-sticky))');
+    // Ideas come out of the note as little cut-outs of coloured paper.
+    expect(stillBuddy('curious', 't')).toContain(ideaDoodleStyle(THOUGHT_DOODLES.doodles[0]!.color));
     expect(stillBuddy('asleep', 't')).toContain('class="zz"');
   });
 

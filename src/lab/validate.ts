@@ -6,7 +6,7 @@
 import type { NamedEase, SculptDef, StepEase } from '../ui/buddy/sculpt';
 
 /** The curves a step can name; a four-number bezier `[x1, y1, x2, y2]` is any other. */
-export const STEP_EASES = ['settle', 'linear', 'in', 'out', 'inOut', 'pop'] as const satisfies readonly NamedEase[];
+export const STEP_EASES = ['crease', 'settle', 'linear', 'in', 'out', 'inOut', 'pop'] as const satisfies readonly NamedEase[];
 
 /** Throws unless `e` names a curve or is a bezier whose x handles stay in 0..1 (so time still runs forward). */
 export function checkEase(e: unknown): asserts e is StepEase {
@@ -15,10 +15,11 @@ export function checkEase(e: unknown): asserts e is StepEase {
   throw new Error(`sculpt: ease must be one of ${STEP_EASES.join(', ')} or [x1, y1, x2, y2] with x1 and x2 in 0..1`);
 }
 
-/** Throws on a step whose curve or bounce the engine cannot play. */
+/** Throws on a step whose curve, bounce or time the engine cannot play. */
 export function checkSculpt(def: SculptDef) {
   for (const s of def.steps) {
     if (s.ease !== undefined) checkEase(s.ease);
     if (s.bounce !== undefined && !(Number.isFinite(s.bounce) && s.bounce >= 0 && s.bounce <= 1)) throw new Error('sculpt: bounce must be between 0 and 1');
+    if (s.time !== undefined && !(Number.isFinite(s.time) && s.time > 0)) throw new Error('sculpt: time must be over 0');
   }
 }

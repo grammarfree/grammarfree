@@ -106,3 +106,104 @@ it('returns a structured rate limit for a dated Retry-After header', async () =>
   expect(error.retryAfterSec).toBeGreaterThanOrEqual(44);
   expect(error.retryAfterSec).toBeLessThanOrEqual(45);
 });
+
+describe('reply schema and settings a server may refuse', () => {
+  const schema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
+  const openai = (model: string) => createProvider({ kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', apiKey: 'k', model });
+  const claude = (model: string) => createProvider({ kind: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey: 'k', model });
+  const said = (content = 'hi', finish_reason = 'stop') => ({ choices: [{ finish_reason, message: { content } }] });
+  const bodies = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map(([, init]) => JSON.parse(init.body));
+  /** Refuses the optional settings the way strict servers do. */
+  const picky = (reply: unknown, status = 400) => {
+    const f = vi.fn(async (_url: string, init: { body: string }) => /response_format|output_config|temperature/.test(init.body)
+      ? new Response('unsupported', { status }) : new Response(JSON.stringify(reply)));
+    vi.stubGlobal('fetch', f);
+    return f;
+  };
+
+  it('asks OpenAI-compatible servers for the schema, and sends a temperature only where it is allowed', async () => {
+    const f = mockFetch(said());
+    await openai('gpt-5-mini').complete('s', 'u', { schema });
+    await openai('openai/gpt-6.1').complete('s', 'u');
+    await openai('llama-4').complete('s', 'u');
+    const [strict, routed, other] = bodies(f);
+    expect(strict.response_format).toEqual({ type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } });
+    expect(strict).not.toHaveProperty('temperature');
+    expect(routed).not.toHaveProperty('temperature');
+    expect(routed).not.toHaveProperty('response_format');
+    expect(other.temperature).toBe(0.2);
+  });
+
+  it('asks Claude for the schema and never sends a temperature', async () => {
+    const f = mockFetch({ content: [{ text: '{}' }], stop_reason: 'end_turn' });
+    await claude('claude-haiku-5-5').complete('s', 'u', { schema });
+    const [body] = bodies(f);
+    expect(body.output_config).toEqual({ format: { type: 'json_schema', schema } });
+    expect(body).not.toHaveProperty('temperature');
+  });
+
+  it.each([400, 422])('asks again without them after a %s, with the schema in words, and remembers', async (status) => {
+    const f = picky(said(), status);
+    const p = openai(`picky-${status}`);
+    expect(await p.complete('s', 'u', { schema })).toBe('hi');
+    expect(await p.complete('s', 'u', { schema })).toBe('hi');
+    expect(f).toHaveBeenCalledTimes(3);
+    for (const body of bodies(f).slice(1)) expect(body.messages[0].content).toContain(JSON.stringify(schema));
+    await openai(`other-${status}`).complete('s', 'u');
+    expect(f).toHaveBeenCalledTimes(5);
+  });
+
+  it('falls back for an older Claude model too', async () => {
+    const f = picky({ content: [{ text: 'ok' }], stop_reason: 'end_turn' });
+    expect(await claude('claude-older').complete('s', 'u', { schema })).toBe('ok');
+    expect(bodies(f)[1]).toMatchObject({ max_tokens: 4096 });
+  });
+
+  it('does not ask again after other errors, or remember a request that fails either way', async () => {
+    const f = vi.fn(async () => new Response('no', { status: 401 }));
+    vi.stubGlobal('fetch', f);
+    await expect(openai('gated').complete('s', 'u', { schema })).rejects.toMatchObject({ status: 401 });
+    expect(f).toHaveBeenCalledTimes(1);
+    f.mockImplementation(async () => new Response('too long', { status: 400 }));
+    await expect(openai('gated').complete('s', 'u', { schema })).rejects.toMatchObject({ status: 400 });
+    expect(f).toHaveBeenCalledTimes(3);
+    const back = mockFetch(said());
+    await openai('gated').complete('s', 'u', { schema });
+    expect(bodies(back)[0]).toHaveProperty('response_format');
+  });
+
+  it('refuses a reply that was cut off or declined', async () => {
+    mockFetch(said('half a rewr', 'length'));
+    await expect(openai('m').complete('s', 'u')).rejects.toThrow(/ran out of room/);
+    mockFetch({ choices: [{ finish_reason: 'stop', message: { content: null, refusal: 'No.' } }] });
+    await expect(openai('m').complete('s', 'u')).rejects.toThrow(/declined/);
+    mockFetch({ content: [{ text: 'half' }], stop_reason: 'max_tokens' });
+    await expect(claude('m').complete('s', 'u')).rejects.toThrow(/ran out of room/);
+    mockFetch({ content: [], stop_reason: 'refusal' });
+    await expect(claude('m').complete('s', 'u')).rejects.toThrow(/declined/);
+  });
+});
+
+describe('deadline', () => {
+  /** Chrome's model hangs and never looks at its signal. */
+  const hang = () => vi.stubGlobal('LanguageModel', { availability: () => new Promise(() => {}), create: () => new Promise(() => {}) });
+
+  it('gives up on a provider that never answers, and says which', async () => {
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    hang();
+    const reply = createProvider({ kind: 'chrome-ai' }).complete('s', 'u');
+    expect(timeout).toHaveBeenCalledWith(60_000);
+    deadline.abort(new DOMException('signal timed out', 'TimeoutError'));
+    await expect(reply).rejects.toThrow(/took too long to answer/);
+    timeout.mockRestore();
+  });
+
+  it('stops at once when the caller cancels, even if the provider ignores it', async () => {
+    hang();
+    const ctl = new AbortController();
+    const reply = createProvider({ kind: 'chrome-ai' }).complete('s', 'u', { signal: ctl.signal });
+    ctl.abort();
+    await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

@@ -475,3 +475,24 @@ it('assigns different revisions to successive accounts without email addresses',
   expect(a.account).toBe(b.account);
   expect(await providerRevision(a)).not.toBe(await providerRevision(b));
 });
+
+it('finishes a sign-in refresh when the request that needed it is cancelled', async () => {
+  const ctl = new AbortController();
+  const kv = signedIn({ expiresAt: NOW });
+  let answer!: () => void;
+  const f = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    answer = () => resolve(json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 }));
+  }));
+  const reply = complete('gpt-6.1-sol', 's', 'u', { signal: ctl.signal }, { kv, fetch: f, now: () => NOW });
+  await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
+  ctl.abort();
+  answer();
+  await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
+  expect((await loadState(kv)).tokens?.refreshToken).toBe('refresh-2');
+  expect(f).toHaveBeenCalledTimes(1);
+  // One cancelled before it begins starts no refresh at all.
+  const idle = vi.fn();
+  await expect(complete('gpt-6.1-sol', 's', 'u', { signal: ctl.signal }, { kv: signedIn({ expiresAt: NOW }), fetch: idle, now: () => NOW })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(idle).not.toHaveBeenCalled();
+});

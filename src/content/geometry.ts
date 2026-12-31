@@ -61,20 +61,21 @@ const PASSWORD_MANAGER_ATTRS = [
   'data-np-autofill-field-type',
 ];
 
-/** The checkable field for an event target, or null. With `force`, skips heuristic filters (right-click on demand). */
+/** The checkable field for an event target, or null. With `force`, or once forced, skips heuristic filters (right-click on demand). */
 export function fieldFor(target: EventTarget | null, opts?: { force?: boolean }): Field | null {
   if (!(target instanceof HTMLElement)) return null;
   let el: HTMLElement = target;
-  if (isTextControl(el) && (el.readOnly || el.disabled || (el instanceof HTMLInputElement && !INPUT_TYPES.has(el.type) && !(opts?.force && el.type === 'search')))) return null;
+  const force = opts?.force || forcedFields.has(el);
+  if (isTextControl(el) && (el.readOnly || el.disabled || (el instanceof HTMLInputElement && !INPUT_TYPES.has(el.type) && !(force && el.type === 'search')))) return null;
   const site = adapterFor()?.field?.(el);
-  if (site === null && !opts?.force) return null;
-  if (site) return opts?.force || checkable(site) ? site : null;
+  if (site === null && !force) return null;
+  if (site) return force || checkable(site) ? site : null;
   if (!isTextControl(el)) {
     if (!el.isContentEditable) return null;
     // The editing host is the outermost contenteditable ancestor.
     while (el.parentElement?.isContentEditable) el = el.parentElement;
   }
-  return opts?.force || checkable(el) ? el : null;
+  return force || checkable(el) ? el : null;
 }
 
 type AttrNode = { getAttribute(name: string): string | null; parentElement: AttrNode | null; tagName?: string };

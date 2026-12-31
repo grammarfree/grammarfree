@@ -5,7 +5,6 @@
 .gf-buddy .zz { stroke: var(--gf-graphite, var(--gf-sticky-ink)); stroke-width: 0.9; } /* drawn off the paper, on the page */
 .gf-buddy .ink { stroke-width: 0.6; }
 .gf-buddy .thought { fill: var(--gf-buddy-paper); stroke-width: 0.45; }
-.gf-buddy .spark { fill: var(--gf-sticky-back); }
 .gf-buddy .pencil-body, .gf-buddy .pencil-lead { fill: var(--gf-sticky-ink); }
 .gf-buddy .pencil-cap { fill: var(--gf-sticky-blush); }
 .gf-buddy .pencil-wood { fill: #f1d3a6; }

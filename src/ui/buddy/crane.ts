@@ -9,7 +9,7 @@
   fold itself are shared.
 */
 
-import type { SculptDef, SculptOp, SculptStep } from '../ui/buddy/sculpt';
+import type { SculptDef, SculptOp, SculptStep } from './sculpt';
 
 type V2 = readonly [number, number];
 
@@ -29,8 +29,8 @@ const HALF: Record<string, V2> = {
   N3: [1 - T / 2, 0.5],
   // Where the neck's reverse folds cut it, and the same cuts in the tucked kite edge.
   K2: [0.2912, 0.1206],
-  H2: [0.14, 0.058],
-  Hs1: [0.2, 0],
+  H2: [0.08, 0.0331],
+  Hs1: [0.1131, 0],
 };
 
 /** On the fold itself, shared by both halves. */
@@ -39,7 +39,7 @@ const SPINE: Record<string, V2> = {
   C: [1, 1],
   X1: [0.5 - 0.1464, 0.5 - 0.1464],
   X3: [0.5 + 0.1464, 0.5 + 0.1464],
-  H1: [0.1415, 0.1415],
+  H1: [0.08, 0.08],
 };
 
 function crane(): SculptDef {
@@ -109,7 +109,7 @@ function crane(): SculptDef {
     },
     {
       note: 'Reverse-fold the neck and the tail up',
-      view: { rx: -6, ry: 14, y: 1.2 },
+      view: { rx: -8, ry: -10, y: 1 },
       ops: [
         { set: ['H1', 'H2', "H2'", 'A', 'Hs1', "Hs1'"], axis: ['X1', 'K2'], angle: 180 },
         { set: ['C'], axis: ['X3', 'K4'], angle: 180 },
@@ -117,7 +117,7 @@ function crane(): SculptDef {
     },
     {
       note: 'Reverse-fold the head down',
-      view: { rx: -12, ry: 28, y: 2.2 },
+      view: { rx: -14, ry: -20, y: 1.6 },
       ops: [{ set: ['A'], axis: ['H1', 'H2'], angle: 180 }],
     },
     {
@@ -126,10 +126,10 @@ function crane(): SculptDef {
       note: 'Pull the wings down',
       pop: true,
       ops: [
-        { set: ['B'], axis: ['N1', 'N3'], angle: 50 },
-        { set: ["B'"], axis: ["N1'", "N3'"], angle: -50 },
+        { set: ['B'], axis: ['N1', 'N3'], angle: 75 },
+        { set: ["B'"], axis: ["N1'", "N3'"], angle: -75 },
       ],
-      view: { rx: -22, ry: 55, y: 5.6, s: 1.3 },
+      view: { rx: -32, ry: -45, y: 3, s: 1.3 },
     },
   ];
   // A crane's wing is a flap of two layers with the paper's front outside, so it shows the front from above and below.

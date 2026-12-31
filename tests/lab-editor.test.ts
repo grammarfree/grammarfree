@@ -31,7 +31,7 @@ describe('editor drafts', () => {
   });
 
   it('writes creases and sculptures as TypeScript', () => {
-    expect(toTypeScript('dogear', normalize(POSES.dogear))).toContain("{ from: [0.68, 1], to: [1, 0.68], toward: [1, 1], angle: 158 }");
+    expect(toTypeScript('dogear', normalize(POSES.dogear))).toContain("{ from: [0.68, 1], to: [1, 0.68], toward: [1, 1], angle: 158");
     const crane = toTypeScript('crane', normalize(POSES.crane));
     expect(crane).toContain('export const CRANE: SculptDef = {');
     expect(crane).toContain(`"B'": [`);

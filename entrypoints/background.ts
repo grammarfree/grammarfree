@@ -159,7 +159,7 @@ function startChatGptSignIn() {
 }
 
 const access = {
-  'get-content-settings': 'page', lint: 'page', check: 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
+  'get-content-settings': 'page', lint: 'page', check: 'page', 'cancel-check': 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
   compose: 'page', test: 'extension', 'chatgpt-status': 'extension', 'chatgpt-sign-in': 'extension',
   'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
   'add-word': 'page', 'turn-on-ai': 'page', 'site-style': 'page', 'quick-set': 'page', 'pause-site': 'page',
@@ -176,7 +176,7 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
   }
   switch (req.type) {
     case 'get-content-settings':
-    case 'lint': case 'check': case 'rewrite': case 'synonyms': case 'tone': case 'compose': case 'test':
+    case 'lint': case 'check': case 'cancel-check': case 'rewrite': case 'synonyms': case 'tone': case 'compose': case 'test':
       return handleWriting(req, sender);
     case 'chatgpt-status':
       return currentStatus();
@@ -281,9 +281,13 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
   }
 }
 
+/** One field in one page, across tabs and frames. */
+const fieldKey = (sender: chrome.runtime.MessageSender, fieldId: number | undefined) =>
+  fieldId === undefined ? undefined : JSON.stringify([sender.tab?.id, sender.documentId ?? sender.frameId, fieldId]);
+
 const lastLocalCheckBump = new Map<string, number>();
 
-async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
+async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'cancel-check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
   const s = await loadSettings();
   if (req.type === 'get-content-settings') return contentSettings(s, hostOf(sender.url ?? ''));
   if ((req.type === 'lint' || req.type === 'check') && switchedOff(s, sender)) return [];
@@ -291,7 +295,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
     case 'lint': {
       if (!s.localChecks) return [];
       const dict = new Set(s.dictionary.map((w) => w.toLowerCase()));
-      const field = req.fieldId === undefined ? undefined : JSON.stringify([sender.tab?.id, sender.documentId ?? sender.frameId, req.fieldId]);
+      const field = fieldKey(sender, req.fieldId);
       const out = await lintLocal(req.text, { dialect: s.dialect, dictionary: s.dictionary }, field, req.revision);
       const filtered = out.filter((x) => !(x.category === 'correctness' && dict.has(x.original.trim().toLowerCase())));
       if (req.text.trim().length >= 12) {
@@ -306,8 +310,12 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
     }
     case 'check': {
       if (!s.aiChecks) return [];
-      return engine.check(req.text, s, req.goals);
+      return engine.check(req.text, s, req.goals, { field: fieldKey(sender, req.fieldId) });
     }
+    // Read the settings first like a check does, so a cancel never overtakes the check it follows.
+    case 'cancel-check':
+      engine.cancel(fieldKey(sender, req.fieldId)!);
+      return null;
     case 'rewrite':
       return engine.rewrite(req.text, req.mode, s, {
         instruction: req.instruction,

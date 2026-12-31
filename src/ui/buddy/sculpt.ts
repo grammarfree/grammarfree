@@ -11,9 +11,9 @@
   Nothing here touches the DOM.
 */
 
-import { doubleArea, about, apply, euler, SHEET, EYE, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
+import { doubleArea, about, apply, compose, euler, SHEET, EYE, facesYou, lightOn, LAYER, landFlap, type V3, type ViewTurn } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
-import { clamp, ease, EASE, lerp, settle, type Ease } from './motion';
+import { clamp, crease, ease, EASE, lerp, settle, type Ease } from './motion';
 import { n2 as r2 } from './format';
 
 type V2 = readonly [number, number];
@@ -31,6 +31,8 @@ export interface SculptOp {
   angle: number;
   /** A flat fold lands on top of (or under) everything by default; this puts it just above or below the named panels instead, between layers. */
   land?: { above: readonly string[] } | { below: readonly string[] };
+  /** Each panel's layer once this is done (0 at the bottom), for a pile the rule above can't work out. The buddy lab's recipes write it. */
+  stack?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -41,6 +43,12 @@ export interface SculptOp {
 export interface SculptShape {
   to: Readonly<Record<string, readonly [number, number, number]>>;
   arc?: number;
+  /** Places on the way, evenly spaced in time, for paper that turns as it goes: a straight slide would shrink it. */
+  via?: readonly Readonly<Record<string, readonly [number, number, number]>>[];
+  /** The pile comes apart as it opens: its layers lie as they did after this many steps, no longer one stack. */
+  loosen?: number;
+  /** Each panel's layer once this is done, as in `SculptOp`. */
+  stack?: Readonly<Record<string, number>>;
   /**
    * Vertices carried by the paper they lie on while it is shaped: each keeps its place relative to a crease (the first
    * two names) and the side of it the other names are on, so a flap folded flat stays flat on its panel as that panel tilts.
@@ -54,16 +62,18 @@ export interface SculptStep {
   ops: readonly (SculptOp | SculptShape)[];
   /** The step settles with a little overshoot (loose paper opening, not a crisp crease). Same as `ease: 'pop'`. */
   pop?: boolean;
-  /** The curve each hinge of the step follows: a preset, or a CSS-style cubic-bezier. Default `'settle'`, the damped bounce. */
+  /** The curve each hinge of the step follows: a preset, or a CSS-style cubic-bezier. Default `'crease'`: a flap laid flat lands crisply, paper left standing settles. */
   ease?: StepEase;
-  /** With the default `'settle'` curve: 0 for none to 1 for the liveliest bounce. Unset, it follows the kind of fold. */
+  /** With the `'settle'` curve, which it asks for: 0 for none to 1 for the liveliest bounce. */
   bounce?: number;
+  /** How long the step plays, in folds of the model's pace. Default 1: a quick pleat takes less, a big opening more. */
+  time?: number;
   /** How the whole shape is turned to face you once the step is done. */
   view?: Partial<ViewTurn>;
 }
 
 /** A curve a step can name; a four-number bezier `[x1, y1, x2, y2]` is any other. The lab checks drafts (src/lab/validate.ts). */
-export type NamedEase = 'settle' | 'linear' | 'in' | 'out' | 'inOut' | 'pop';
+export type NamedEase = 'crease' | 'settle' | 'linear' | 'in' | 'out' | 'inOut' | 'pop';
 export type StepEase = NamedEase | Ease;
 
 export interface SculptDef {
@@ -77,8 +87,6 @@ export interface SculptDef {
    */
   doubled?: readonly string[];
   steps: readonly SculptStep[];
-  /** Crease memory sampled at build time (`pnpm buddy:crane-memory`), so a shipped model need not work it out on load. */
-  memory?: CreaseMemory;
 }
 
 /** A turn about a crease (`a`, `b`), or, with `to`, a slide of each vertex in `set` to its own place. */
@@ -88,8 +96,13 @@ interface BuiltOp {
   b: number;
   angle: number;
   land?: SculptOp['land'];
+  stack?: SculptOp['stack'];
+  /** A flap folded flat turns about its crease where the crease lies in the pile: how high that is, and which way up each panel starts (0 for one it doesn't carry). */
+  pivot?: { height: number; side: number[] };
   to?: V3[];
   arc?: number;
+  via?: V3[][];
+  loosen?: number;
   /** With `to`: vertices carried along, each with the crease (`a`, `b`) and the vertices on the side it rides (`side`). */
   ride?: { v: number; a: number; b: number; side: number[] }[];
 }
@@ -133,13 +146,15 @@ export interface BuiltSculpt {
   ops: BuiltOp[][];
   pop: boolean[];
   /** Per step, the curve its hinges follow (see `stepCurve`). */
-  curves: ((t: number, fallback?: number) => number)[];
+  curves: StepCurve[];
   /** The view after each step; entry 0 is the flat sheet's. */
   views: ViewTurn[];
   /** Per number of completed steps, each panel's lift along its normal so stacked layers draw in order. */
   lift: number[][];
   /** Per step and op, the lifts once that op is done (the lifts between two steps are `lift`). */
   liftOps: number[][][];
+  /** The share of its lift a panel is drawn with: a model of many layers is made of thinner paper, so a leg twelve layers deep is still narrow from the side. */
+  thin: number;
   /** Per step, the beats its ops play in, in order. Shape ops play over the whole step. */
   beats: SculptBeat[][];
   /** Per step, how many folds long it plays: a step of several beats takes longer than one hinge. */
@@ -159,6 +174,9 @@ const norm = (v: V3): V3 => {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
+
+/** 1 for a normal on the pile's upper side, -1 for one below. Paper stood on edge (a box's wall) leans a hair, so the two faces of one wall never take the same side. */
+export const upright = (n: V3) => (n[2] + 1e-4 * n[1] + 1e-5 * n[0] >= 0 ? 1 : -1);
 
 /** A panel's normal by Newell's method: right for any polygon, flat or not. */
 function normal(pts: readonly V3[]): V3 {
@@ -190,10 +208,14 @@ function turn(pos: V3[], ops: readonly BuiltOp[], ts: readonly number[]) {
         return frame.map((axis) => dot3(d, axis));
       });
       for (const [k, i] of op.set.entries()) {
-        const a = start[k]!;
-        const b = op.to[k]!;
-        const bulge = (op.arc ?? 0) * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * Math.sin(Math.PI * t);
-        pos[i] = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t) + bulge];
+        const via = op.via ?? [];
+        // Which stretch of the way it is on; past the end it carries on along the last one.
+        const leg = Math.min(via.length, Math.floor(t * (via.length + 1)));
+        const u = t * (via.length + 1) - leg;
+        const a = leg ? via[leg - 1]![k]! : start[k]!;
+        const b = leg < via.length ? via[leg]![k]! : op.to[k]!;
+        const bulge = op.arc ? op.arc * Math.hypot(...sub3(op.to[k]!, start[k]!)) * Math.sin(Math.PI * t) : 0;
+        pos[i] = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u) + bulge];
       }
       for (const [k, r] of (op.ride ?? []).entries()) {
         const o = pos[r.a]!;
@@ -237,24 +259,18 @@ export function creaseOfBend(degrees: number, most: number = SHARP): number {
 /** The bend (degrees) between two panels whose unit normals are `n` and `m`. */
 const bendBetween = (n: V3, m: V3) => (Math.acos(clamp(n[0] * m[0] + n[1] * m[1] + n[2] * m[2], -1, 1)) * 180) / Math.PI;
 
-/**
- * How a hinge settles: a popping step overshoots on its own bezier; any other flap eases in, swings a little past
- * its end and comes back, like a sheet landing. A half turn (a flap folded flat over the stack) bounces least, so it
- * never swings through the layers beneath it. Every curve starts at 0 and ends at exactly 1.
- */
+/** How loosely paper left standing settles: it swings a little past its end and comes back. */
 const BOUNCE = 0.75;
-/** How far the shape is swayed, from -1 to 1, a step `u` of the way through: nothing at either end. */
-export const swayOf = (u: number) => Math.sin(Math.PI * u) * Math.sin(Math.PI * 3 * u) * (1 - u);
-/** Degrees the whole shape sways about z and y mid-fold. */
-const SWAY = { rz: 2.4, ry: 1.6 };
-const FLAT_BOUNCE = 0.5;
-/** The bezier behind a named curve (settle is a spring, so it has none). */
-export const EASE_CURVES: Record<Exclude<NamedEase, 'settle' | 'linear'>, Ease> = { in: EASE.in, out: EASE.out, inOut: EASE.smooth, pop: EASE.fold };
+/** The bezier behind a named curve (a crease is pressed and settle is a spring, so they have none). */
+export const EASE_CURVES: Record<Exclude<NamedEase, 'crease' | 'settle' | 'linear'>, Ease> = { in: EASE.in, out: EASE.out, inOut: EASE.smooth, pop: EASE.fold };
 
-/** How a step's hinges progress: `t` in 0..1 to eased progress, 0 at the start and exactly 1 at the end. */
-export function stepCurve(e: StepEase | undefined, pop: boolean, bounce?: number): (t: number, fallback?: number) => number {
-  const kind = e ?? (pop ? 'pop' : 'settle');
-  if (kind === 'settle') return (t, fallback = BOUNCE) => settle(t, bounce ?? fallback);
+/** `t` in 0..1 to eased progress, 0 at the start and exactly 1 at the end; `flat` for a flap that lands on the paper. */
+type StepCurve = (t: number, flat?: boolean) => number;
+/** How a step's hinges progress. */
+export function stepCurve(e: StepEase | undefined, pop: boolean, bounce?: number): StepCurve {
+  const kind = e ?? (pop ? 'pop' : bounce === undefined ? 'crease' : 'settle');
+  if (kind === 'crease') return (t, flat = true) => (flat ? crease(t) : settle(t, BOUNCE));
+  if (kind === 'settle') return (t) => settle(t, bounce ?? BOUNCE);
   if (kind === 'linear') return (t) => clamp(t, 0, 1);
   const curve = typeof kind === 'string' ? EASE_CURVES[kind] : kind;
   return (t) => ease(curve, t);
@@ -265,7 +281,6 @@ export function stepCurve(e: StepEase | undefined, pop: boolean, bounce?: number
  * 1 the flap rebounds off the stack instead (opens again by as much as it overshot).
  */
 const lands = (op: BuiltOp) => !op.to && Math.abs(op.angle) >= 150;
-const bounceOf = (op: BuiltOp) => (op.to ? 0.45 : Math.abs(Math.abs(op.angle) - 180) < 0.5 ? FLAT_BOUNCE : BOUNCE);
 
 /**
  * The beats of a step, as a hand would fold it: each crease in turn, with the ops that fold the same crease
@@ -277,6 +292,8 @@ function planBeats(ops: readonly BuiltOp[], pos: readonly V3[]): { beats: Sculpt
   const stable = (j: number) => ops.every((o, i) => i === j || !(o.set.includes(ops[j]!.a) || o.set.includes(ops[j]!.b)));
   const same = (i: number, j: number) => {
     const [p, q] = [ops[i]!, ops[j]!];
+    // A flap folded and opened again turns about one crease twice, one after the other.
+    if (p.set.some((v) => q.set.includes(v))) return false;
     return Math.abs(Math.abs(p.angle) - Math.abs(q.angle)) < 0.5 && stable(i) && stable(j) && ((near(p.a, q.a) && near(p.b, q.b)) || (near(p.a, q.b) && near(p.b, q.a)));
   };
   const hinges: number[][] = [];
@@ -292,7 +309,8 @@ function planBeats(ops: readonly BuiltOp[], pos: readonly V3[]): { beats: Sculpt
   const n = hinges.length;
   const w = 1 / (1 + Math.max(0, n - 1) * (1 - OVERLAP));
   const beats: SculptBeat[] = hinges.map((g, i) => ({ ops: g, from: i * w * (1 - OVERLAP), to: i * w * (1 - OVERLAP) + w }));
-  if (shapes.length) beats.push({ ops: shapes, from: 0, to: 1 });
+  // A step with nothing to fold (the model is turned over) still takes its time.
+  if (shapes.length || !n) beats.push({ ops: shapes, from: 0, to: 1 });
   // Each hinge of a longer step takes a little less than a lone fold does.
   return { beats, span: n > 1 ? HINGE / w : 1 };
 }
@@ -322,7 +340,13 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
     st.ops.map((op): BuiltOp => {
       if ('to' in op) {
         const keys = Object.keys(op.to);
-        return { set: keys.map(at), a: 0, b: 0, angle: 0, to: keys.map((k) => [SHEET.x + SHEET.size * (op.to[k]![0] + 0.5), SHEET.y + SHEET.size * (0.5 - op.to[k]![1]), SHEET.size * op.to[k]![2]] as V3), arc: op.arc, ride: Object.entries(op.ride ?? {}).map(([v, on]) => {
+        const placed = (places: SculptShape['to']) =>
+          keys.map((k): V3 => {
+            const p = places[k];
+            if (!p) throw new Error(`sculpt: ${k} is missing from a place on the way`);
+            return [SHEET.x + SHEET.size * (p[0] + 0.5), SHEET.y + SHEET.size * (0.5 - p[1]), SHEET.size * p[2]];
+          });
+        return { set: keys.map(at), a: 0, b: 0, angle: 0, to: placed(op.to), arc: op.arc, via: op.via?.map(placed), loosen: op.loosen, stack: op.stack, ride: Object.entries(op.ride ?? {}).map(([v, on]) => {
           if (on.length < 3) throw new Error(`sculpt: ${v} rides a crease (two vertices) and at least one vertex beside it`);
           return { v: at(v), a: at(on[0]!), b: at(on[1]!), side: on.slice(2).map(at) };
         }) };
@@ -333,7 +357,7 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
         typeof op.set === 'function'
           ? names.flatMap((n, i) => (i !== a && i !== b && (op.set as (u: number, v: number) => boolean)(...def.verts[n]!) ? [i] : []))
           : op.set.map(at).filter((i) => i !== a && i !== b);
-      return { set, a, b, angle: op.angle, land: op.land };
+      return { set, a, b, angle: op.angle, land: op.land, stack: op.stack };
     }),
   );
 
@@ -356,25 +380,37 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
   // Stack the layers: replay the flat steps, each flap landing on top of (or under) everything.
   const rank = panels.map(() => 0);
   const pos = flat.map((p) => [...p] as V3);
+  let deepest = 0;
   const snapshot = () =>
     panels.map((loop, i) => {
       const n = normal(loop.map((v) => pos[v]!));
-      return rank[i]! * LAYER * (n[2] >= 0 ? 1 : -1);
+      deepest = Math.max(deepest, Math.abs(rank[i]!));
+      return rank[i]! * LAYER * upright(n);
     });
   const lift: number[][] = [snapshot()];
+  const ranks = [[...rank]];
   const liftOps: number[][][] = [];
   const beats: SculptBeat[][] = [];
   const span: number[] = [];
   const panelAt = new Map(panelNames.map((n, i) => [n, i]));
   const gap = 0.3;
+  const restack = (op: BuiltOp) => {
+    for (const [n, layer] of Object.entries(op.stack ?? {})) {
+      const i = panelAt.get(n);
+      if (i === undefined) throw new Error(`sculpt: no panel ${n}`);
+      rank[i] = layer;
+    }
+  };
   for (const [k, stepOps] of ops.entries()) {
     const plan = planBeats(stepOps, pos);
     beats.push(plan.beats);
-    span.push(plan.span);
+    span.push(plan.span * (def.steps[k]!.time ?? 1));
     const after: number[][] = [];
     for (const [j, op] of stepOps.entries()) {
       if (op.to) {
         turn(pos, [op], [1]);
+        if (op.loosen !== undefined) for (const [i, was] of (ranks[op.loosen] ?? []).entries()) rank[i] = was;
+        restack(op);
         after.push(snapshot());
         continue;
       }
@@ -403,6 +439,11 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
       }
       if (Math.abs(Math.abs(op.angle) - 180) < 0.5) {
         const mover = carried.flatMap((c, i) => (c ? [i] : []));
+        const lean = panels.map((loop) => normal(loop.map((v) => pos[v]!)));
+        const held = mover.flatMap((i) => edges[i]!.flatMap((edge, e) => (edge.other >= 0 && !carried[edge.other] && onLine(panels[i]![e]!) && onLine(panels[i]![(e + 1) % panels[i]!.length]!) ? [edge.other] : [])));
+        if (held.length && [...mover, ...held].every((i) => Math.abs(lean[i]![2]) > 0.9999)) {
+          op.pivot = { height: (held.reduce((sum, i) => sum + rank[i]!, 0) / held.length) * LAYER, side: panels.map((_, i) => (carried[i] ? upright(lean[i]!) : 0)) };
+        }
         if (mover.length) {
           const mine = mover.map((i) => rank[i]!);
           const [mlo, mhi] = [Math.min(...mine), Math.max(...mine)];
@@ -414,11 +455,13 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
           else landFlap(rank, mover, op.angle);
         }
       }
+      restack(op);
       turn(pos, [op], [1]);
       after.push(snapshot());
     }
     liftOps.push(after);
     lift.push(after[after.length - 1] ?? lift[k]!);
+    ranks.push([...rank]);
   }
 
   let view = FLAT_VIEW;
@@ -435,13 +478,13 @@ export function buildSculpt(def: SculptDef): BuiltSculpt {
     views,
     lift,
     liftOps,
+    thin: Math.min(1, DEEPEST / Math.max(1, deepest)),
     beats,
     span,
     edges,
     notes: def.steps.map((s) => s.note),
     paths: panels.map((loop) => loop.map((v, i) => `${i ? 'L' : 'M'}${r2(flat[v]![0])} ${r2(flat[v]![1])}`).join('') + 'Z'),
   };
-  if (def.memory) memories.set(built, def.memory);
   cache.set(def, built);
   return built;
 }
@@ -457,8 +500,9 @@ export function fractions(b: BuiltSculpt, progress: readonly number[]): number[]
     for (const beat of b.beats[k]!) {
       const u = clamp((p - beat.from) / (beat.to - beat.from), 0, 1);
       for (const j of beat.ops) {
-        const f = b.curves[k]!(u, bounceOf(ops[j]!));
-        out[j] = f > 1 && lands(ops[j]!) ? 2 - f : f;
+        const flat = lands(ops[j]!);
+        const f = b.curves[k]!(u, flat);
+        out[j] = f > 1 && flat ? 2 - f : f;
       }
     }
     return out;
@@ -475,12 +519,19 @@ export function positions(b: BuiltSculpt, progress: readonly number[], frac = fr
   return pos;
 }
 
+/** How many layers of full thickness a model holds: with more than these, every layer is drawn thinner. */
+const DEEPEST = 12;
 /** The part of a flat fold, either side of edge-on, over which its layers move to their new places in the stack. */
 const EDGE_ON = [0.44, 0.56] as const;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Each panel's lift: a layer moves to its place as the fold that carries it goes, not all at once. */
-function liftsAt(b: BuiltSculpt, progress: readonly number[], frac: readonly number[][]): number[] {
+/**
+ * Each panel's lift: a layer moves to its place as the fold that carries it goes, not all at once. `up` is along the
+ * panel's own normal and `raise` straight up from the table. A flap high in the pile turns about its crease, which is up
+ * there too: with the whole of its lift along its normal, a flap ten layers up slid sideways off its crease as it stood.
+ */
+function liftsAt(b: BuiltSculpt, progress: readonly number[], frac: readonly number[][]): { up: number[]; raise: number[] } {
+  const raise = b.panels.map(() => 0);
   let cur = b.lift[0]!;
   for (let k = 0; k < b.ops.length; k++) {
     const p = progress[k] ?? 0;
@@ -496,11 +547,19 @@ function liftsAt(b: BuiltSculpt, progress: readonly number[], frac: readonly num
       // layers that swing over together never swap on the way up, and none swaps as it settles.
       const f = lands(b.ops[k]![j]!) ? smooth(clamp((frac[k]![j]! - EDGE_ON[0]) / (EDGE_ON[1] - EDGE_ON[0]), 0, 1)) : clamp(frac[k]![j]!, 0, 1);
       for (let i = 0; i < next.length; i++) next[i]! += (after[i]! - before[i]!) * f;
+      const pivot = b.ops[k]![j]!.pivot;
+      if (pivot && frac[k]![j]! > 0 && frac[k]![j]! < 1) {
+        for (const [i, side] of pivot.side.entries()) {
+          if (!side) continue;
+          raise[i]! += pivot.height;
+          next[i]! -= pivot.height * side * (1 - 2 * f);
+        }
+      }
       before = after;
     }
     cur = next;
   }
-  return cur;
+  return { up: cur, raise };
 }
 
 /** One panel as drawn. */
@@ -531,7 +590,7 @@ export interface SculptPiece {
 
 /** Samples of each step kept for crease memory. */
 const MEMORY = 24;
-export interface CreaseMemory {
+interface CreaseMemory {
   /** Sample curves shared by edges that bend together. */
   curves: number[][];
   /** Index of the curve for each step, panel and edge. */
@@ -607,16 +666,15 @@ export function viewAt(b: BuiltSculpt, progress: readonly number[]): ViewTurn {
   let k = 0;
   while (k < b.ops.length && (progress[k] ?? 0) >= 1 - 1e-6) k++;
   const u = k < b.ops.length ? clamp(progress[k] ?? 0, 0, 1) : 0;
-  // The whole shape leans and rights itself as it turns: a sway that is zero at both ends of the step.
-  const t = k < b.ops.length ? b.curves[k]!(u, 0.35) : 0;
-  const sway = swayOf(u);
+  // It turns with the folds of the step, a share for each, so it never drifts on its own.
+  const beats = b.beats[k] ?? [];
+  const t = beats.reduce((sum, beat) => sum + b.curves[k]!(clamp((u - beat.from) / (beat.to - beat.from), 0, 1)) / beats.length, 0);
   const from = b.views[k]!;
   const to = b.views[Math.min(k + 1, b.views.length - 1)]!;
   return {
     rx: lerp(from.rx, to.rx, t),
-    // The first fold stays face-on: a tilt there would pull layers apart.
-    ry: lerp(from.ry, to.ry, t) + (k > 0 ? sway * SWAY.ry : 0),
-    rz: lerp(from.rz, to.rz, t) + sway * SWAY.rz,
+    ry: lerp(from.ry, to.ry, t),
+    rz: lerp(from.rz, to.rz, t),
     pre: lerp(from.pre ?? 0, to.pre ?? 0, t),
     x: lerp(from.x, to.x, t),
     y: lerp(from.y, to.y, t),
@@ -625,12 +683,21 @@ export function viewAt(b: BuiltSculpt, progress: readonly number[]): ViewTurn {
   };
 }
 
-/** Every panel with its steps applied, back to front. */
-export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth = true): SculptPiece[] {
+/** Where the eye sees a point. */
+const seen = ([x, y, z]: V3): V2 => {
+  const k = EYE / (EYE - z);
+  return [12 + (x - 12) * k, 12 + (y - 12) * k];
+};
+
+/** Every panel with its steps applied, back to front. `flap` opens the last step further, or less, once it is folded. */
+export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth = true, turned = 0, flap = 0): SculptPiece[] {
   const frac = fractions(b, progress);
+  // A model that beats its wings moves its last fold on (or back) by a share of itself.
+  if (flap) frac.push(frac.pop()!.map((f) => f * (1 + flap)));
   const pos = positions(b, progress, frac);
   const lifts = liftsAt(b, progress, frac);
-  const view = euler(viewAt(b, progress), 12, 12);
+  const stood = euler(viewAt(b, progress), 12, 12);
+  const view = turned ? compose(about([12, 12, 0], [12, 13, 0], turned), stood) : stood;
   const normals = b.panels.map((loop) => normal(loop.map((v) => pos[v]!)));
   const creases = creasesAt(b, progress);
   const ink = Math.max(0, ...b.edges.flatMap((row, i) => row.map((edge, e) => (edge.other < 0 ? 0 : creases[i]![e]!))));
@@ -639,32 +706,34 @@ export function renderSculpt(b: BuiltSculpt, progress: readonly number[], depth 
     // Lift the layers apart along the panel's own normal, then turn the lot to face you.
     const raw = loop.map((v) => pos[v]!);
     const n0 = normals[i]!;
-    const up = lifts[i]!;
-    const lifted = raw.map((p) => [p[0] + n0[0] * up, p[1] + n0[1] * up, p[2] + n0[2] * up] as V3);
-    const placed = lifted.map((p) => apply(view, ...p));
+    const lifted = (share: number) => {
+      const by = lifts.up[i]! * share;
+      return raw.map((p) => apply(view, p[0] + n0[0] * by, p[1] + n0[1] * by, p[2] + n0[2] * by + lifts.raise[i]! * share));
+    };
+    // The full lift says what lies over what; what is drawn may be thinner.
+    const placed = lifted(1);
+    const drawn = b.thin < 1 ? lifted(b.thin) : placed;
     const n = normal(placed);
     const c: V3 = [0, 0, 0];
     for (const p of placed) for (let k = 0; k < 3; k++) c[k]! += p[k]! / placed.length;
+    const facing = facesYou(n, c);
     const piece: SculptPiece = {
       panel: i,
       seams: creases[i]!,
       ink,
       bridges: [],
-      points: placed.map(([x, y, z]) => {
-        const k = EYE / (EYE - z);
-        return [12 + (x - 12) * k, 12 + (y - 12) * k] as V2;
-      }),
-      front: n[2] >= 0 || b.doubled[i]!,
-      light: lightOn(n, n[2] >= 0),
+      points: drawn.map(seen),
+      front: facing || b.doubled[i]!,
+      light: lightOn(n, facing),
       z: c[2],
       shade: { wide: [], lit: 0 },
       ridges: [],
     };
-    return { piece, n, c, placed };
+    return { piece, n, c, placed, screen: drawn === placed ? piece.points : placed.map(seen) };
   });
 
-  const sheets = info.map((x) => ({ pts: x.placed, n: x.n, screen: x.piece.points, c: x.c }));
-  const order = paintOrder(sheets);
+  const sheets = info.map((x) => ({ pts: x.placed, n: x.n, screen: x.piece.points, c: x.c, seams: x.piece.seams }));
+  const order = paintOrder(sheets.map((x, i) => ({ ...x, screen: info[i]!.screen })));
   bridge(b, info.map((x) => x.piece), new Map(order.map((panel, at) => [panel, at])));
   if (!depth) return order.map(i => info[i]!.piece);
   const shades = shadesOf(sheets, order);

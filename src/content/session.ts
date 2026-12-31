@@ -5,6 +5,7 @@ import { CATEGORIES } from '../core/types';
 import { fieldFor, readField, type Field } from './geometry';
 import { HistoryField, rebaseEntries } from './history';
 import { countWords } from './insights';
+import { foreignParagraphs } from './language';
 import { isRateLimited } from './mood';
 import { store } from './store';
 import { mergeSuggestions, rebase, type TextModel } from './text';
@@ -44,6 +45,8 @@ export class FieldSession {
   model: TextModel | null = null;
   suggestions: Suggestion[] = [];
   linting = false;
+  /** Most of the text is in another language, so on-device checks have nothing to say about it. */
+  foreign = false;
   ai: AiStatus = { state: 'idle' };
 
   private local: Suggestion[] = [];
@@ -113,6 +116,9 @@ export class FieldSession {
     clearTimeout(this.timers.local);
     clearTimeout(this.timers.ai);
     this.timers = {};
+    if (this.ai.state !== 'checking') return;
+    this.invalidate('ai');
+    this.ai = { state: 'idle' };
   }
 
   /**
@@ -146,13 +152,13 @@ export class FieldSession {
   }
 
   /**
-   * Nothing can check this field right now: on-device checks are off and the AI is
-   * off, not connected or rate-limited, or every kind is hidden on this page.
+   * Nothing can check this field right now: on-device checks are off (or can't read
+   * its language) and the AI is off, not connected or rate-limited, or every kind is hidden on this page.
    */
   get paused() {
     if (CATEGORIES.every((c) => store.hiddenKinds.has(c))) return true;
     const s = store.settings;
-    if (s.localChecks) return false;
+    if (s.localChecks && !this.foreign) return false;
     // From the settings, not this.ai, which stays 'idle' until the first AI pass.
     if (!s.aiChecks || !isConfigured(s)) return true;
     const ai = this.ai;
@@ -177,8 +183,9 @@ export class FieldSession {
     }, now ? 0 : aiDelay);
   }
 
-  /** Make any result still in flight arrive as stale, so it is ignored. */
+  /** Make any result still in flight arrive as stale, so it is ignored, and stop paying for an AI one. */
   private invalidate(kind: 'local' | 'ai') {
+    if (kind === 'ai' && this.applied.ai < this.seq.ai) void send({ type: 'cancel-check', fieldId: this.id });
     this.applied[kind] = ++this.seq[kind];
   }
 
@@ -186,6 +193,7 @@ export class FieldSession {
     if (!store.settings.localChecks || !this.text.trim() || fieldFor(this.el) !== this.el) {
       this.invalidate('local');
       this.linting = false;
+      this.foreign = false;
       this.local = [];
       this.remerge();
       return;
@@ -195,13 +203,16 @@ export class FieldSession {
     this.linting = true;
     store.update();
     const res = await send({ type: 'lint', text, fieldId: this.id, revision: seq });
+    const foreign = res.ok ? await foreignParagraphs(text, res.data) : null;
     if (this.disposed || seq < this.applied.local) return;
     this.applied.local = seq;
     if (seq === this.seq.local) this.linting = false;
-    if (res.ok) {
+    if (res.ok && foreign) {
       const helpers = store.settings.writingHelpers ?? { factCheck: true, aiTells: true };
       const tells = helpers.aiTells ? detectAiTells(text, isConfigured(store.settings) && store.settings.aiChecks) : [];
-      this.local = rebase([...res.data, ...tells], text, this.text);
+      const english = [...res.data, ...tells].filter((x) => !foreign.spans.some((p) => x.start >= p.start && x.end <= p.end));
+      this.foreign = foreign.most && !english.length;
+      this.local = rebase(english, text, this.text);
     }
     this.remerge();
   }
@@ -227,7 +238,7 @@ export class FieldSession {
     const seq = ++this.seq.ai;
     this.ai = { state: 'checking' };
     store.update();
-    const res = await send({ type: 'check', text, goals: store.goals() });
+    const res = await send({ type: 'check', text, goals: store.goals(), fieldId: this.id });
     if (this.disposed || seq < this.applied.ai || identity !== aiInputs()) return;
     this.applied.ai = seq;
     if (res.ok) {
@@ -248,7 +259,6 @@ export class FieldSession {
 
   dispose() {
     this.disposed = true;
-    clearTimeout(this.timers.local);
-    clearTimeout(this.timers.ai);
+    this.pause();
   }
 }

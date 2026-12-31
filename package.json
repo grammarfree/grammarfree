@@ -23,7 +23,6 @@
     "typecheck": "tsc --noEmit",
     "icons": "jiti scripts/icons.ts",
     "site:buddies": "jiti scripts/site-buddies.ts",
-    "buddy:crane-memory": "jiti scripts/crane-memory.ts",
     "buddy:measure": "jiti scripts/buddy-measure.ts",
     "buddy:sweep": "jiti scripts/buddy-sweep.ts",
     "test": "vitest run",

@@ -157,7 +157,7 @@ async function reloadSettings() {
 
 function syncSpellcheckSuppression(el: Field) {
   const s = store.settings;
-  const active = siteOn(s) && s.suppressNativeSpellcheck && (s.localChecks || (s.aiChecks && isConfigured(s)));
+  const active = siteOn(s) && s.suppressNativeSpellcheck && ((s.localChecks && !store.session?.foreign) || (s.aiChecks && isConfigured(s)));
   suppressSpellcheck(el, active);
 }
 
@@ -177,6 +177,9 @@ function start() {
   document.addEventListener('selectionchange', onSelectionChange, capture);
   window.addEventListener('blur', onWindowBlur, { signal });
   document.addEventListener('visibilitychange', onVisibilityChange, { signal });
+  // Leaving the page stops its check; coming back to it with the Back button starts one again.
+  window.addEventListener('pagehide', () => store.session?.pause(), { signal });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) store.session?.resume(); }, { signal });
   const field = fieldFor(deepActiveElement());
   if (field) activate(field);
 }
@@ -247,7 +250,10 @@ function activate(el: Field) {
     sessions.set(el, (session = new FieldSession(el)));
     const made = session;
     made.onMarks = () => {
-      if (store.session === made) caretCard.marksChanged();
+      if (store.session !== made) return;
+      // Chrome's own spellcheck comes back for a language only it can read.
+      syncSpellcheckSuppression(el);
+      caretCard.marksChanged();
     };
   }
   store.session = session;

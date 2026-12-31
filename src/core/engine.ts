@@ -1,5 +1,6 @@
 import { isProviderConfigured, providerRevision } from './storage';
 import { createProvider, mayContact, notAllowed, ProviderError, PROVIDERS } from './providers';
+import { abortable } from './providers/transport';
 import {
   CHECK_SCHEMA, SYNONYM_SCHEMA, TONE_PROMPT, TONE_SCHEMA,
   checkSystemPrompt, checkUserPrompt, cleanRewrite, composePrompt, invalidReply, extractJson, hashId, parseCheck, rewritePrompt,
@@ -45,6 +46,13 @@ export function dictionaryIn(text: string, dictionary: string[]): string[] {
 /** Suggestions for one paragraph, with offsets relative to that paragraph. */
 type Cached = Omit<Suggestion, 'id'>[];
 
+/** A request under way. Checks that need any of its paragraphs share it; it is cancelled once none does. */
+interface Job {
+  results: Promise<Map<string, Cached>>;
+  ctl: AbortController;
+  wanted: number;
+}
+
 const MAX_BATCH_CHARS = 8000;
 
 /**
@@ -65,8 +73,9 @@ export class RateLimiter {
     return Math.max(pause, 60_000 - (t - this.stamps[0]!));
   }
 
-  async admit() {
+  async admit(signal?: AbortSignal) {
     for (;;) {
+      signal?.throwIfAborted();
       const wait = this.delay();
       if (!wait) {
         if (Number.isFinite(this.perMinute)) this.take();
@@ -85,7 +94,10 @@ export class RateLimiter {
 
 export class Engine {
   private cache = new Map<string, Cached>();
-  private inflight = new Map<string, Promise<Cached[]>>();
+  /** Requests under way, by each paragraph they carry. */
+  private inflight = new Map<string, Job>();
+  /** The latest check of each field. */
+  private fields = new Map<string, AbortController>();
   private limiters = new Map<string, { budget: RateLimiter; active: number }>();
   /** Called each time the provider checks new text; cached, shared, failed and test checks don't count. */
   onCheckSent?: () => void;
@@ -100,7 +112,7 @@ export class Engine {
     return JSON.stringify([await providerRevision(s.provider), s.dialect, goals, s.categories, s.strictness, s.writingHelpers]);
   }
 
-  private async callOne<T>(s: Settings, fn: (p: Provider) => Promise<T>): Promise<T> {
+  private async callOne<T>(s: Settings, fn: (p: Provider) => Promise<T>, signal?: AbortSignal): Promise<T> {
     const key = await providerRevision(s.provider, false);
     if (!(await mayContact(s.provider))) throw notAllowed(s.provider);
     for (const [id, entry] of this.limiters) {
@@ -110,7 +122,7 @@ export class Engine {
     this.limiters.set(key, entry);
     entry.active++;
     try {
-      await entry.budget.admit();
+      await entry.budget.admit(signal);
       try {
         return await fn(this.providerFor(s));
       } catch (e) {
@@ -122,11 +134,11 @@ export class Engine {
     }
   }
 
-  private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>, { failover = true } = {}): Promise<T> {
+  private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>, { failover = true, signal }: { failover?: boolean; signal?: AbortSignal } = {}): Promise<T> {
     try {
-      return await this.callOne(s, fn);
+      return await this.callOne(s, fn, signal);
     } catch (primaryErr) {
-      if (!failover || (primaryErr instanceof DOMException && primaryErr.name === 'AbortError')) throw primaryErr;
+      if (!failover || signal?.aborted || (primaryErr instanceof DOMException && primaryErr.name === 'AbortError')) throw primaryErr;
       const backups = s.fallbackProviders ?? [];
       for (const kind of backups) {
         if (kind === s.provider.kind) continue;
@@ -134,8 +146,9 @@ export class Engine {
         const cfg = s.savedProviders?.[kind] ?? (defaults ? { kind, baseUrl: defaults.baseUrl, model: defaults.model } : undefined);
         if (!isProviderConfigured(cfg)) continue;
         try {
-          return await this.callOne({ ...s, provider: cfg! }, fn);
+          return await this.callOne({ ...s, provider: cfg! }, fn, signal);
         } catch {
+          signal?.throwIfAborted();
           /* try next configured backup provider */
         }
       }
@@ -146,9 +159,54 @@ export class Engine {
   /**
    * AI check of the full text; only paragraphs not seen before are sent to the
    * provider. `fresh` sends everything, for a connection test after the key or
-   * address changed.
+   * address changed. A new check of the same `field` replaces the one before it,
+   * whose request is cancelled unless this one still needs some of its paragraphs.
    */
-  async check(text: string, s: Settings, goals: Goals = s.goals, { fresh = false } = {}): Promise<Suggestion[]> {
+  async check(text: string, s: Settings, goals: Goals = s.goals, { fresh = false, field }: { fresh?: boolean; field?: string } = {}): Promise<Suggestion[]> {
+    const ctl = new AbortController();
+    const older = field === undefined ? undefined : this.fields.get(field);
+    if (field !== undefined) this.fields.set(field, ctl);
+    const held = new Set<Job>();
+    try {
+      return await this.runCheck(text, s, goals, fresh, ctl.signal, held, () => older?.abort());
+    } finally {
+      older?.abort();
+      for (const job of held) this.release(job);
+      if (field !== undefined && this.fields.get(field) === ctl) this.fields.delete(field);
+    }
+  }
+
+  /** The field was closed or its page left: nobody is waiting for its check. */
+  cancel(field: string) {
+    this.fields.get(field)?.abort();
+  }
+
+  private hold(job: Job, held: Set<Job>) {
+    if (held.has(job)) return;
+    held.add(job);
+    job.wanted++;
+  }
+
+  private release(job: Job) {
+    if (--job.wanted) return;
+    // Off the list first, so a check that starts now doesn't join a cancelled request.
+    for (const [k, j] of this.inflight) if (j === job) this.inflight.delete(k);
+    job.ctl.abort();
+  }
+
+  private start(batch: [string, Para][], s: Settings, goals: Goals, fresh: boolean): Job {
+    const ctl = new AbortController();
+    const results = this.checkBatch(batch.map(([, p]) => p), s, goals, { failover: !fresh, signal: ctl.signal })
+      .then((list) => new Map(batch.map(([k], i) => [k, list[i]!])));
+    const job: Job = { results, ctl, wanted: 0 };
+    if (fresh) return job;
+    for (const [k] of batch) this.inflight.set(k, job);
+    const over = () => batch.forEach(([k]) => { if (this.inflight.get(k) === job) this.inflight.delete(k); });
+    results.then(() => { over(); this.onCheckSent?.(); }, over);
+    return job;
+  }
+
+  private async runCheck(text: string, s: Settings, goals: Goals, fresh: boolean, signal: AbortSignal, held: Set<Job>, replaceOlder: () => void) {
     const paras = paragraphs(text);
     const skey = await this.settingsKey(s, goals);
     // A paragraph's result depends on the dictionary words it contains, and on no
@@ -167,31 +225,60 @@ export class Engine {
       } else missing.set(keys[i]!, p);
     });
 
-    // Batch uncached paragraphs into as few requests as possible.
-    const batches: [string, Para][][] = [];
-    let size = 0;
-    for (const entry of missing) {
-      const len = entry[1].text.length;
-      if (!batches.length || size + len > MAX_BATCH_CHARS) { batches.push([]); size = 0; }
-      batches[batches.length - 1]!.push(entry);
-      size += len;
-    }
-    for (const batch of batches) {
-      const bkey = JSON.stringify(batch.map(([k]) => k));
-      let job = fresh ? undefined : this.inflight.get(bkey);
-      if (!job) {
-        job = this.checkBatch(batch.map(([, p]) => p), s, goals, { failover: !fresh });
-        if (!fresh) {
-          job = job.finally(() => this.inflight.delete(bkey));
-          this.inflight.set(bkey, job);
-        }
-        if (!fresh) job.then(() => this.onCheckSent?.(), () => {});
+    signal.throwIfAborted();
+    // Paragraphs another check has already asked about, and the request each is in.
+    const shared = new Map<string, Job>();
+    const join = () => {
+      if (fresh) return;
+      for (const k of missing.keys()) {
+        const job = shared.has(k) ? undefined : this.inflight.get(k);
+        if (!job) continue;
+        shared.set(k, job);
+        this.hold(job, held);
       }
-      const results = await job;
-      batch.forEach(([k], i) => {
-        found.set(k, results[i]!);
-        this.remember(k, results[i]!);
-      });
+    };
+    // Claim what the older check already asked for before letting go of the rest.
+    join();
+    replaceOlder();
+
+    const take = async (job: Job) => {
+      for (const [k, v] of await abortable(job.results, signal)) {
+        if (!missing.delete(k)) continue;
+        found.set(k, v);
+        this.remember(k, v);
+      }
+    };
+    // Send the paragraphs nobody has asked about, in as few requests as possible, then collect the shared ones.
+    let failed = false;
+    for (;;) {
+      const batch: [string, Para][] = [];
+      let size = 0;
+      for (const entry of missing) {
+        if (shared.has(entry[0])) continue;
+        size += entry[1].text.length;
+        if (batch.length && size > MAX_BATCH_CHARS) break;
+        batch.push(entry);
+      }
+      if (batch.length) {
+        const job = this.start(batch, s, goals, fresh);
+        this.hold(job, held);
+        await take(job);
+      } else {
+        const next = [...missing.keys()].find((k) => shared.has(k));
+        if (next === undefined) break;
+        const job = shared.get(next)!;
+        try {
+          await take(job);
+        } catch (e) {
+          signal.throwIfAborted();
+          // Someone else's request failed: ask again once instead of failing with it. Only
+          // once, or every field waiting on a provider that is down would try in turn.
+          if (failed) throw e;
+          failed = true;
+          for (const [k, j] of shared) if (j === job) shared.delete(k);
+        }
+      }
+      join();
     }
 
     const dict = new Set(s.dictionary.map((w) => w.toLowerCase()));
@@ -206,7 +293,7 @@ export class Engine {
     return out;
   }
 
-  private async checkBatch(batch: Para[], s: Settings, goals: Goals, opts: { failover?: boolean } = {}): Promise<Cached[]> {
+  private async checkBatch(batch: Para[], s: Settings, goals: Goals, opts: { failover?: boolean; signal?: AbortSignal } = {}): Promise<Cached[]> {
     // Lay the batch out as if joined by newlines, so absolute offsets map back by range.
     let offset = 0;
     const local: Para[] = batch.map((p, i) => {
@@ -216,7 +303,7 @@ export class Engine {
     });
     const dictionary = [...new Set(batch.flatMap((p) => dictionaryIn(p.text, s.dictionary)))];
     const raw = await this.call(s, (p) =>
-      p.complete(checkSystemPrompt({ ...s, dictionary }, goals), checkUserPrompt(local), { schema: CHECK_SCHEMA }),
+      p.complete(checkSystemPrompt({ ...s, dictionary }, goals), checkUserPrompt(local), { schema: CHECK_SCHEMA, signal: opts.signal }),
       opts,
     );
     const grouped: Cached[] = batch.map(() => []);

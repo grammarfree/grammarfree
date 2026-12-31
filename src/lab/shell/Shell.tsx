@@ -10,6 +10,7 @@ import { useRef } from 'preact/hooks';
 import { bringToFront, clampSize, frontOf, resize, titleOf, toggle, visibleIn, type Dock, type Layout, type PanelId } from './layout';
 import { MenuBar } from './MenuBar';
 import type { Menu } from './menus';
+import { Icon } from '../icons';
 
 export interface PanelView {
   id: PanelId;
@@ -88,7 +89,7 @@ export function Shell({ menus, toolbar, status, layout, setLayout, panels }: Pro
           )}
           {front && d !== 'center' && (
             <button type="button" class="dock-close" aria-label={`Hide ${titleOf(front)}`} title={`Hide ${titleOf(front)} (View menu brings it back)`} onClick={() => setLayout((l) => toggle(l, front, false))}>
-              ×
+              <Icon name="x" />
             </button>
           )}
         </div>

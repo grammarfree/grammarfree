@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { POSE_NAMES, POSES } from '../src/lab/models';
-import { build, FoldPlayer, render, SHEET, groupStretch } from '../src/ui/buddy/origami';
-import { memoryOf, buildSculpt, EASE_CURVES, fractions, positions, renderSculpt, stepCurve, swayOf, viewAt, type SculptDef } from '../src/ui/buddy/sculpt';
-import { shadesOf, type Sheetlet } from '../src/ui/buddy/layers';
-import { ease as bezierEase, settle } from '../src/ui/buddy/motion';
+import { build, EXIT, FoldPlayer, render, SHEET, groupStretch } from '../src/ui/buddy/origami';
+import { buildSculpt, EASE_CURVES, fractions, positions, renderSculpt, stepCurve, viewAt, type SculptDef } from '../src/ui/buddy/sculpt';
+import { overlap, shadesOf, type Sheetlet } from '../src/ui/buddy/layers';
+import { crease, ease as bezierEase, PRESS, settle } from '../src/ui/buddy/motion';
 import { checkEase, checkSculpt } from '../src/lab/validate';
 import { foldAtTime, HOLD_FOLD, PER_FOLD, timeAt, timelineOf } from '../src/lab/playback';
 
@@ -11,14 +11,8 @@ const SCULPTURES = POSE_NAMES.filter((n) => POSES[n].sculpt);
 const area = (pts: readonly (readonly [number, number])[]) => Math.abs(pts.reduce((a, [x, y], i) => a + x * pts[(i + 1) % pts.length]![1] - pts[(i + 1) % pts.length]![0] * y, 0)) / 2;
 
 describe('sculptures', () => {
-  it('ships the current crane crease memory (pnpm buddy:crane-memory)', () => {
-    const def = POSES.crane.sculpt!;
-    expect(def.memory, 'the lab folds the crane with its sampled memory').toBeDefined();
-    expect(memoryOf(buildSculpt(def))).toEqual(memoryOf(buildSculpt({ ...def, memory: undefined })));
-  });
-
-  it('include a crane, a boat and a samurai helmet', () => {
-    for (const name of ['crane', 'boat', 'helmet'] as const) expect(SCULPTURES, name).toContain(name);
+  it('include the crane, whose neck and tail no straight fold can make', () => {
+    expect(SCULPTURES).toContain('crane');
   });
 
   it('cut the square into panels that tile it, with every edge shared (no gaps, no cracks)', () => {
@@ -140,12 +134,12 @@ describe('fold timing', () => {
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!, `fold ${i}`).toBeCloseTo(pace * groupStretch('crane')[i]!, 1);
   });
 
-  it('opens a departing celebration in a single beat', () => {
+  it('opens a departing celebration in about half a second, its folds overlapping', () => {
     const p = new FoldPlayer('plane');
     p.set('flat');
     const { times } = play(p);
-    expect(times).toHaveLength(1);
-    expect(times[0]).toBeLessThan(0.3);
+    expect(times.length).toBeGreaterThan(1);
+    expect(times[times.length - 1]).toBeLessThan(EXIT + 0.05);
     expect(p.current).toBe('flat');
   });
 
@@ -252,6 +246,25 @@ describe('fold playback', () => {
     expect(shadesOf(neighbours, [1, 0])[0]!.wide).toEqual(shadow);
   });
 
+  it('holds a shadow off a panel it only touches, by as much as its blur would carry it over the edge', () => {
+    // Two halves of a sheet creased across the middle, the lower one bent up by `deg`, its shadow falling away downwards.
+    const halves = (deg: number): Sheetlet[] => {
+      const [c, k] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+      const make = (pts: [number, number, number][], n: [number, number, number]): Sheetlet => ({
+        pts, n, c: [0, 1, 2].map((i) => pts.reduce((sum, p) => sum + p[i]!, 0) / 4) as [number, number, number],
+        screen: pts.map(([x, y, z]) => [12 + ((x - 12) * 70) / (70 - z), 12 + ((y - 12) * 70) / (70 - z)] as const),
+      });
+      return [
+        make([[4, 4, 0], [20, 4, 0], [20, 12, 0], [4, 12, 0]], [0, 0, 1]),
+        make([[4, 12, 0], [20, 12, 0], [20, 12 + 8 * c, 8 * k], [4, 12 + 8 * c, 8 * k]], [0, -k, c]),
+      ];
+    };
+    const top = (deg: number) => Math.min(...shadesOf(halves(deg), [0, 1])[0]!.wide.flat().map(([, y]) => y));
+    expect(top(1)).toBeGreaterThan(12.8);
+    // Folded right over it, the flap throws its whole shadow there.
+    expect(top(150)).toBeLessThan(8);
+  });
+
   it('moves smoothly: no panel corner jumps between small steps of progress', () => {
     const b = crane();
     let worst = 0;
@@ -324,32 +337,31 @@ describe('fold playback', () => {
     }
   });
 
-  it('rebounds a flap folded flat instead of swinging it through the layers under it', () => {
+  it('folds a flap flat crisply: it gathers speed, stops dead on the paper and is pressed there', () => {
     const b = crane();
     const half = b.ops.flatMap((ops, k) => ops.flatMap((op, j) => (Math.abs(Math.abs(op.angle) - 180) < 0.5 ? [[k, j] as const] : [])));
     expect(half.length).toBeGreaterThan(0);
     for (const [k, j] of half) {
-      const curve = Array.from({ length: 201 }, (_, i) => fractions(b, b.ops.map((_, n) => (n === k ? i / 200 : n < k ? 1 : 0)))[k]![j]!);
-      expect(Math.max(...curve)).toBeLessThanOrEqual(1);
-      // It reaches the stack, opens again a little, then lands exactly.
-      const first = curve.findIndex((x) => x > 0.985);
-      expect(Math.min(...curve.slice(first + 1, 195))).toBeLessThan(0.99);
-      expect(Math.min(...curve.slice(first + 1))).toBeGreaterThan(0.85);
-      expect(curve.at(-1)).toBe(1);
+      const beat = b.beats[k]!.find((x) => x.ops.includes(j))!;
+      const f = (t: number) => fractions(b, b.ops.map((_, n) => (n === k ? beat.from + (beat.to - beat.from) * t : n < k ? 1 : 0)))[k]![j]!;
+      const curve = Array.from({ length: 101 }, (_, i) => f(i / 100));
+      for (let i = 1; i < curve.length; i++) expect(curve[i]!).toBeGreaterThanOrEqual(curve[i - 1]! - 1e-9);
+      // Down by PRESS and still from there on; just before it, moving faster than its own average.
+      expect(f(PRESS + 0.001)).toBeCloseTo(1, 6);
+      expect(f(PRESS - 0.05)).toBeLessThan(0.97);
+      expect((f(PRESS - 0.02) - f(PRESS - 0.12)) / 0.1).toBeGreaterThan(1 / PRESS);
     }
   });
 
-  it('sways the shape while it turns and rights it exactly at both ends of every step', () => {
+  it('beats the wings of a flying model as a share of its last fold, and leaves every other fold alone', () => {
     const b = crane();
-    for (let k = 0; k < b.ops.length; k++) {
-      const at = (t: number) => viewAt(b, b.ops.map((_, i) => (i === k ? t : i < k ? 1 : 0)));
-      expect(at(0)).toEqual(viewAt(b, b.ops.map((_, i) => (i < k ? 1 : 0))));
-      if (k + 1 < b.ops.length) expect(at(1)).toEqual(viewAt(b, b.ops.map((_, i) => (i <= k ? 1 : 0))));
-    }
-    // Mid-step the sway is real; at the ends it is nothing.
-    expect(swayOf(0)).toBe(0);
-    expect(swayOf(1)).toBe(0);
-    expect(Math.max(...Array.from({ length: 99 }, (_, i) => Math.abs(swayOf((i + 1) / 100))))).toBeGreaterThan(0.1);
+    const done = b.ops.map(() => 1);
+    const shape = (flap: number) => JSON.stringify(renderSculpt(b, done, true, 0, flap));
+    expect(shape(0)).toBe(JSON.stringify(renderSculpt(b, done)));
+    expect(shape(0.2)).not.toBe(shape(0));
+    // Nothing to beat until the wings are down.
+    const before = done.map((_, i) => (i < done.length - 1 ? 1 : 0));
+    expect(JSON.stringify(renderSculpt(b, before, true, 0, 0.2))).toBe(JSON.stringify(renderSculpt(b, before)));
   });
 
   it('closes every hinge: panels lifted apart are joined by a strip, so the page cannot show between them', () => {
@@ -480,19 +492,21 @@ describe('step easing', () => {
   const withStep = (patch: object): SculptDef => ({ ...crane, steps: crane.steps.map((st, i) => (i === 1 ? { ...st, ...patch } : st)) });
 
   it('every curve starts at 0 and ends at exactly 1', () => {
-    for (const e of [undefined, 'settle', 'linear', 'in', 'out', 'inOut', 'pop', [0.3, 1.4, 0.6, 1]] as const) {
+    for (const e of [undefined, 'crease', 'settle', 'linear', 'in', 'out', 'inOut', 'pop', [0.3, 1.4, 0.6, 1]] as const) {
       const c = stepCurve(e, false);
       expect(c(0), String(e)).toBe(0);
       expect(c(1), String(e)).toBe(1);
     }
   });
 
-  it('follows its definition: linear is time, a bezier is the bezier, settle is the spring, unset is settle', () => {
+  it('follows its definition: linear is time, a bezier is the bezier, settle is the spring, unset is a crease', () => {
     expect(stepCurve('linear', false)(0.37)).toBeCloseTo(0.37, 12);
     expect(stepCurve([0.3, 1.2, 0.5, 1], false)(0.4)).toBeCloseTo(bezierEase([0.3, 1.2, 0.5, 1], 0.4), 12);
     expect(stepCurve('out', false)(0.4)).toBeCloseTo(bezierEase(EASE_CURVES.out, 0.4), 12);
-    expect(stepCurve(undefined, false)(0.4, 0.5)).toBeCloseTo(settle(0.4, 0.5), 12);
-    expect(stepCurve('settle', false, 0.2)(0.4, 0.9)).toBeCloseTo(settle(0.4, 0.2), 12); // an explicit bounce beats the fold's own
+    expect(stepCurve(undefined, false)(0.4, true)).toBeCloseTo(crease(0.4), 12); // laid flat: pressed
+    expect(stepCurve(undefined, false)(0.4, false)).toBeCloseTo(settle(0.4), 12); // left standing: it settles
+    expect(stepCurve('settle', false, 0.2)(0.4)).toBeCloseTo(settle(0.4, 0.2), 12);
+    expect(stepCurve(undefined, false, 0.2)(0.4)).toBeCloseTo(settle(0.4, 0.2), 12); // a bounce asks for the spring
     expect(stepCurve(undefined, true)(0.4)).toBeCloseTo(bezierEase(EASE_CURVES.pop, 0.4), 12);
     expect(stepCurve('linear', true)(0.4)).toBeCloseTo(0.4, 12); // ease wins over pop
   });
@@ -511,6 +525,7 @@ describe('step easing', () => {
     expect(() => checkSculpt(withStep({ ease: 'wobble' }))).toThrow('ease must be');
     expect(() => checkSculpt(withStep({ ease: [2, 0, 0.5, 1] }))).toThrow('ease must be');
     expect(() => checkSculpt(withStep({ ease: [0.2, 0, 0.5] }))).toThrow('ease must be');
+    expect(() => checkSculpt(withStep({ time: 0 }))).toThrow('time must be');
     expect(() => checkSculpt(withStep({ bounce: 1.5 }))).toThrow('bounce must be');
     expect(() => checkEase([0.2, Number.NaN, 0.5, 1])).toThrow();
   });
@@ -572,5 +587,31 @@ describe('paper colour', () => {
         }
       }
     }
+  });
+});
+
+describe('the fan', () => {
+  it('is pleated one blade at a time, and the paper is a blade narrower after every pleat', () => {
+    const b = buildSculpt(POSES.fan.sculpt!);
+    const pleats = POSES.fan.sculpt!.steps.flatMap((st, k) => (st.note.startsWith('Pleat') ? [k] : []));
+    expect(pleats.length).toBeGreaterThanOrEqual(6);
+    const width = (k: number) => {
+      const xs = positions(b, b.ops.map((_, i) => (i <= k ? 1 : 0))).map((p) => p[0]);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    const blade = width(pleats[0]! - 1) / (pleats.length + 1);
+    for (const k of pleats) expect(width(k - 1) - width(k), POSES.fan.sculpt!.steps[k]!.note).toBeCloseTo(blade, 1);
+    expect(width(pleats.at(-1)!)).toBeCloseTo(blade, 1);
+    // Opened, it is far wider than the stack it came from.
+    expect(width(b.ops.length - 1)).toBeGreaterThan(blade * 5);
+  });
+});
+
+describe('panels that overlap on screen', () => {
+  it('are told apart by their edges, not by two corners in one place', () => {
+    const wedge = [[0, 0], [4, 0], [2, 4], [2, 4]] as const; // a blade pinched to a point
+    const over = [[1, 1], [3, 1], [3, 3], [1, 3]] as const;
+    expect(overlap(wedge, over)).toBeGreaterThan(0.5);
+    expect(overlap(wedge, over.map(([x, y]) => [x + 10, y] as const))).toBe(0);
   });
 });

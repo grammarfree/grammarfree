@@ -16,8 +16,8 @@
   Nothing here touches the DOM, so it is tested by stepping time by hand.
 */
 
-import { clamp, EASE, ease, lerp } from './motion';
-import { doubleArea, EYE, lightOn, LAYER, SHEET, about, apply, compose, euler, ID, invert, landFlap, type Mat, type V3 } from './mat';
+import { clamp, crease, EASE, ease, lerp, PRESS } from './motion';
+import { doubleArea, EYE, facesYou, lightOn, LAYER, SHEET, about, apply, compose, euler, ID, invert, landFlap, type Mat, type V3 } from './mat';
 import { paintOrder, ridgesOf, shadesOf, type Ridge, type Shade } from './layers';
 import { MODELS } from './models';
 import { buildSculpt, creaseOfBend, renderSculpt, type BuiltSculpt, type SculptDef } from './sculpt';
@@ -39,12 +39,79 @@ export interface Crease {
   angle: number;
   /** Folds at the same time as the crease before it (it must not depend on it). */
   with?: boolean;
-  /** Only paper whose unfolded position is in this half moves (and is cut). */
-  only?: 'left' | 'right';
-  /** Only paper whose unfolded centre is inside this convex polygon (0..1 square) is cut and moved: a fold that spans part of the sheet. */
+  /** Pick a layer: only paper whose unfolded position is in this half of the sheet, or in this convex polygon (0..1 square), is cut and moved. */
+  only?: 'left' | 'right' | readonly V2[];
+  /** Only paper lying inside this convex polygon (0..1 square) after the earlier folds is cut and moved: a fold that spans part of the sheet. */
   within?: readonly V2[];
   /** What the step does, for the lab's step list ("Fold the wings up"). */
   note?: string;
+  /**
+   * Bend the paper instead of hinging it: the flap bows as it is carried over, and the bend draws in towards the
+   * crease as it lands. The number is how much of the flap still curls once folded, 0 (pressed to a sharp crease) to
+   * about 0.5 (a loose curl). Needs whole paper: not with `only` or `within`.
+   */
+  roll?: number;
+}
+
+/** One line a pose is cut along: a crease, or one of the soft lines a rolled crease bends over. */
+interface Cut extends Crease {
+  roll?: undefined;
+  bend?: Bend;
+}
+
+/** One line of a rolled fold: how far from the crease it lies, and how much paper bends there, both as shares of the flap's depth. */
+interface Bend {
+  /** The rolled fold's angle as a whole; its lines share it. */
+  total: number;
+  s: number;
+  cell: number;
+  /** Every line's place and width, for sharing the angle out. */
+  all: readonly (readonly [number, number])[];
+  rest: number;
+}
+
+/** Where a rolled flap bends, as shares of its depth from the crease outwards: close together where the bend draws in. */
+const BENDS = [0, 0.07, 0.15, 0.24, 0.35, 0.48, 0.64] as const;
+/** How far up the flap the bend spreads (e-folding, as a share of its depth) while it is carried over. */
+const BOW = 0.75;
+
+/** How much of a rolled fold's angle one of its lines takes when the fold is `t` of the way (0 to 1). */
+function shareOf(b: Bend, t: number): number {
+  const drawn = ease(EASE.smooth, clamp((t - 0.3) / 0.7, 0, 1));
+  const reach = Math.max(1e-4, lerp(BOW, b.rest * 0.6, drawn));
+  const weigh = (s: number, cell: number) => cell * Math.exp(-s / reach);
+  return weigh(b.s, b.cell) / b.all.reduce((sum, [s, cell]) => sum + weigh(s, cell), 0);
+}
+
+/**
+ * The lines a pose is cut along. A rolled crease becomes several, from the flap's tip inwards with the crease itself
+ * last: each is then given where the paper still lies, and a flap pressed flat turns about its real crease alone.
+ */
+function cutsOf(creases: readonly Crease[]): Cut[] {
+  return creases.flatMap((c): Cut[] => {
+    const { roll, ...cut } = c;
+    if (roll === undefined) return [cut];
+    const [dx, dy] = [c.to[0] - c.from[0], c.to[1] - c.from[1]];
+    const len = Math.hypot(dx, dy);
+    const side = Math.sign(cross2(c.from, c.to, c.toward));
+    const out: V2 = [(-dy / len) * side, (dx / len) * side];
+    const deep = Math.max(...([[0, 0], [1, 0], [1, 1], [0, 1]] as V2[]).map(([u, v]) => (u - c.from[0]) * out[0] + (v - c.from[1]) * out[1]));
+    // The paper each line answers for: half way to its neighbours on either side.
+    const all = BENDS.map((s, i) => {
+      const before = i ? (BENDS[i - 1]! + s) / 2 : 0;
+      const after = i < BENDS.length - 1 ? (s + BENDS[i + 1]!) / 2 : s + (s - BENDS[i - 1]!) / 2;
+      return [s, after - before] as const;
+    });
+    const shift = (p: V2, s: number): V2 => [p[0] + out[0] * s * deep, p[1] + out[1] * s * deep];
+    return all
+      .map(([s, cell], i): Cut => {
+        const bend: Bend = { total: c.angle, s, cell, all, rest: roll };
+        const angle = i || roll ? c.angle * shareOf(bend, 1) : c.angle;
+        return { ...cut, from: shift(c.from, s), to: shift(c.to, s), toward: shift(c.toward, s), angle, bend };
+      })
+      .reverse()
+      .map((one, i) => (i ? { ...one, with: true } : one));
+  });
 }
 
 /** How the whole folded shape is turned to face you: degrees about x, y and z, then a shift and a scale. */
@@ -55,6 +122,8 @@ export interface View {
   x: number;
   y: number;
   s: number;
+  /** A turn about z made first, with the first fold: the sheet is turned on the table so its crease runs level. */
+  pre?: number;
   /** Turn about a line through the middle of the sheet at `axis` degrees (0 is along x), by `by` degrees, before the rest. */
   tilt?: { axis: number; by: number };
 }
@@ -67,15 +136,10 @@ export interface PoseDef {
   view: View;
   /** How much of the pad behind still shows: 1 for a note on its pad, 0 once it has left it. */
   pad: number;
-  /** Hide the printed face as it folds (a plane has no face to show). */
+  /** Hide the printed face as it folds (a crane has no face to show). */
   faceless?: boolean;
   /** Drift and bank once the paper has folded into a flying model. */
   flies?: boolean;
-  /**
-   * Where the face is printed once folded: its centre in the 0..1 square, a scale and a turn in degrees.
-   * The face lives on the facet under that point, and slides there from the middle as the pose folds.
-   */
-  face?: { u: number; v: number; s?: number; r?: number };
   /** Shown in the lab. */
   label?: string;
   /** Seconds per fold. */
@@ -174,6 +238,10 @@ export interface Step {
   linear?: boolean;
   /** Index of the first crease of the group it folds with. */
   group: number;
+  /** Set on every line of a rolled fold: how its angle is shared out as it goes. */
+  bend?: Bend;
+  /** A line the paper only bends over, beside a rolled fold's crease: it leaves no mark. */
+  soft?: boolean;
 }
 
 export interface Folded {
@@ -183,7 +251,7 @@ export interface Folded {
   steps: Step[];
   /** Per number of completed folds, each facet's lift off the sheet so stacked layers draw in order. */
   lift: number[][];
-  /** The facet the face is printed on once folded: the one under the pose's face point (-1: none, the sculpture has no face). */
+  /** The facet the face is printed on once folded: the one in the middle of the sheet (-1: none, the sculpture has no face). */
   panel: number;
   /** Set for a sculpture: its panels are the facets and each step is one stage of its folding. */
   sculpt?: BuiltSculpt;
@@ -193,10 +261,12 @@ export interface Folded {
   groupOf: number[];
   /** How many paces each group takes (a sculpture's many-hinge step plays longer than a lone fold). */
   stretch: number[];
+  /** For each group, how far the one before it has gone (0 to 1) when it starts: a hand reaches for the next flap as this one lands. */
+  lead: number[];
 }
 
 /** Group the folds as they play, once, so the player never works it out per frame. */
-function grouped(f: Omit<Folded, 'groups' | 'groupOf' | 'stretch'>): Folded {
+function grouped(f: Omit<Folded, 'groups' | 'groupOf' | 'stretch' | 'lead'>): Folded {
   const groups: number[][] = [];
   const groupOf: number[] = [];
   for (const [i, st] of f.steps.entries()) {
@@ -207,7 +277,9 @@ function grouped(f: Omit<Folded, 'groups' | 'groupOf' | 'stretch'>): Folded {
   }
   const span = f.sculpt?.span;
   const stretch = groups.map((g) => (span ? Math.max(...g.map((i) => span[i] ?? 1)) : 1));
-  return { ...f, groups, groupOf, stretch };
+  // The next flap is picked up as this one lands; only the press overlaps, so every fold is seen on its own.
+  const lead = groups.map((_, i) => (i && !f.sculpt ? PRESS : 1));
+  return { ...f, groups, groupOf, stretch, lead };
 }
 
 /** Where the face is printed, with room for it to look around. */
@@ -274,10 +346,11 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
   const steps: Step[] = [];
   // The crease's facet is cut again by later folds; any piece of it will do, found once cutting ends.
   const refAt: V2[] = [];
-  const n = def.creases.length;
+  const cuts = cutsOf(def.creases);
+  const n = cuts.length;
 
   for (let k = 0; k < n; k++) {
-    const c = def.creases[k]!;
+    const c = cuts[k]!;
     const A = toSheet(c.from);
     const B = toSheet(c.to);
     const T = toSheet(c.toward);
@@ -295,9 +368,10 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
       }
     }
     const inZone = (poly: V2[], at: Mat) => !zone || contains(zone, flatOf(at, centroid(poly)));
+    const layer = typeof c.only === 'object' ? c.only.map(toSheet) : null;
     const eligible = (f: { poly: V2[] }) => {
       const centre = centroid(f.poly);
-      return !c.only || (c.only === 'left' ? centre[0] < 12 : centre[0] > 12);
+      return layer ? contains(layer, centre) : !c.only || (c.only === 'left' ? centre[0] < 12 : centre[0] > 12);
     };
     for (const f of facets) {
       if (!eligible(f)) {
@@ -328,9 +402,11 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     let ref = -1;
     // A fold across part of the sheet hinges on a facet that has moved just as its flap has (through every earlier open fold), wherever it lies.
     const first = facets.find((f) => f.moves[k]);
-    const kin = (f: (typeof facets)[number]) => !first || steps.every((st, j) => st.flat || f.moves[j] === first.moves[j]);
+    const kin = (f: (typeof facets)[number]) => !first || steps.every((st, j) => st.flat || (st.soft && !st.angle) || f.moves[j] === first.moves[j]);
+    // A layer opened again whole, back over the crease that folded it, leaves none of itself behind: it hinges on the paper it lay on.
+    const whole = !c.within && facets.every((f) => f.moves[k] || !eligible(f));
     for (const [i, f] of facets.entries()) {
-      if (f.moves[k] || (c.within ? !kin(f) : !eligible(f))) continue;
+      if (f.moves[k] || (c.within ? !kin(f) : !whole && !eligible(f))) continue;
       if (ref < 0 || (onLine(f) && !onLine(facets[ref]!)) || (onLine(f) === onLine(facets[ref]!) && score(f) < score(facets[ref]!))) ref = i;
     }
     if (ref < 0) throw new Error(`${name}: crease ${k} moves the whole sheet`);
@@ -344,21 +420,22 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     const back = invert(held.at);
     const pa = apply(back, a[0], a[1], 0);
     const pb = apply(back, b[0], b[1], 0);
-    const flat = Math.abs(c.angle) >= 179.5;
+    const soft = !!c.bend?.s;
+    const flat = !soft && Math.abs(c.angle) >= 179.5;
     const group = c.with && k > 0 ? steps[k - 1]!.group : k;
-    steps.push({ ref, a: pa, b: pb, angle: c.angle, flat, group });
+    steps.push({ ref, a: pa, b: pb, angle: c.angle, flat, group, ...(c.bend && { bend: c.bend }), ...(soft && { soft }) });
     refAt.push(inside(held.poly));
 
     if (flat) {
       // Lay the flap flat: it lands on top of everything on the side it turned to, its own layers reversed.
       const turn = about([a[0], a[1], 0], [b[0], b[1], 0], c.angle);
-      const layer = facets.map((f) => f.layer);
+      const stack = facets.map((f) => f.layer);
       const idx = facets.flatMap((f, i) => (f.moves[k] ? [i] : []));
-      landFlap(layer, idx, Math.sign(c.angle) * towards);
+      landFlap(stack, idx, Math.sign(c.angle) * towards);
       for (const i of idx) {
         const f = facets[i]!;
         f.at = compose(turn, f.at);
-        f.layer = layer[i]!;
+        f.layer = stack[i]!;
       }
     }
   }
@@ -390,8 +467,7 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
     record(n);
   }
 
-  const at = def.face ?? { u: 0.5, v: 0.5 };
-  const spot = toSheet([at.u, at.v]);
+  const spot = toSheet([0.5, 0.5]);
   const panel = Math.max(0, facets.findIndex((f) => contains(f.poly, spot)));
   return grouped({
     name,
@@ -406,8 +482,31 @@ export function buildDef(def: PoseDef, name: PoseName = 'flat'): Folded {
 // ---- Playing folds ---------------------------------------------------------------------
 
 /** How the eased progress of one fold maps to its angle: flat folds never overshoot (paper can't pass through itself). */
-const easeFold = (st: Step, t: number) => (st.linear ? t : ease(st.flat ? EASE.smooth : EASE.fold, t));
+const easeFold = (st: Step, t: number) => (st.linear ? t : st.flat ? crease(t) : ease(EASE.fold, t));
 
+/** The angle of a fold `t` of the way through its time. */
+function angleOf(st: Step, t: number): number {
+  const b = st.bend;
+  if (!b) return st.angle * easeFold(st, t);
+  if (t >= 1) return st.angle;
+  // A flap to be pressed flat is over before it is down: the last of its time goes on closing the bend.
+  const pressed = Math.abs(b.total) >= 179.5;
+  const over = pressed ? ease(EASE.smooth, clamp(t / 0.8, 0, 1)) : ease(EASE.curl, t);
+  return b.total * over * shareOf(b, t);
+}
+
+/** Whether the paper only curls at a line, however far: it is never pressed, so it shows no crease. */
+const bends = (st: Step) => !!st.soft || !!st.bend?.rest;
+
+/** The longest tick (seconds) a fold is played in. */
+const TICK = 1 / 120;
+/** Seconds a celebration takes to open again. */
+export const EXIT = 0.46;
+/** Paper opens this much faster than it folds (let go of a corner and it springs back), but no faster than `SNAP` seconds. */
+const SPRING = 1.6;
+const SNAP = 0.35;
+/** Seconds a model takes to fold, its folds overlapping. */
+const lasts = (pace: readonly number[], lead: readonly number[]) => pace.reduce((sum, p, g) => sum + (g + 1 < pace.length ? p * lead[g + 1]! : p), 0);
 
 /** How many paces each group of folds takes (a sculpture's many-hinge step plays longer than a lone fold). */
 export const groupStretch = (name: PoseName): number[] => build(name).stretch;
@@ -427,11 +526,10 @@ export class FoldPlayer {
   /** Called when a fold (or group of folds) finishes, with the direction it went. */
   onSettle?: (dir: 1 | -1) => void;
   /**
-   * While set, a sheet lying flat stays as it is: it is not recut into its goal, and does not start folding. The buddy
-   * holds it for the beat in which the pad squares up under the note and the face goes (or the pad is put back), so a
-   * fold never starts on a sheet that is not ready.
+   * What a sheet lying flat must wait for. The buddy has beats of its own between two folds (the pad squares up, the
+   * note turns over): `recut` keeps the sheet as it is cut now, `start` keeps the first fold from starting.
    */
-  hold = false;
+  hold = { recut: false, start: false };
 
   constructor(pose: PoseName = 'flat') {
     this.current = this.goal = pose;
@@ -469,63 +567,56 @@ export class FoldPlayer {
 
   step(dt: number, speed = 1) {
     let left = dt;
-    // A few hand-offs can happen inside one frame (finish unfolding, swap, start folding).
-    for (let guard = 0; guard < 6 && left > 1e-6; guard++) {
-      const folded = build(this.current);
-      const base = (folded.def.pace ?? 0.32) / speed;
-      if (this.current !== this.goal) {
-        let k = this.clock.length - 1;
-        while (k >= 0 && this.clock[k]! <= 0) k--;
-        if (k < 0) {
-          if (this.hold) return;
-          this.current = this.goal;
-          this.clock = build(this.goal).steps.map(() => 0);
-          continue;
-        }
-        // Open all creases of a departing celebration together, keeping the flat hand-off frame.
-        if (folded.def.exit && !poseDef(this.goal).faceless) {
-          const exit = 0.28;
-          for (let i = 0; i < this.clock.length; i++) this.clock[i] = Math.max(0, this.clock[i]! - left / exit);
-          if (this.clock.every((c) => c === 0)) this.onSettle?.(-1);
-          return;
-        }
-        const g = folded.groupOf[k]!;
-        const span = folded.groups[g]!;
-        const pace = base * folded.stretch[g]!;
-        const need = Math.max(...span.map((i) => this.clock[i]!)) * pace;
-        const use = Math.min(left, need);
-        for (const i of span) this.clock[i] = Math.max(0, this.clock[i]! - use / pace);
-        left -= use;
-        if (span.every((i) => this.clock[i]! <= 0)) this.onSettle?.(-1);
-      } else {
-        const k = this.clock.findIndex((c) => c < 1);
-        if (k < 0) return;
-        // A sheet lying flat waits here too: it may have been on its way to another model, with the pad or the face
-        // already put away for it, when it was asked for this one again.
-        if (this.hold && this.clock.every((c) => c <= 0)) return;
-        const g = folded.groupOf[k]!;
-        const span = folded.groups[g]!;
-        const pace = base * folded.stretch[g]!;
-        const need = (1 - Math.min(...span.map((i) => this.clock[i]!))) * pace;
-        const use = Math.min(left, need);
-        for (const i of span) this.clock[i] = Math.min(1, this.clock[i]! + use / pace);
-        left -= use;
-        if (span.every((i) => this.clock[i]! >= 1)) {
-          this.onSettle?.(1);
-        }
-      }
+    while (left > 1e-6) {
+      // Short ticks: where one fold hands over to the next does not depend on the frame rate.
+      const tick = Math.min(left, TICK);
+      left -= tick;
+      if (!this.tick(tick * speed)) return;
     }
+  }
+
+  /** Play a moment. False once there is nothing to do. */
+  private tick(dt: number): boolean {
+    if (this.current !== this.goal && this.clock.every((c) => c <= 0)) {
+      if (this.hold.recut) return false;
+      this.current = this.goal;
+      this.clock = build(this.goal).steps.map(() => 0);
+    }
+    const folded = build(this.current);
+    const { groups, lead } = folded;
+    const pace = groups.map((_, g) => (folded.def.pace ?? 0.32) * folded.stretch[g]!);
+    const now = groups.map((g) => this.clock[g[0]!]!);
+    const back = this.current !== this.goal;
+    if (!back && now.every((c) => c >= 1)) return false;
+    // A sheet lying flat waits here too: it may have been on its way to another model, with the pad already put away
+    // for it, when it was asked for this one again.
+    if (!back && this.hold.start && now.every((c) => c <= 0)) return false;
+    // A celebration opens the way it was folded, only quickly.
+    const whole = lasts(pace, lead);
+    const rush = !back ? 1 : folded.def.exit && !poseDef(this.goal).faceless ? Math.max(1, whole / EXIT) : clamp(whole / SNAP, 1, SPRING);
+    for (const [g, span] of groups.entries()) {
+      if (back) {
+        // The folds played backwards: this one opens when the next has opened as far as it had gone when this one landed.
+        const next = g + 1 < groups.length ? Math.min(1, ((1 - lead[g + 1]!) * pace[g]!) / pace[g + 1]!) : 1;
+        if (now[g]! <= 0 || (g + 1 < groups.length && now[g + 1]! > next + 1e-9)) continue;
+      } else if (now[g]! >= 1 || (g > 0 && now[g - 1]! < lead[g]! - 1e-9)) continue;
+      const to = clamp(now[g]! + ((back ? -rush : 1) * dt) / pace[g]!, 0, 1);
+      for (const i of span) this.clock[i] = to < 1e-9 ? 0 : to > 1 - 1e-9 ? 1 : to;
+      if (this.clock[span[0]!] === (back ? 0 : 1)) this.onSettle?.(back ? -1 : 1);
+    }
+    return true;
   }
 
   /** The angle of each fold now, in degrees. */
   angles(): number[] {
     const f = build(this.current);
-    return f.steps.map((s, i) => s.angle * easeFold(s, this.clock[i]!));
+    return f.steps.map((s, i) => angleOf(s, this.clock[i]!));
   }
 
   /** How far the pose has come, 0 (flat) to 1, eased: it drives the turn towards the pose's view. */
   amount(): number {
-    const c = this.clock;
+    const { steps } = build(this.current);
+    const c = this.clock.filter((_, i) => !steps[i]!.soft);
     if (!c.length) return 0;
     return ease(EASE.smooth, c.reduce((a, b) => a + b, 0) / c.length);
   }
@@ -633,6 +724,10 @@ export function rimOf(folded: Folded): RimEdge[] {
  */
 export const cutsIn = (folded: Folded): boolean[][] => bordersOf(folded).map((row) => row.map((edge) => edge.other >= 0));
 
+/** For each edge of each facet: the facet across it if the paper only bends there (a rolled fold), so that no line belongs on it; -1 for any other edge. */
+export const bendsIn = (folded: Folded): number[][] =>
+  bordersOf(folded).map((row) => row.map((edge) => (edge.folds.length > 0 && edge.folds.every((k) => bends(folded.steps[k]!)) ? edge.other : -1)));
+
 /** The affine map taking a flat panel to where it is drawn, from the three of its corners that span the most. */
 function affineOf(flat: readonly V2[], drawn: readonly V2[]): Piece['m'] {
   let best: [number, number, number] = [0, 1, 2];
@@ -659,46 +754,63 @@ function affineOf(flat: readonly V2[], drawn: readonly V2[]): Piece['m'] {
 
 /**
  * Every facet of `folded` with its fold `angles` applied and the pose's view mixed
- * in by `weight`, back to front.
+ * in by `weight`, back to front. `turn` swings the whole of it about its upright middle, in degrees; `flap` beats a
+ * sculpture's wings (its last step) by that share of their fold.
  */
-export function render(folded: Folded, angles: readonly number[], weight: number, depth = true): Piece[] {
+export function render(folded: Folded, angles: readonly number[], weight: number, depth = true, turn = 0, flap = 0): Piece[] {
   if (folded.sculpt) {
     const sculpt = folded.sculpt;
-    const result = renderSculpt(sculpt, angles, depth).map((p) => ({ facet: p.panel, points: p.points, m: affineOf(folded.facets[p.panel]!.poly, p.points), front: p.front, light: p.light, z: p.z, seams: p.seams, ink: p.ink, bridges: p.bridges, shade: p.shade, ridges: p.ridges }));
+    const result = renderSculpt(sculpt, angles, depth, turn, flap).map((p) => ({ facet: p.panel, points: p.points, m: affineOf(folded.facets[p.panel]!.poly, p.points), front: p.front, light: p.light, z: p.z, seams: p.seams, ink: p.ink, bridges: p.bridges, shade: p.shade, ridges: p.ridges }));
     return result;
   }
   const { facets, steps, def, lift } = folded;
-  const at = facets.map(() => ID);
-  for (const [k, st] of steps.entries()) {
-    const deg = angles[k] ?? 0;
-    if (Math.abs(deg) < 1e-4) continue;
-    const held = at[st.ref]!;
-    const turn = about(apply(held, ...st.a), apply(held, ...st.b), deg);
-    for (const [i, f] of facets.entries()) if (f.moves[k]) at[i] = compose(turn, at[i]!);
-  }
-
   // Each layer moves to its place in the stack as the fold that carries it goes, and has it by the time the flap
   // stands edge-on: nothing jumps, and the layers never swap order as the flap lands.
   let lifts = lift[0]!;
   for (const [k, st] of steps.entries()) {
-    const f = clamp((2 * Math.abs(angles[k] ?? 0)) / (Math.abs(st.angle) || 1), 0, 1);
+    if (!st.flat) continue;
+    // A rolled flap is over when all its lines together are, though its crease has hardly bent.
+    const gone = st.bend ? steps.reduce((sum, o, j) => (o.bend?.all === st.bend!.all ? sum + (angles[j] ?? 0) : sum), 0) : (angles[k] ?? 0);
+    const f = clamp((2 * Math.abs(gone)) / Math.abs(st.angle), 0, 1);
     if (f <= 0) continue;
     const to = lift[k + 1]!;
     lifts = lifts.map((x, i) => lerp(x, to[i]!, f));
   }
 
+  // A flap that stands open turns about its crease where that layer lies in the stack: about the sheet's own plane the
+  // top layers would swing down through the ones beneath them. One pressed flat has its new place in `lifts` already.
+  const at = facets.map(() => ID);
+  for (const [k, st] of steps.entries()) {
+    const deg = angles[k] ?? 0;
+    if (Math.abs(deg) < 1e-4) continue;
+    const held = at[st.ref]!;
+    const up = st.flat ? 0 : lifts[st.ref]!;
+    const turn = about(apply(held, st.a[0], st.a[1], up), apply(held, st.b[0], st.b[1], up), deg);
+    for (const [i, f] of facets.entries()) if (f.moves[k]) at[i] = compose(turn, at[i]!);
+  }
+
   // A folded model (no face) is drawn like the sculptures: its creases as lines that grow with their own folds.
   const edges = def.faceless ? bordersOf(folded) : null;
-  const seams = edges?.map((row) => row.map((edge) => (edge.other < 0 ? 1 : Math.max(0, ...edge.folds.map((k) => creaseOfBend(angles[k] ?? 0, steps[k]!.angle))))));
+  const seams = edges?.map((row) => row.map((edge) => (edge.other < 0 ? 1 : Math.max(0, ...edge.folds.map((k) => (bends(steps[k]!) ? 0 : creaseOfBend(angles[k] ?? 0, steps[k]!.angle)))))));
   const ink = edges && seams ? Math.max(0, ...edges.flatMap((row, i) => row.map((edge, e) => (edge.other < 0 ? 0 : seams[i]![e]!)))) : 0;
 
   const w = clamp(weight, 0, 1.2);
   const v = def.view;
-  let view = euler({ rx: v.rx * w, ry: v.ry * w, rz: v.rz * w, x: v.x * w, y: v.y * w, s: lerp(1, v.s, w) }, 12, 12);
+  // The sheet is turned on the table (`pre`) with its first fold, as you would turn it to work on its corner; what is
+  // left of the view, which is how the finished model stands, comes with the folds as a whole.
+  const first = steps[0] ? clamp((angles[0] ?? 0) / steps[0].angle, 0, 1) : 0;
+  let view = euler({ rx: v.rx * w, ry: v.ry * w, rz: v.rz * w, x: v.x * w, y: v.y * w, s: lerp(1, v.s, w), pre: (v.pre ?? 0) * first }, 12, 12);
   if (v.tilt) {
     const t = (v.tilt.axis * Math.PI) / 180;
     view = compose(view, about([12, 12, 0], [12 + Math.cos(t), 12 + Math.sin(t), 0], v.tilt.by * w));
   }
+  // A model with no face is kept in the middle of its place as its paper shrinks towards one side.
+  if (def.faceless) {
+    const seen = facets.flatMap((f, i) => f.poly.map(([x, y]) => apply(compose(view, at[i]!), x, y, 0)));
+    const middle = (k: 0 | 1) => (Math.min(...seen.map((q) => q[k])) + Math.max(...seen.map((q) => q[k]))) / 2;
+    view = compose([1, 0, 0, 0, 1, 0, 0, 0, 1, 12 - middle(0) + v.x * w, 12 - middle(1) + v.y * w, 0], view);
+  }
+  if (turn) view = compose(about([12, 12, 0], [12, 13, 0], turn), view);
 
   const pieces: Piece[] = [];
   const info: { p: Piece; n: V3; c: V3; pts: V3[] }[] = [];
@@ -720,13 +832,13 @@ export function render(folded: Folded, angles: readonly number[], weight: number
     const e = ox - a * c[0] - cc * c[1];
     const ff = oy - b * c[0] - d * c[1];
     const n: V3 = [m[2]!, m[5]!, m[8]!];
-    const front = n[2] >= 0;
+    const front = facesYou(n, centre);
     const piece: Piece = { facet: i, points: f.poly.map(([x, y]) => project(x, y)), m: [a, b, cc, d, e, ff], front, light: lightOn(n, front), z: centre[2], ...(seams ? { seams: seams[i]!, ink } : {}) };
     pieces.push(piece);
     info.push({ p: piece, n, c: centre, pts: f.poly.map(([x, y]) => apply(m, x, y, up)) });
   }
 
-  const sheets = info.map((x) => ({ pts: x.pts, n: x.n, screen: x.p.points, c: x.c }));
+  const sheets = info.map((x) => ({ pts: x.pts, n: x.n, screen: x.p.points, c: x.c, seams: x.p.seams }));
   const order = paintOrder(sheets);
   const shades = depth ? shadesOf(sheets, order) : null;
   const ridges = depth && edges && seams ? ridgesOf(sheets, seams, edges.map((row) => row.map((edge) => edge.other))) : null;

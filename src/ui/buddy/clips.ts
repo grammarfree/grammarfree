@@ -2,7 +2,7 @@
   What the buddy looks like in each mood, and the little performances it gives.
 
   The face is a few solid shapes (face.ts): two soft-block eyes that a lid can cut,
-  bow or arch, a small mouth and, for checking, a pair of glasses. A mood is only a set of numbers for
+  bow or arch, a small mouth and, for checking, a magnifying glass. A mood is only a set of numbers for
   those shapes, so any mood morphs into any other on springs; no part ever pops in
   or out. Clips are hand-keyed timetables layered on top (a hop, a riffle of the pad,
   a pencil tick), each segment with its own bezier. Everything is in the 24-unit
@@ -31,7 +31,6 @@ export interface Look {
   // Mouth: centre, half-width, bow (positive smiles), wave (an unsure squiggle),
   // the right corner's lift and how far it opens.
   mx: number; my: number; mw: number; mb: number; mwave: number; mt: number; mo: number;
-  /** Glasses on, 0 to 1 (deprecated, kept for compatibility). */
   /** Magnifying glass on, 0 to 1: the checking prop. */
   magnifier: number;
   /** Thought doodles on, 0 to 1: playful icons burst during ideas. */
@@ -46,7 +45,7 @@ const BASE: Look = {
   elx: 9.3, ely: 11, erx: 14.7, ery: 11,
   ew: 1.4, elh: 2, erh: 2,
   ltl: 0, ltr: 0, lsl: 0, lsr: 0, lbl: 0, lbr: 0, cl: 0, cr: 0, tl: 0, tr: 0,
-  mx: 12, my: 15.2, mw: 1.15, mb: 0.55, mwave: 0, mt: 0, mo: 0,
+  mx: 12, my: 15, mw: 1.4, mb: 0.62, mwave: 0, mt: 0, mo: 0,
   magnifier: 0,
   ideas: 0,
   zz: 0,
@@ -61,7 +60,7 @@ export const LOOKS: Record<Mood, Look> = {
     ...BASE,
     ew: 1.35, elh: 1.9, erh: 1.9, ely: 11.1, ery: 11.1,
     ltl: 0.08, ltr: 0.08,
-    mx: 12, mw: 0.7, mb: 0.15, my: 15.3,
+    mx: 11, mw: 0.95, mb: 0.28, my: 15.5, mt: -0.15,
     magnifier: 1,
     rot: 1,
   },
@@ -70,7 +69,7 @@ export const LOOKS: Record<Mood, Look> = {
     ...BASE,
     elh: 2.5, erh: 2.5, ely: 10.7, ery: 10.7, ew: 1.6,
     tl: 5, tr: -5,
-    mx: 12.3, mw: 1.1, mb: 0.6, mo: 0.35, mt: -0.4,
+    mx: 12.2, my: 15, mw: 1.35, mb: 0.75, mo: 0.5, mt: -0.2,
     ideas: 1,
     rot: 3,
   },
@@ -78,33 +77,33 @@ export const LOOKS: Record<Mood, Look> = {
   surprised: {
     ...BASE,
     ew: 1.55, elh: 2.15, erh: 2.15, ely: 11, ery: 11,
-    ltl: 0.1, ltr: 0.1, lsl: -12, lsr: -12,
-    my: 15.7, mw: 0.8, mb: -0.15, mwave: 0.3, mt: 0.3, mo: 0.15,
+    ltl: 0.14, ltr: 0.14, lsl: -16, lsr: -16,
+    my: 15.7, mw: 1.15, mb: -0.05, mwave: 0.55,
     rot: 2.5, sy: 0.99,
   },
   /** Paused: eyes shut into sleepy arcs. */
   asleep: {
     ...BASE,
-    ew: 1.95, elh: 1.45, erh: 1.45, ely: 11.6, ery: 11.6,
-    ltl: 0.2, ltr: 0.2, lbl: 1.15, lbr: 1.15,
-    my: 15.6, mw: 0.8, mb: 0.12,
+    ew: 1.75, elh: 1.25, erh: 1.25, ely: 11.9, ery: 11.9,
+    lbl: 1, lbr: 1,
+    my: 15.5, mw: 0.85, mb: 0.3,
     zz: 1,
     rot: -1, sy: 0.98, by: 0.3,
   },
-  /** Something broke: heavy lids sagging outward, a flat dull stare, a wide downturned mouth. */
+  /** Something broke: lids sagging outward over wet, bright eyes, a small downturned mouth. */
   error: {
     ...BASE,
-    elh: 1.7, erh: 1.7, ely: 11.6, ery: 11.6,
-    ltl: 0.42, ltr: 0.42, lsl: -22, lsr: -22,
-    my: 15.9, mw: 1.35, mb: -0.8, mwave: 0.25,
+    ew: 1.5, elh: 1.75, erh: 1.75, ely: 11.6, ery: 11.6,
+    ltl: 0.3, ltr: 0.3, lsl: -24, lsr: -24,
+    my: 16.1, mw: 1.35, mb: -0.7,
     rot: 3, sy: 0.97, by: 0.3,
   },
   /** Done: happy arches and a grin. */
   done: {
     ...BASE,
-    ew: 1.7, elh: 1.2, erh: 1.2, ely: 11.2, ery: 11.2,
+    ew: 1.75, elh: 1.2, erh: 1.2, ely: 11.1, ery: 11.1,
     cl: 1, cr: 1,
-    my: 15.1, mw: 1.55, mb: 0.95, mo: 0.2,
+    my: 14.8, mw: 1.6, mb: 0.85, mo: 0.55,
     rot: -3,
   },
 };
@@ -116,9 +115,9 @@ export const LOOKS: Record<Mood, Look> = {
  */
 export const OVERLAYS = {
   joy: {
-    ew: 1.7, elh: 1.2, erh: 1.2, ely: 11.2, ery: 11.2,
+    ew: 1.75, elh: 1.2, erh: 1.2, ely: 11.1, ery: 11.1,
     ltl: 0, ltr: 0, lsl: 0, lsr: 0, lbl: 0, lbr: 0, cl: 1, cr: 1, tl: 0, tr: 0,
-    mx: 12, my: 15.1, mw: 1.55, mb: 0.95, mwave: 0, mt: 0, mo: 0.2,
+    mx: 12, my: 14.8, mw: 1.6, mb: 0.85, mwave: 0, mt: 0, mo: 0.55,
   },
   think: {
     ew: 1.4, elh: 1.9, erh: 1.7, ely: 10.9, ery: 11.3,
@@ -132,15 +131,16 @@ export const OVERLAYS = {
  * `bl`/`br` lift a brow (negative is up); `fan` spreads the sheets of the pad
  * behind it and `riffle` flicks the next sheet up; `pen` is how far the pencil has
  * written, `pena` whether the pencil is out and `ink` whether its mark shows;
- * `spark` runs the sparkles; `mo` opens the mouth.
+ * `spark` runs the sparkles; `mo` opens the mouth; `flap` beats a crane's wings, down (over 0) or up, as a share of
+ * how far they were folded.
  */
 export type Channel =
   | 'x' | 'y' | 'rot' | 'sx' | 'sy' | 'gx' | 'gy' | 'lid' | 'bl' | 'br'
-  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo';
+  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo' | 'flap';
 
 export const CHANNELS: readonly Channel[] = [
   'x', 'y', 'rot', 'sx', 'sy', 'gx', 'gy', 'lid', 'bl', 'br',
-  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo',
+  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo', 'flap',
 ];
 
 /** What the pencil writes in a clip. */
@@ -235,14 +235,14 @@ export const CLIPS = {
       gy: [[0.2, 0, S], [0.5, 0.8, S], [0.9, 0.8, S], [1.2, 0]],
     },
   },
-  /** Done: it springs up and takes off. */
+  /** Done: the crane gathers itself, rises on three beats of its wings, a lift with each, and floats back down. */
   launch: {
-    dur: 1.4,
+    dur: 1.9,
     tracks: {
-      y: [[0, 0, I], [0.12, 0.4, O], [0.35, -1.6, O], [0.7, 0, S], [1.4, 0]],
-      sy: [[0, 0, S], [0.12, -0.1, O], [0.35, 0.1, S], [0.7, -0.03, S], [1.4, 0]],
-      sx: [[0, 0, S], [0.12, 0.07, O], [0.35, -0.06, S], [0.7, 0.02, S], [1.4, 0]],
-      spark: [[0.4, 0, S], [1.4, 1]],
+      flap: [[0, 0, S], [0.16, -0.4, I], [0.3, 0.32, O], [0.48, -0.4, I], [0.62, 0.3, O], [0.8, -0.34, I], [0.94, 0.24, O], [1.2, -0.16, S], [1.6, 0.06, S], [1.9, 0]],
+      y: [[0, 0, S], [0.16, 0.6, I], [0.34, -1.1, S], [0.48, -0.9, I], [0.66, -2.2, S], [0.8, -2, I], [0.98, -3, S], [1.2, -2.9, S], [1.9, 0]],
+      rot: [[0, 0, S], [0.16, -3, S], [0.5, 4, S], [1, 5, S], [1.9, 0]],
+      spark: [[0.5, 0, S], [1.6, 1]],
     },
   },
 
@@ -284,7 +284,7 @@ export const CLIPS = {
   },
   /** Nothing left to fix: a happy hop and a few sparkles. */
   cheer: {
-    dur: 1.5,
+    dur: 3.6,
     tracks: {
       y: [[0, 0, I], [0.1, 0.4, O], [0.3, -2.2, O], [0.5, 0, I], [0.6, 0.3, O], [0.8, -0.6, O], [0.95, 0, S], [1.5, 0]],
       sy: [[0, 0, S], [0.1, -0.1, O], [0.3, 0.1, S], [0.5, -0.1, O], [0.62, 0.03, S], [0.95, 0, S], [1.5, 0]],
@@ -310,9 +310,11 @@ export const CLIPS = {
   lookAround: {
     dur: 2.6,
     tracks: {
-      gx: [[0, 0, S], [0.35, -1, S], [1.2, -1, S], [1.55, 0.9, S], [2.2, 0.9, S], [2.6, 0]],
-      gy: [[0, 0, S], [0.35, -0.2, S], [1.55, -0.1, S], [2.6, 0]],
-      br: [[1.4, 0, S], [1.6, -0.5, S], [2.2, -0.5, S], [2.5, 0]],
+      gx: [[0, 0, O], [0.13, -1, S], [1.15, -0.9, O], [1.33, 1, S], [2.2, 0.9, O], [2.36, 0]],
+      gy: [[0, 0, O], [0.13, -0.2, S], [1.15, -0.2, O], [1.33, -0.1, S], [2.2, -0.1, O], [2.36, 0]],
+      lid: [[1.12, 0, I], [1.21, 1.2, O], [1.36, 0]],
+      br: [[1.4, 0, S], [1.6, -0.5, S], [2.1, -0.5, S], [2.36, 0]],
+      rot: [[0.05, 0, S], [0.35, -1, S], [1.2, -1, S], [1.55, 1.2, S], [2.25, 1.2, S], [2.6, 0]],
     },
   },
   sway: {
@@ -368,7 +370,8 @@ export const CLIPS = {
   flick: {
     dur: 1.8,
     tracks: {
-      gx: [[0, 0, S], [0.3, -1, S], [0.9, -1, S], [1.1, 1, S], [1.6, 1, S], [1.8, 0]],
+      gx: [[0, 0, O], [0.1, -1, S], [0.55, -1, O], [0.67, 1, S], [1.05, 1, O], [1.17, -0.6, S], [1.6, -0.6, O], [1.72, 0]],
+      lid: [[1.6, 0, I], [1.68, 1, O], [1.8, 0]],
     },
   },
   snore: {
@@ -384,10 +387,11 @@ export const CLIPS = {
       gy: [[0.6, 0, S], [1.3, 0.7, S], [2.2, 0]],
     },
   },
-  /** The plane rides a gust. */
+  /** The crane beats its wings once and hangs on the air. */
   glide: {
     dur: 2.4,
     tracks: {
+      flap: [[0, 0, S], [0.4, -0.25, S], [0.75, 0.16, O], [1.5, -0.05, S], [2.4, 0]],
       y: [[0, 0, S], [0.8, -0.9, S], [1.6, 0.4, S], [2.4, 0]],
       x: [[0, 0, S], [0.8, 0.5, S], [1.6, -0.2, S], [2.4, 0]],
       rot: [[0, 0, S], [0.8, -4, S], [1.6, 2.5, S], [2.4, 0]],
@@ -403,12 +407,15 @@ export const CLIPS = {
   },
 
   // ---- The checking routine: read, flip the page, jot a note, think
-  /** Eyes sweep along a line of text and back. */
+  /** Eyes read along a line of text in little jumps, as eyes do, and fly back to the start of the next. */
   scan: {
     dur: 2.2,
     tracks: {
-      gx: [[0, -0.2, S], [0.3, -1, S], [0.5, -1, S], [1.3, 1, S], [1.5, 1, S], [2.2, -0.2]],
-      gy: [[0, 0.5, S], [1.1, 0.6, S], [2.2, 0.5]],
+      gx: [
+        [0, -0.2, O], [0.15, -1, S], [0.4, -0.95, O], [0.5, -0.45, S], [0.7, -0.4, O], [0.8, 0.1, S], [1, 0.15, O], [1.1, 0.6, S],
+        [1.3, 0.65, O], [1.4, 1, S], [1.62, 1, O], [1.8, -1, S], [2, -0.95, O], [2.2, -0.2],
+      ],
+      gy: [[0, 0.5, S], [1.62, 0.5, O], [1.8, 0.75, S], [2.2, 0.5]],
       y: [[0, 0, S], [1.1, -0.12, S], [2.2, 0]],
     },
   },

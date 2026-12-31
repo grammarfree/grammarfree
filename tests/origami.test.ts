@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BuddyMotion, describe as describeFrame } from '../src/ui/buddy/character';
 import { POSE_NAMES, POSES } from '../src/lab/models';
 import { build, foldGroups, FoldPlayer, poseDef, render, SHEET, split, type PoseDef, type PoseName, type V2 } from '../src/ui/buddy/origami';
+import { overlap, paintOrder } from '../src/ui/buddy/layers';
+import type { V3 } from '../src/ui/buddy/mat';
 import { faceShown } from './helpers/buddy-play';
 
 const area = (poly: readonly V2[]) => Math.abs(poly.reduce((a, [x, y], i) => {
@@ -15,11 +17,11 @@ const folds = (name: PoseName) => {
   return def.sculpt ? def.sculpt.steps.length : def.creases.length;
 };
 
-/** The most any fold may turn in one 60fps frame, in degrees. */
-const MAX_STEP = 40;
+/** The most any fold may turn in one 60fps frame, in degrees. A crease is quickest just before it lands, and the plane opens all six of its folds in half a second. */
+const MAX_STEP = 64;
 
 /** Play a player at 60fps until it rests, recording the largest change in any fold angle between frames. */
-function play(p: FoldPlayer, limit = 12) {
+function play(p: FoldPlayer, limit = 40) {
   let jump = 0;
   let prev = { name: p.current, angles: p.angles() };
   let t = 0;
@@ -57,18 +59,21 @@ describe('poses', () => {
       expect(f.facets.length, name).toBeGreaterThan(0);
       const total = f.facets.reduce((a, facet) => a + area(facet.poly), 0);
       expect(total, name).toBeCloseTo(SHEET.size ** 2, 6);
-      expect(f.steps).toHaveLength(folds(name));
+      // A crease that bends the paper is played as several soft ones.
+      expect(f.steps.filter((st) => !st.soft).length, name).toBeLessThanOrEqual(folds(name));
+      expect(f.steps.length, name).toBeGreaterThanOrEqual(folds(name));
       for (const st of f.steps) expect(st.ref).toBeLessThan(f.facets.length);
     }
   });
 
-  it('crease from edge to edge of the square', () => {
+  it('crease the square from edge to edge, and stay inside it after that', () => {
     const onEdge = ([u, v]: readonly [number, number]) => u === 0 || u === 1 || v === 0 || v === 1;
     for (const name of POSE_NAMES) {
-      for (const c of POSES[name].creases) {
+      for (const [k, c] of (POSES[name] as PoseDef).creases.entries()) {
         for (const end of [c.from, c.to]) {
           expect(end.every((x) => x >= 0 && x <= 1), `${name} crease end inside the sheet`).toBe(true);
-          expect(onEdge(end), `${name} crease end on the edge`).toBe(true);
+          // A later fold is made where the folded paper lies, and that may be well inside the square it came from.
+          if (k === 0) expect(onEdge(end), `${name} crease end on the edge`).toBe(true);
         }
         expect(Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1])).toBeGreaterThan(0.2);
       }
@@ -78,26 +83,32 @@ describe('poses', () => {
   it('fold through angles paper can take', () => {
     for (const name of POSE_NAMES) {
       const f = build(name);
+      // A rolled fold is a run of soft steps, none of them the fold itself.
+      const hard = (POSES[name] as PoseDef).creases.some((c) => c.roll) ? null : f.steps;
       for (const [k, c] of POSES[name].creases.entries()) {
         expect(Math.abs(c.angle), name).toBeGreaterThan(0);
         expect(Math.abs(c.angle), name).toBeLessThanOrEqual(180);
         // Only a fold laid fully flat counts as flat, and a flat fold never overshoots past 180.
-        expect(f.steps[k]!.flat).toBe(Math.abs(c.angle) === 180);
+        if (hard) expect(hard[k]!.flat, `${name} fold ${k}`).toBe(Math.abs(c.angle) === 180);
       }
       const v = POSES[name].view;
       for (const deg of [v.rx, v.ry, v.rz]) expect(Math.abs(deg)).toBeLessThanOrEqual(90);
       expect(v.s).toBeGreaterThan(0.8);
-      expect(v.s).toBeLessThan(1.2);
+      // A model folded down small (the helmet) is brought closer.
+      expect(v.s).toBeLessThanOrEqual(1.6);
       expect(POSES[name].pad).toBeGreaterThanOrEqual(0);
       expect(POSES[name].pad).toBeLessThanOrEqual(1);
     }
   });
 
   it('render finite pieces at every stage of every fold', () => {
+    const p = new FoldPlayer();
     for (const name of POSE_NAMES) {
       const f = build(name);
-      for (const t of [0, 0.3, 0.5, 0.8, 1]) {
-        const pieces = render(f, f.steps.map((s) => s.angle * t), t);
+      for (const t of [0, 0.15, 0.3, 0.5, 0.65, 0.8, 0.9, 1]) {
+        // The folds are made in turn, as they are played: all of them half made at once is a shape no paper takes.
+        p.scrub(name, t);
+        const pieces = render(f, p.angles(), p.amount());
         expect(pieces).toHaveLength(f.facets.length);
         for (const p of pieces) {
           for (const x of [...p.points.flat(), ...p.m, p.light, p.z]) expect(Number.isFinite(x), `${name} at ${t}`).toBe(true);
@@ -131,7 +142,7 @@ describe('poses', () => {
       if (shown) faced.push(name);
     }
     // The note and its everyday folds are the ones with a face; nothing the product celebrates with has one.
-    expect(new Set(faced)).toEqual(new Set(['flat', 'dogear', 'grip', 'peek', 'half', 'droop']));
+    expect(new Set(faced)).toEqual(new Set(['flat', 'dogear', 'grip', 'peek', 'tucked', 'droop']));
   });
 });
 
@@ -153,7 +164,7 @@ describe('fold player', () => {
         const { jump } = play(p);
         expect(p.current, `${from} -> ${to}`).toBe(to);
         expect(p.resting, `${from} -> ${to}`).toBe(true);
-        p.angles().forEach((a, i) => expect(a).toBeCloseTo(POSES[to].sculpt ? 1 : POSES[to].creases[i]!.angle, 6));
+        p.angles().forEach((a, i) => expect(a).toBeCloseTo(build(to).steps[i]!.angle, 6));
         // No fold leaps more than a few degrees in one frame at 60fps.
         expect(jump, `${from} -> ${to}`).toBeLessThan(MAX_STEP);
       }
@@ -162,7 +173,7 @@ describe('fold player', () => {
 
   it('is reversible: there and back again ends where it began', () => {
     for (const a of POSE_NAMES) {
-      const b: PoseName = a === 'hat' ? 'plane' : 'hat';
+      const b: PoseName = a === 'boat' ? 'plane' : 'boat';
       const p = new FoldPlayer(a);
       const start = p.angles();
       p.set(b);
@@ -189,10 +200,10 @@ describe('fold player', () => {
 
   it('snaps straight to a pose, and starts part-folded on request', () => {
     const p = new FoldPlayer('flat');
-    p.snap('hat');
+    p.snap('boat');
     expect(p.resting).toBe(true);
     expect(p.amount()).toBe(1);
-    p.from('half', 0.5);
+    p.from('tucked', 0.5);
     p.set('flat');
     expect(p.resting).toBe(false);
     play(p);
@@ -211,10 +222,29 @@ describe('fold player', () => {
   });
 
   it('survives a long frame', () => {
-    const p = new FoldPlayer('hat');
+    const p = new FoldPlayer('boat');
     p.set('fan');
     p.step(5);
     for (const a of p.angles()) expect(Number.isFinite(a)).toBe(true);
+  });
+});
+
+describe('a model with no face, folded along straight creases', () => {
+  const straight = POSE_NAMES.filter((n) => POSES[n].faceless && !POSES[n].sculpt);
+  it('stays in the middle as it gets smaller, and is turned on the table by its first fold only', () => {
+    expect(straight.length).toBeGreaterThan(3);
+    for (const name of straight) {
+      const v = POSES[name].view;
+      const p = new FoldPlayer(name);
+      for (let i = 0; i <= 40; i++) {
+        p.scrub(name, i / 40);
+        const at = render(build(name), p.angles(), p.amount()).flatMap((piece) => piece.points);
+        const mid = (k: 0 | 1) => (Math.min(...at.map((q) => q[k])) + Math.max(...at.map((q) => q[k]))) / 2;
+        // Perspective may pull the middle of a tilted shape a little to one side.
+        expect(Math.abs(mid(0) - 12), `${name} across at ${i / 40}`).toBeLessThan(Math.abs(v.x) + 1);
+        expect(Math.abs(mid(1) - 12), `${name} down at ${i / 40}`).toBeLessThan(Math.abs(v.y) + 1);
+      }
+    }
   });
 });
 
@@ -227,11 +257,6 @@ describe('crane last fold', () => {
     const p = new FoldPlayer();
     const N = 240;
     const from = 1 - 1 / foldGroups('crane').length;
-    const box = (q: readonly V2[]) => [Math.min(...q.map((v) => v[0])), Math.min(...q.map((v) => v[1])), Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => v[1]))] as const;
-    const overlap = (a: readonly V2[], b: readonly V2[]) => {
-      const [A, B] = [box(a), box(b)];
-      return Math.min(A[2], B[2]) - Math.max(A[0], B[0]) > 0.3 && Math.min(A[3], B[3]) - Math.max(A[1], B[1]) > 0.3;
-    };
     const swaps = new Map<string, number>();
     let before: Map<number, number> | null = null;
     for (let i = 0; i <= N; i++) {
@@ -242,7 +267,8 @@ describe('crane last fold', () => {
       if (before) {
         for (const a of pieces) {
           for (const b of pieces) {
-            if (a.facet >= b.facet || !overlap(a.points, b.points)) continue;
+            // Panels that only meet at a hinge cover nothing of each other, whichever is painted first.
+            if (a.facet >= b.facet || !overlap(a.points, b.points, 0.3)) continue;
             if (at.get(a.facet)! < at.get(b.facet)! === before.get(a.facet)! < before.get(b.facet)!) continue;
             const key = `${a.facet}/${b.facet}`;
             swaps.set(key, (swaps.get(key) ?? 0) + 1);
@@ -255,5 +281,35 @@ describe('crane last fold', () => {
     expect(worst).toEqual([]);
     // The wings do pass the body: the test is watching real crossings.
     expect(swaps.size).toBeGreaterThan(5);
+  });
+
+  it.each(POSE_NAMES)('%s shows the side of the paper that faces you, even a hair off edge-on', (name) => {
+    const f = build(name);
+    const p = new FoldPlayer();
+    const wrong: string[] = [];
+    for (let i = 0; i <= 400; i++) {
+      p.scrub(name, i / 400);
+      for (const q of render(f, p.angles(), p.amount())) {
+        const sum = q.points.reduce((a, [x, y], k) => a + x * q.points[(k + 1) % q.points.length]![1] - q.points[(k + 1) % q.points.length]![0] * y, 0) / 2;
+        const flat = f.facets[q.facet]!.poly;
+        const way = flat.reduce((a, [x, y], k) => a + x * flat[(k + 1) % flat.length]![1] - flat[(k + 1) % flat.length]![0] * y, 0);
+        // A flap of two layers shows the front on both faces.
+        if (Math.abs(sum) > 0.02 && !(q.front && f.def.sculpt?.doubled?.length) && q.front !== sum * way > 0) wrong.push(`${i / 400}: panel ${q.facet} (${sum.toFixed(3)})`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('paint order', () => {
+  it('puts a folded edge over the flat paper it lies against', () => {
+    const sheet = (x: number, seams: number[]) => {
+      const corners: V2[] = [[x, 8], [x + 4, 8], [x + 4, 16], [x, 16]];
+      return { pts: corners.map(([a, b]): V3 => [a, b, 0]), n: [0, 0, 1] as V3, screen: corners, c: [x + 2, 12, 0] as V3, seams };
+    };
+    const folded = sheet(8, [0, 1, 0, 0]);
+    const flat = sheet(12, [0, 0, 0, 0]);
+    expect(paintOrder([folded, flat])).toEqual([1, 0]);
+    expect(paintOrder([flat, folded])).toEqual([0, 1]);
   });
 });

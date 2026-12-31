@@ -306,10 +306,14 @@ export function addReport(report: FalsePositive): Promise<void> {
 
 export const clearReports = () => chrome.storage.local.set({ reports: [] });
 
-/** Typed wrapper for messaging the background worker. */
-export function send<R extends import('./types').Request>(req: R): Promise<import('./types').Response<R>> {
-  return chrome.runtime.sendMessage(req).catch((e: unknown) => ({
-    ok: false as const,
-    error: String(e).includes('context invalidated') ? 'grammarfree was updated. Reload this page to keep checking.' : String(e),
-  }));
+/** Typed wrapper for messaging the background worker. Never throws: after an update, Chrome throws from sendMessage itself. */
+export async function send<R extends import('./types').Request>(req: R): Promise<import('./types').Response<R>> {
+  try {
+    return await chrome.runtime.sendMessage(req);
+  } catch (e) {
+    return {
+      ok: false,
+      error: String(e).includes('context invalidated') ? 'grammarfree was updated. Reload this page to keep checking.' : String(e),
+    };
+  }
 }
