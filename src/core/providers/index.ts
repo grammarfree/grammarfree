@@ -1,4 +1,4 @@
-import { abortable, DEADLINE_MS, ProviderError, requestJson } from './transport';
+import { abortable, DEADLINE_MS, ProviderError, requestJson, requestReply, type Reply } from './transport';
 export { ProviderError } from './transport';
 import { ChatGptError } from '../chatgpt/oauth';
 import { complete as completeChatGpt, DEFAULT_CHATGPT_MODEL, listChatGptModels } from '../chatgpt/inference';
@@ -116,24 +116,33 @@ export function toGeminiSchema(s: any): any {
 const withSchema = (system: string, schema?: object) =>
   schema ? `${system}\n\nReply with only a JSON value that matches this JSON Schema, and nothing else:\n${JSON.stringify(schema)}` : system;
 
-/** Servers and models that refused the optional settings, so each is asked only once while the worker lives. */
+/** Servers and models that refused the optional settings, or streaming, so each is asked only once while the worker lives. */
 const plainOnly = new Set<string>();
+const noStream = new Set<string>();
 
 /**
  * Sends the request with its optional settings (reply schema, temperature), and
  * once more without them when the server refuses it: many servers that copy
- * these APIs, and older models, reject settings they don't know.
+ * these APIs, and older models, reject settings they don't know. Streaming is
+ * dropped on its own when the refusal names it: OpenAI streams some models,
+ * gpt-5-mini among them, only to organizations it has verified.
  */
-async function withFallback(c: ProviderConfig, request: (plain: boolean) => Promise<any>): Promise<any> {
+async function withFallback(c: ProviderConfig, request: (plain: boolean, stream: boolean) => Promise<Reply>): Promise<Reply> {
   const key = JSON.stringify([c.kind, c.baseUrl, c.model]);
-  if (plainOnly.has(key)) return request(true);
-  try {
-    return await request(false);
-  } catch (e) {
-    if (!(e instanceof ProviderError && (e.status === 400 || e.status === 422))) throw e;
-    const reply = await request(true);
-    plainOnly.add(key);
-    return reply;
+  let plain = plainOnly.has(key);
+  let stream = !noStream.has(key);
+  for (;;) {
+    try {
+      const reply = await request(plain, stream);
+      if (plain) plainOnly.add(key);
+      if (!stream) noStream.add(key);
+      return reply;
+    } catch (e) {
+      if (!(e instanceof ProviderError && (e.status === 400 || e.status === 422))) throw e;
+      if (stream && /stream/i.test(e.message)) stream = false;
+      else if (!plain) plain = true;
+      else throw e;
+    }
   }
 }
 
@@ -143,7 +152,20 @@ function requireWhole(c: ProviderConfig, stop: unknown) {
     throw new ProviderError(`${PROVIDERS[c.kind].label} ran out of room before finishing its reply. Try a shorter text or another model.`);
   }
   if (stop === 'refusal' || stop === 'content_filter') throw new ProviderError(`${PROVIDERS[c.kind].label} declined to answer for this text.`);
-  if (stop === 'schema_enforcement_failed') throw new ProviderError(`${PROVIDERS[c.kind].label} sent an unusable reply. Try again.`);
+  if (stop === 'schema_enforcement_failed' || stop === 'error') throw new ProviderError(`${PROVIDERS[c.kind].label} sent an unusable reply. Try again.`);
+}
+
+/** The text of a reply, once it is known to be whole. `read` takes one part's text and its reason for stopping. */
+function wholeText(c: ProviderConfig, { parts, ended }: Reply, read: (part: any) => { text?: string | null; stop?: string | null }): string {
+  let text = '';
+  for (const part of parts) {
+    const { text: more, stop } = read(part);
+    text += more ?? '';
+    requireWhole(c, stop);
+    if (stop) ended = true;
+  }
+  if (!ended) throw new ProviderError(`The reply from ${PROVIDERS[c.kind].label} ended early. Try again.`);
+  return text;
 }
 
 /** OpenAI's reasoning models (GPT-5 and later, o-series), which refuse any temperature but their own. */
@@ -153,20 +175,22 @@ function openaiCompatible(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
       const schema = opts?.schema;
-      const data = await withFallback(c, (plain) => requestJson(`${trim(c.baseUrl ?? '')}/chat/completions`, {
+      const reply = await withFallback(c, (plain, stream) => requestReply(`${trim(c.baseUrl ?? '')}/chat/completions`, {
         method: 'POST',
         signal: opts?.signal,
         headers: { 'content-type': 'application/json', ...(c.apiKey ? { authorization: `Bearer ${c.apiKey}` } : {}) },
         body: JSON.stringify({
           model: c.model,
+          ...(stream ? { stream } : {}),
           ...(plain || fixedTemperature(c.model) ? {} : { temperature: 0.2 }),
           ...(schema && !plain ? { response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } } } : {}),
           messages: [{ role: 'system', content: plain ? withSchema(system, schema) : system }, { role: 'user', content: user }],
         }),
       }));
-      const choice = data.choices?.[0];
-      requireWhole(c, choice?.message?.refusal ? 'refusal' : choice?.finish_reason);
-      return choice?.message?.content ?? '';
+      return wholeText(c, reply, ({ choices }) => {
+        const said = choices?.[0]?.delta ?? choices?.[0]?.message;
+        return { text: said?.content, stop: said?.refusal ? 'refusal' : choices?.[0]?.finish_reason };
+      });
     },
   };
 }
@@ -174,19 +198,19 @@ function openaiCompatible(c: ProviderConfig): Provider {
 function ollama(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
-      const data = await requestJson(`${trim(c.baseUrl ?? '')}/api/chat`, {
+      const reply = await requestReply(`${trim(c.baseUrl ?? '')}/api/chat`, {
         method: 'POST',
         signal: opts?.signal,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model: c.model,
-          stream: false,
+          stream: true,
           ...(opts?.schema ? { format: opts.schema } : {}),
           options: { temperature: 0.2 },
           messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         }),
       });
-      return data.message?.content ?? '';
+      return wholeText(c, reply, ({ message, done, done_reason }) => ({ text: message?.content, stop: done ? done_reason || 'stop' : undefined }));
     },
   };
 }
@@ -195,7 +219,7 @@ function anthropic(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
       const schema = opts?.schema;
-      const data = await withFallback(c, (plain) => requestJson(`${trim(c.baseUrl ?? '')}/v1/messages`, {
+      const reply = await withFallback(c, (plain, stream) => requestReply(`${trim(c.baseUrl ?? '')}/v1/messages`, {
         method: 'POST',
         signal: opts?.signal,
         headers: {
@@ -206,6 +230,7 @@ function anthropic(c: ProviderConfig): Provider {
         },
         body: JSON.stringify({
           model: c.model,
+          ...(stream ? { stream } : {}),
           // Current models think first, and that counts. No temperature: they refuse one.
           max_tokens: plain ? 4096 : 16_000,
           ...(schema && !plain ? { output_config: { format: { type: 'json_schema', schema } } } : {}),
@@ -213,8 +238,11 @@ function anthropic(c: ProviderConfig): Provider {
           messages: [{ role: 'user', content: user }],
         }),
       }));
-      requireWhole(c, data.stop_reason);
-      return (data.content ?? []).map((b: { text?: string }) => b.text ?? '').join('');
+      // A stream's parts carry `delta`; a plain reply has it all at the top.
+      return wholeText(c, reply, ({ content, delta, stop_reason }) => ({
+        text: delta?.text ?? (content ?? []).map((b: { text?: string }) => b.text ?? '').join(''),
+        stop: delta?.stop_reason ?? stop_reason,
+      }));
     },
   };
 }
@@ -222,10 +250,17 @@ function anthropic(c: ProviderConfig): Provider {
 /** Gemini 1.x and 2.x, which still take sampling settings. */
 export const legacyGemini = (model = '') => /^gemini-[12](\.|-)/.test(model);
 
+/** Gemini's reasons for stopping, in the words requireWhole knows. Only STOP is a whole reply. */
+function geminiStop(reason?: string) {
+  if (!reason || reason === 'STOP') return reason;
+  if (reason === 'MAX_TOKENS') return 'length';
+  return /^(SAFETY|RECITATION|LANGUAGE|BLOCKLIST|PROHIBITED_CONTENT|SPII)$/.test(reason) ? 'content_filter' : 'error';
+}
+
 function gemini(c: ProviderConfig): Provider {
   return {
     async complete(system, user, opts) {
-      const data = await requestJson(`${trim(c.baseUrl ?? '')}/v1beta/models/${c.model}:generateContent`, {
+      const reply = await requestReply(`${trim(c.baseUrl ?? '')}/v1beta/models/${c.model}:streamGenerateContent?alt=sse`, {
         method: 'POST',
         signal: opts?.signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': c.apiKey ?? '' },
@@ -240,7 +275,10 @@ function gemini(c: ProviderConfig): Provider {
           },
         }),
       });
-      return (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
+      return wholeText(c, reply, ({ candidates, promptFeedback }) => ({
+        text: (candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join(''),
+        stop: promptFeedback?.blockReason ? 'content_filter' : geminiStop(candidates?.[0]?.finishReason),
+      }));
     },
   };
 }

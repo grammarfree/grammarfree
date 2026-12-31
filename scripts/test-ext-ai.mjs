@@ -16,6 +16,16 @@ export async function testAi({ context, worker, base, record, log }) {
       // No answer leaves the request open, like a stalled provider.
       const out = answer(call);
       if (!out) return;
+      const part = (content, finish_reason = null) => res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason }] })}\n\n`);
+      if (!out.status && body.stream) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        const content = JSON.stringify({ suggestions: out });
+        part(content.slice(0, 20));
+        // 'started' leaves the reply open after its headers and first part.
+        if (out === 'started') return;
+        part(content.slice(20), 'stop');
+        return res.end('data: [DONE]\n\n');
+      }
       res.writeHead(out.status ?? 200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(out.status ? { error: out.status } : { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ suggestions: out }) } }] }));
     });
@@ -58,13 +68,22 @@ export async function testAi({ context, worker, base, record, log }) {
     if (withSchema !== 1 || !calls[0].body.response_format) throw new Error(`the reply schema was sent ${withSchema} times to a server that refuses it, not once`);
     log('a good AI suggestion survives a bad one, on a server that refuses the reply schema');
 
-    answer = () => undefined;
     const stalls = async (f, text) => {
       await f.fill(text);
       await until(() => waiting(text), `no AI check was sent for "${text}"`);
       return waiting(text);
     };
     const closes = (call, when) => until(() => call.closed, `the AI request stayed open after ${when}`);
+
+    answer = () => 'started';
+    const begun = await stalls(field, 'This reply starts and then stalls.');
+    // Time for the headers to reach the extension.
+    await new Promise((ok) => setTimeout(ok, 500));
+    if (begun.closed) throw new Error('the streaming AI request was closed before the text changed');
+    answer = () => undefined;
+    await stalls(field, 'This text replaces it.');
+    await closes(begun, 'the text changed while its reply was arriving');
+    log('an AI request whose reply has started is closed on newer text');
 
     const old = await stalls(field, 'This first version stalls.');
     const newer = await stalls(field, 'This second version stalls too.');

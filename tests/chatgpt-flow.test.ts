@@ -368,7 +368,7 @@ describe('inference', () => {
     vi.stubGlobal('chrome', { storage: { local: signedIn({ expiresAt: Date.now() + 3_600_000 }) } });
     const f = vi.fn()
       .mockResolvedValueOnce(sse([{ type: 'response.output_text.delta', delta: 'ok' }, { type: 'response.completed' }]))
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'ok' } }] }) });
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })));
     vi.stubGlobal('fetch', f);
     await createProvider({ kind: 'chatgpt', account: 'me@example.com' }).complete('s', 'u');
     await createProvider({ kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-key', model: 'm' }).complete('s', 'u');
