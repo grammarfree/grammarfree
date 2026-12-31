@@ -2,13 +2,14 @@
 .welcome { max-width: 680px; min-height: 100dvh; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; }
 
 /* Progress */
-.dots { display: flex; justify-content: center; gap: 8px; padding: 8px 0 20px; }
-.dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: var(--gf-r-pill); background: var(--gf-rule); cursor: pointer;
+.dots { display: flex; justify-content: center; padding: 0 0 12px; }
+/* Each dot is drawn at 8px inside a 24px target. */
+.dot { box-sizing: content-box; width: 8px; height: 8px; padding: 8px; border: 0; border-radius: var(--gf-r-pill); background: var(--gf-rule) content-box; cursor: pointer;
   transition: width 240ms var(--gf-ease), background-color 240ms var(--gf-ease); }
-.dot:hover { background: var(--gf-faint); }
-.dot[data-state='past'] { background: var(--gf-graphite); }
-.dot[data-state='now'] { width: 24px; background: var(--gf-ink); }
-.dot:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: 3px; }
+.dot:hover { background-color: var(--gf-faint); }
+.dot[data-state='past'] { background-color: var(--gf-graphite); }
+.dot[data-state='now'] { width: 24px; background-color: var(--gf-ink); }
+.dot:focus-visible { outline: 2px solid var(--gf-focus); outline-offset: -5px; }
 
 /* The buddy and what it says */
 .guide { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }

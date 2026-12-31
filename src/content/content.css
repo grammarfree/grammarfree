@@ -511,10 +511,9 @@ h3 { margin: 0 0 var(--gf-space-2); font: 600 var(--gf-fs-sm)/1.3 var(--gf-ui); 
   .mark[data-draw] { animation: none !important; }
 }
 
-/* Keyboard hints: kbd itself comes from components.css. The card's keys show once focus is inside it. */
+/* Keyboard hints: kbd itself comes from components.css. The card's foot says how to get in, then its keys once focus is inside it. */
 .root kbd { min-width: 18px; margin: 0 1px; text-align: center; }
-.card-keys { display: none; margin: 10px 0 0; padding-top: var(--gf-space-2); border-top: 1px solid var(--gf-rule); font: 400 var(--gf-fs-xs)/1.8 var(--gf-ui); color: var(--gf-graphite); }
-.card:focus-within .card-keys { display: block; }
+.card-keys { margin: 10px 0 0; padding-top: var(--gf-space-2); border-top: 1px solid var(--gf-rule); font: 400 var(--gf-fs-xs)/1.8 var(--gf-ui); color: var(--gf-graphite); }
 .card-keys kbd { margin-right: 2px; }
 .card-keys kbd:not(:first-child) { margin-left: 6px; }
 .hint.keys kbd:not(:first-child) { margin-left: 4px; }

@@ -1,12 +1,15 @@
 import { matchesFilter } from './mood';
+import { isClearFix } from '../core/local/map';
 import { send, withWord } from '../core/storage';
 import type { Category, QuickSet, Request, Result, ReviewFilter, RewriteMode, Suggestion } from '../core/types';
+import { ruleName } from '../core/local/map';
 import { CATEGORY_LABEL } from '../ui/components';
-import { editField, revealRange } from './geometry';
+import { editField, isTextControl, revealRange } from './geometry';
 import { changeEntry, declineEntry, pushEntry, undoPlan, type HistoryEntry } from './history';
 import type { Box } from './layout';
 import { DONE_FOR } from './mood';
-import type { FieldSession } from './session';
+import { markOf, type FieldSession } from './session';
+import { adapterFor } from './sites';
 import { store, type Pill, type Tab, type Toolbar } from './store';
 import { dismissKey, rebase, sentenceAround, successorAfterEdit } from './text';
 
@@ -159,12 +162,23 @@ export function dismiss(id: string) {
   if (!s || !session) return;
   const anchor = leave(id);
   const key = dismissKey(s);
+  const marks = rememberDismissed(session, [key]);
   store.dismissed.add(key);
   void send({ type: 'dismissed', category: s.category, word: canLearn(s) ? s.original.trim() : undefined });
   const shown = { before: s.original, after: s.replacements[0] ?? s.original, category: s.category };
-  const entry = record(declineEntry(session.historyField, shown, { dismissKey: key }));
+  const entry = record(declineEntry(session.historyField, shown, { dismissKey: key, marks }));
   session.remerge();
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: 'Dismissed', entry: entry.id });
+}
+
+/**
+ * Ask the worker to remember, for after a reload, every suggestion in the field
+ * that dismissing `keys` hides. Call it before they leave the field's list.
+ */
+function rememberDismissed(session: FieldSession, keys: string[]) {
+  const marks = session.suggestions.filter((s) => keys.includes(dismissKey(s))).map((s) => markOf(s, session.text));
+  void send({ type: 'remember', marks });
+  return marks;
 }
 
 /** Suggestions on this field like `s`: the same kind and title, so the same rule. */
@@ -179,9 +193,10 @@ export function dismissAllLike(id: string) {
   const anchor = leave(id);
   store.card = null;
   const keys = all.map(dismissKey);
+  const marks = rememberDismissed(session, keys);
   for (const k of keys) store.dismissed.add(k);
   const entry = record(
-    declineEntry(session.historyField, { before: s.title, after: s.title, category: s.category }, { dismissKey: keys[0]!, moreKeys: keys.slice(1) }),
+    declineEntry(session.historyField, { before: s.title, after: s.title, category: s.category }, { dismissKey: keys[0]!, moreKeys: keys.slice(1), marks }),
   );
   session.remerge();
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Dismissed ${all.length} like this`, entry: entry.id });
@@ -227,6 +242,26 @@ export function hideKind(category: Category) {
   if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Hiding ${label.toLowerCase()} suggestions on this page`, entry: entry.id });
 }
 
+const setRuleOff = (rule: string, off: boolean) => {
+  const rest = store.settings.rulesOff.filter((r) => r !== rule);
+  // Optimistic: the worker writes it and the settings come back the same.
+  store.settings = { ...store.settings, rulesOff: off ? [...rest, rule] : rest };
+  void send({ type: off ? 'rule-off' : 'rule-on', rule });
+};
+
+/** Stop one Harper rule everywhere, until the user turns it back on in Settings or undoes it here. */
+export function turnOffRule(id: string) {
+  const s = find(id);
+  const session = store.session;
+  if (!s?.rule || !session) return;
+  const anchor = leave(id);
+  const name = ruleName(s.rule);
+  setRuleOff(s.rule, true);
+  const entry = record(declineEntry(session.historyField, { before: name, after: name, category: s.category }, { rule: s.rule }));
+  session.remerge();
+  if (anchor) showPill({ anchor, tone: 'dismissed', lead: `Turned off the “${name}” rule`, entry: entry.id });
+}
+
 export async function addToDictionary(id: string) {
   const s = find(id);
   if (!s) return;
@@ -237,16 +272,82 @@ export async function addToDictionary(id: string) {
   await send({ type: 'add-word', word });
 }
 
-/** Fixes that can be applied without a decision: one suggested replacement, correctness only. */
+/** Fixes that can be applied without a decision: a clear replacement, correctness only. */
 export const autoFixable = (list: Suggestion[], category: Category = 'correctness') =>
-  list.filter((s) => s.category === category && s.replacements.length === 1);
+  list.filter((s) => s.category === category && isClearFix(s));
+
+/** `text` with every fix in `run` applied, and each text on the way there, last fix first so offsets hold. */
+function applied(text: string, run: Suggestion[]) {
+  return [...run].reverse().reduce<string[]>((steps, s) => {
+    const from = steps.at(-1) ?? text;
+    return [...steps, from.slice(0, s.start) + s.replacements[0]! + from.slice(s.end)];
+  }, []);
+}
+
+/**
+ * Whether `run` (in text order) can go in as one edit, and so one undo step. A textarea or input takes any
+ * run. A rich editor only takes one inside a single text node, where retyping what lies between can't lose
+ * formatting, links or line breaks, and where no spacing is there for the browser to rewrite.
+ */
+function oneEdit(session: FieldSession, run: Suggestion[]): boolean {
+  if (run.some((s, i) => i && s.start < run[i - 1]!.end)) return false;
+  const { el, model, text } = session;
+  const result = applied(text, run).at(-1)!;
+  // An insertion over maxlength is cut short, which would lose the text at the end of the run.
+  if (isTextControl(el)) return el.maxLength < 0 || result.length <= el.maxLength;
+  // A site's own editor path is only trusted with one word at a time.
+  if (!model || adapterFor()?.replace) return false;
+  const from = run[0]!.start;
+  const to = run.at(-1)!.end;
+  const spacing = /^\s|\s$|\s\s|[^\S ]/;
+  if (spacing.test(text.slice(from, to)) || spacing.test(result.slice(from, result.length - (text.length - to)))) return false;
+  return model.nodes.some((node, i) => model.starts[i]! <= from && to <= model.starts[i]! + node.data.length);
+}
+
+/** Apply a run as a single edit, logged and counted fix by fix. False if it did not go in. */
+function applyTogether(session: FieldSession, run: Suggestion[]): boolean {
+  const steps = applied(session.text, run);
+  const result = steps.at(-1)!;
+  const from = run[0]!.start;
+  const to = run.at(-1)!.end;
+  session.steps = steps;
+  const ok = editField(session, from, to, result.slice(from, result.length - (session.text.length - to)));
+  session.steps = null;
+  if (!ok) return false;
+  session.markSettled();
+  let shift = 0;
+  const placed = run.map((s) => {
+    const at = s.start + shift;
+    shift += s.replacements[0]!.length - (s.end - s.start);
+    return { s, at };
+  });
+  for (const { s, at } of placed.reverse()) {
+    const after = s.replacements[0]!;
+    const without = result.slice(0, at) + s.original + result.slice(at + after.length);
+    void send({ type: 'accepted', category: s.category });
+    record(changeEntry('fix', session.historyField, without, result, { before: s.original, after, category: s.category }));
+    session.forget({ start: at, end: at + s.original.length, original: s.original });
+  }
+  session.remerge();
+  return true;
+}
 
 export function acceptAll(category: Category = 'correctness') {
   const session = store.session;
   if (!session) return;
+  session.sync();
+  const runs: Suggestion[][] = [];
+  for (const s of autoFixable(session.suggestions, category).sort((a, b) => a.start - b.start)) {
+    const run = runs.at(-1);
+    if (run && oneEdit(session, [...run, s])) run.push(s);
+    else runs.push([s]);
+  }
   // Last first, so earlier offsets stay valid while the text changes.
-  const todo = autoFixable(session.suggestions, category).sort((a, b) => b.start - a.start);
-  for (const s of todo) apply(s, s.replacements[0]!);
+  for (const run of runs.reverse()) {
+    if (run.length > 1 && applyTogether(session, run)) continue;
+    // One at a time: each is skipped if the text under it is no longer what was checked.
+    for (const s of run.reverse()) apply(s, s.replacements[0]!);
+  }
   store.panel.expanded = null;
   store.card = null;
   store.update();
@@ -268,6 +369,11 @@ export function undo(entryId: number): boolean {
     if (e.dismissKey) store.dismissed.delete(e.dismissKey);
     for (const k of e.moreKeys ?? []) store.dismissed.delete(k);
     if (e.hidden) store.hiddenKinds.delete(e.hidden);
+    if (e.rule) setRuleOff(e.rule, false);
+    if (e.marks) {
+      void send({ type: 'forget', marks: e.marks });
+      store.session?.restore(e.marks.map((m) => m.key));
+    }
     // Every field on the page shares these; the active one shows the change now, others when they resume.
     store.session?.remerge();
     store.update();
@@ -313,9 +419,8 @@ export function stepCard(dir: 1 | -1): boolean {
   const next = all[(i + dir + all.length) % all.length];
   if (!next || next.id === store.card?.id) return false;
   reveal(next.id);
-  store.card = { id: next.id };
+  store.card = { id: next.id, focus: true };
   store.highlight = next.id;
-  store.cardFocus = true;
   store.update();
   return true;
 }
@@ -325,15 +430,14 @@ export function focusFirstCard() {
   const first = shown()[0] ?? store.session?.suggestions[0];
   if (!first) return false;
   reveal(first.id);
-  openCard(first.id);
-  store.cardFocus = true;
+  openCard(first.id, { focus: true });
   return true;
 }
 
-export function openCard(id: string) {
+export function openCard(id: string, how: { clicked?: boolean; focus?: boolean } = {}) {
   clearTimeout(pillTimer);
   store.pill = null;
-  store.card = { id };
+  store.card = { id, ...how };
   store.highlight = id;
   store.toolbar = null;
   store.update();

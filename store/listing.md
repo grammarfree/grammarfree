@@ -30,11 +30,11 @@ Works with the AI provider you choose: cloud providers with your own API key or 
 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
-- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose and to no one else. With a model that runs on your own computer, it stays there.
-- Your settings, dictionary, API key and ChatGPT sign-in stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
+- For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose. If you add backup providers and that request fails, the same text goes to your backups in turn. It goes to no one else. With a model that runs on your own computer and no online backup, it stays there.
+- Your settings, dictionary, API keys, ChatGPT sign-in tokens and ChatGPT account email stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
 - No analytics, no tracking, no ads.
 - Password fields, read-only and disabled fields, and fields marked spellcheck="false" are never checked.
-- With Continue with ChatGPT, the text goes from the browser to OpenAI on the user's ChatGPT account and plan. grammarfree gets no access to their chats, and the sign-in tokens stay in the browser. Signing out revokes them with OpenAI.
+- With Continue with ChatGPT, the text goes from the browser to OpenAI on the user's ChatGPT account and plan. grammarfree gets no access to their chats, and the sign-in tokens and account email are kept in the browser. Signing out deletes them there and revokes the sign-in with OpenAI.
 - Google may use text sent through the free Gemini tier to improve its products. For private writing, use a paid key or a local model.
 
 Limits
@@ -82,7 +82,7 @@ Paste each into the matching field. The dashboard lists permissions from the man
 `storage`
 
 ```text
-Saves the user's settings, writing styles, personal dictionary, per-site off switches and pauses, AI provider API key or ChatGPT sign-in tokens, and a list of suggestions the user reported as wrong, in the browser's local extension storage. Nothing is synced or uploaded.
+Saves the user's settings, writing styles, personal dictionary, per-site off switches and pauses, AI provider API keys, ChatGPT sign-in tokens and account email, and a list of suggestions the user reported as wrong, in the browser's local extension storage. Nothing is synced or uploaded.
 ```
 
 `activeTab`
@@ -103,6 +103,12 @@ Adds one item, "Check with grammarfree", to the right-click menu in editable tex
 When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes the extension at that time so the toolbar button shows it is on again. No data is involved.
 ```
 
+`declarativeNetRequestWithHostAccess`
+
+```text
+Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. The extension adds one temporary rule when an AI request starts and removes it afterwards. If Chrome stops the extension's worker first, the rule is removed when the worker next starts, or when Chrome restarts. The rule is limited to the extension's own requests and removes a header it never sends. It blocks, redirects and changes nothing, and does not apply to web pages.
+```
+
 Host permissions `http://localhost/*`, `http://127.0.0.1/*`, `https://auth.openai.com/*` and `https://api.openai.com/*`
 
 ```text
@@ -112,7 +118,7 @@ localhost and 127.0.0.1 let the extension send requests to AI models the user ru
 Content script on `https://*/*` and `http://*/*` (the install warning about reading data on all websites)
 
 ```text
-The extension has to run on the pages where people write. Its content script finds the text field the user is editing, draws underlines under mistakes, shows suggestion cards, and replaces text when the user accepts a suggestion. It acts only on the focused field and never reads other page content. It skips password, read-only and disabled fields, and does nothing on sites the user has turned off. It runs on every http and https page, including frames, because people write on any site. It reads the field that has focus as the user types, and sends text to the user's AI provider only after they pause.
+The extension has to run on the pages where people write. Its content script finds the text field the user is editing, draws underlines under mistakes, shows suggestion cards, and replaces text when the user accepts a suggestion. It acts only on the focused field and never reads other page content. It skips password, read-only and disabled fields, and does nothing on sites the user has turned off. It runs on every http and https page, including frames, because people write on any site. It reads the field that has focus as the user types, and sends text to the user's AI provider only after they pause. If that request fails, it sends the same text to any backup providers the user added.
 ```
 
 Optional host permissions `https://*/*` and `http://*/*`
@@ -134,8 +140,11 @@ Answer: No, I am not using remote code. All code, including the WebAssembly gram
 
 Tick the types of data the extension handles:
 
-- Website content: the text of the field being edited, sent to the AI provider the user chose.
-- Authentication information: the provider API key, stored on the device and sent only to that provider.
+- Personally identifiable information: the email on the user's ChatGPT account (with Continue with ChatGPT), stored on the device. The sign-in's ID token, stored with it, can also carry a name.
+- Authentication information: provider API keys and ChatGPT sign-in tokens, stored on the device. Each is sent only to its own provider.
+- Website content: the text of the field being edited, sent to the AI provider the user chose and, if that request fails, to the backup providers the user added.
+
+Google's [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) counts an email address as personally identifiable information, and asks for disclosure even when data stays on the device.
 
 Leave the other types unticked. If the form's definitions read differently from this list when you open it, follow the form's definitions.
 

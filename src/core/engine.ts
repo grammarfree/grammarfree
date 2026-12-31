@@ -99,7 +99,7 @@ export class Engine {
   /** The latest check of each field. */
   private fields = new Map<string, AbortController>();
   private limiters = new Map<string, { budget: RateLimiter; active: number }>();
-  /** Called each time the provider checks new text; cached, shared, failed and test checks don't count. */
+  /** Called each time the provider checks new text; cached, shared, failed, test and uncounted checks don't count. */
   onCheckSent?: () => void;
 
   constructor(
@@ -161,14 +161,15 @@ export class Engine {
    * provider. `fresh` sends everything, for a connection test after the key or
    * address changed. A new check of the same `field` replaces the one before it,
    * whose request is cancelled unless this one still needs some of its paragraphs.
+   * `count: false` keeps its requests from onCheckSent.
    */
-  async check(text: string, s: Settings, goals: Goals = s.goals, { fresh = false, field }: { fresh?: boolean; field?: string } = {}): Promise<Suggestion[]> {
+  async check(text: string, s: Settings, goals: Goals = s.goals, { fresh = false, count = true, field }: { fresh?: boolean; count?: boolean; field?: string } = {}): Promise<Suggestion[]> {
     const ctl = new AbortController();
     const older = field === undefined ? undefined : this.fields.get(field);
     if (field !== undefined) this.fields.set(field, ctl);
     const held = new Set<Job>();
     try {
-      return await this.runCheck(text, s, goals, fresh, ctl.signal, held, () => older?.abort());
+      return await this.runCheck(text, s, goals, fresh, count, ctl.signal, held, () => older?.abort());
     } finally {
       older?.abort();
       for (const job of held) this.release(job);
@@ -194,7 +195,7 @@ export class Engine {
     job.ctl.abort();
   }
 
-  private start(batch: [string, Para][], s: Settings, goals: Goals, fresh: boolean): Job {
+  private start(batch: [string, Para][], s: Settings, goals: Goals, fresh: boolean, count: boolean): Job {
     const ctl = new AbortController();
     const results = this.checkBatch(batch.map(([, p]) => p), s, goals, { failover: !fresh, signal: ctl.signal })
       .then((list) => new Map(batch.map(([k], i) => [k, list[i]!])));
@@ -202,11 +203,11 @@ export class Engine {
     if (fresh) return job;
     for (const [k] of batch) this.inflight.set(k, job);
     const over = () => batch.forEach(([k]) => { if (this.inflight.get(k) === job) this.inflight.delete(k); });
-    results.then(() => { over(); this.onCheckSent?.(); }, over);
+    results.then(() => { over(); if (count) this.onCheckSent?.(); }, over);
     return job;
   }
 
-  private async runCheck(text: string, s: Settings, goals: Goals, fresh: boolean, signal: AbortSignal, held: Set<Job>, replaceOlder: () => void) {
+  private async runCheck(text: string, s: Settings, goals: Goals, fresh: boolean, count: boolean, signal: AbortSignal, held: Set<Job>, replaceOlder: () => void) {
     const paras = paragraphs(text);
     const skey = await this.settingsKey(s, goals);
     // A paragraph's result depends on the dictionary words it contains, and on no
@@ -260,7 +261,7 @@ export class Engine {
         batch.push(entry);
       }
       if (batch.length) {
-        const job = this.start(batch, s, goals, fresh);
+        const job = this.start(batch, s, goals, fresh, count);
         this.hold(job, held);
         await take(job);
       } else {

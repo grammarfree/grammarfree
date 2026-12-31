@@ -1,7 +1,7 @@
 import { Dialect as HarperDialect, LocalLinter, SuggestionKind, createBinaryModuleFromUrl } from 'harper.js';
 import type { Lint } from 'harper.js';
 import type { Dialect, Suggestion } from '../types';
-import { mapLints, type RawLint } from './map';
+import { mapLints, plainDescription, type RawLint } from './map';
 
 export interface LocalLintOptions {
   dialect: Dialect;
@@ -116,8 +116,10 @@ const pending = new Map<string, PendingLint>();
 async function lint(text: string, opts: LocalLintOptions) {
   if (!text.trim()) return [];
   const e = await sync(await getEngine(opts.dialect), opts);
-  const lints = await e.linter.lint(text);
-  return mapLints(text, lints.map(toRaw));
+  // Grouped by the rule that raised each, so the user can turn that rule off.
+  const rules = await e.linter.organizedLints(text);
+  const lints = Object.entries(rules).flatMap(([rule, list]) => list.map((l) => ({ ...toRaw(l), rule })));
+  return mapLints(text, lints.sort((a, b) => a.start - b.start || a.end - b.end));
 }
 
 export function lintLocal(text: string, opts: LocalLintOptions, field?: string, revision = 0): Promise<Suggestion[]> {
@@ -138,4 +140,15 @@ export function lintLocal(text: string, opts: LocalLintOptions, field?: string, 
     return latest.run();
   });
   return result;
+}
+
+/** What each of `rules` does, in Harper's words. Rules Harper says nothing useful about are left out. */
+export function describeRules(rules: string[], dialect: Dialect): Promise<Record<string, string>> {
+  return serial(async () => {
+    const all = await (await getEngine(dialect)).linter.getLintDescriptions();
+    return Object.fromEntries(rules.flatMap((r) => {
+      const about = plainDescription(all[r] ?? '');
+      return about ? [[r, about]] : [];
+    }));
+  });
 }

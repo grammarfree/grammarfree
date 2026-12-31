@@ -195,10 +195,14 @@ export function mergeSuggestions(
   ai: Suggestion[],
   dismissed: Set<string>,
   dictionary: string[] = [],
+  rulesOff: string[] = [],
 ): Suggestion[] {
   const dict = new Set(dictionary.map((w) => w.toLowerCase()));
   const overlapsAi = (l: Suggestion) => ai.some((a) => a.start < l.end && l.start < a.end);
-  const all = [...ai, ...dropOverlaps(local).filter((l) => !overlapsAi(l))]
+  // Turned-off rules go first, so one can't hide another rule's flag on the same words.
+  const on = local.filter((l) => !l.rule || !rulesOff.includes(l.rule));
+  const all = [...ai, ...dropOverlaps(on).filter((l) => !overlapsAi(l))]
+    .filter((s) => !s.remembered)
     .filter((s) => !dismissed.has(dismissKey(s)))
     .filter((s) => !(s.category === 'correctness' && dict.has(s.original.trim().toLowerCase())))
     .sort((a, b) => a.start - b.start || a.end - b.end);
