@@ -34,9 +34,12 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 ### Fixed
 
 - **Fixes stick in CKEditor**: accepting a suggestion in a CKEditor 5 field used to change nothing; it now applies, and undo takes it back.
+- **Cancelled AI requests stop in Chrome 161 and later**: changing the text or closing the page left the request open, and the provider kept working on it.
 - **Other languages are left alone**: a paragraph that isn't in English is no longer underlined almost word for word. Chrome's own spellcheck comes back for it, and the AI check reads it by its own language's rules.
+- **Settings read better and fit a phone**: links, badges and chart dates have enough contrast, nothing scrolls sideways, and a provider that still needs a key no longer says Active.
 - **Right-click check works in search boxes**: it used to report a blank page.
 - **Tab stays yours while you type**: a card that opens by itself no longer catches Tab. Press `Alt+Shift+K` to move into it; Tab still moves into a card you clicked open.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
+- **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main

@@ -42,6 +42,30 @@ describe('providers', () => {
     expect(await createProvider({ kind: 'gemini', baseUrl: 'https://g', apiKey: 'k', model: 'm' }).complete('s', 'u')).toBe('ok');
   });
 
+  it('gemini refuses a reply that was cut off or blocked, and passes a whole one', async () => {
+    const ask = (body: unknown) => {
+      mockFetch(body);
+      return createProvider({ kind: 'gemini', baseUrl: 'https://g', apiKey: 'k', model: 'm' }).complete('s', 'u');
+    };
+    const said = (finishReason?: string) => ({ candidates: [{ content: { parts: [{ text: 'half a rewr' }] }, finishReason }] });
+    expect(await ask(said('STOP'))).toBe('half a rewr');
+    expect(await ask(said())).toBe('half a rewr');
+    await expect(ask(said('MAX_TOKENS'))).rejects.toThrow('Google Gemini ran out of room');
+    await expect(ask(said('SAFETY'))).rejects.toThrow('Google Gemini declined');
+    await expect(ask(said('OTHER'))).rejects.toThrow('Google Gemini sent an unusable reply');
+    await expect(ask({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } })).rejects.toThrow('Google Gemini declined');
+  });
+
+  it('ollama refuses a reply that was cut off, and passes a whole one', async () => {
+    const ask = (done_reason?: string) => {
+      mockFetch({ message: { content: 'half a rewr' }, done: true, done_reason });
+      return createProvider({ kind: 'ollama', baseUrl: 'http://localhost:11434', model: 'm' }).complete('s', 'u');
+    };
+    expect(await ask('stop')).toBe('half a rewr');
+    expect(await ask()).toBe('half a rewr');
+    await expect(ask('length')).rejects.toThrow('Ollama ran out of room');
+  });
+
   it('surfaces HTTP errors', async () => {
     mockFetch({}, false);
     await expect(createProvider({ kind: 'openai-compatible', baseUrl: 'https://x', model: 'm' }).complete('s', 'u')).rejects.toThrow(/500/);
@@ -181,6 +205,73 @@ describe('reply schema and settings a server may refuse', () => {
     await expect(claude('m').complete('s', 'u')).rejects.toThrow(/ran out of room/);
     mockFetch({ content: [], stop_reason: 'refusal' });
     await expect(claude('m').complete('s', 'u')).rejects.toThrow(/declined/);
+  });
+});
+
+describe('closing cancelled requests (issue #36)', () => {
+  const ask = () => createProvider({ kind: 'ollama', baseUrl: 'http://localhost:1', model: 'm' }).complete('s', 'u');
+  const answer = () => new Response(JSON.stringify({ message: { content: 'hi' } }));
+
+  it('holds a header rule for its own requests from before the first is sent until the last is over', async () => {
+    let on = false;
+    const updateSessionRules = vi.fn(async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; });
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules } });
+    const replies: ((r: Response) => void)[] = [];
+    vi.stubGlobal('fetch', vi.fn(() => {
+      expect(on).toBe(true);
+      return new Promise<Response>((ok) => replies.push(ok));
+    }));
+    const [first, second] = [ask(), ask()];
+    await vi.waitFor(() => expect(replies).toHaveLength(2));
+    expect(updateSessionRules.mock.calls[0]![0].addRules).toMatchObject([{ action: { type: 'modifyHeaders' }, condition: { initiatorDomains: ['own-id'] } }]);
+    replies[0]!(answer());
+    await first;
+    expect(on).toBe(true);
+    replies[1]!(answer());
+    await second;
+    expect(on).toBe(false);
+  });
+
+  it('still asks when Chrome refuses the rule', async () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async () => { throw new Error('no'); } } });
+    vi.stubGlobal('fetch', vi.fn(async () => answer()));
+    expect(await ask()).toBe('hi');
+  });
+
+  it('still asks when the rule never settles, and takes the rule away after it', async () => {
+    vi.useFakeTimers();
+    try {
+      const updates: string[] = [];
+      vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: ({ addRules }: { addRules: unknown[] }) => {
+        updates.push(addRules.length ? 'add' : 'remove');
+        return new Promise(() => {});
+      } } });
+      const f = vi.fn(async () => answer());
+      vi.stubGlobal('fetch', f);
+      const reply = ask();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(f).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await reply).toBe('hi');
+      // Chrome applies them in this order, so an add that lands late is still taken away.
+      expect(updates).toEqual(['add', 'remove']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the rule away after a cancel the provider ignores', async () => {
+    let on = false;
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; } } });
+    const availability = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('LanguageModel', { availability });
+    const ctl = new AbortController();
+    const reply = createProvider({ kind: 'chrome-ai' }).complete('s', 'u', { signal: ctl.signal });
+    await vi.waitFor(() => expect(availability).toHaveBeenCalled());
+    expect(on).toBe(true);
+    ctl.abort();
+    await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
+    expect(on).toBe(false);
   });
 });
 
