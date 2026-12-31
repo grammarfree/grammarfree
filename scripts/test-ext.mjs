@@ -156,6 +156,12 @@ try {
     .catch(() => { throw new Error('no underline (.mark) appeared for the misspellings within 20s'); });
   log(`underlines: ${await marks.count()}`);
 
+  // A card on screen keeps the worker up: a save clicked while it sleeps is lost if the page closes at once.
+  await worker.evaluate(() => {
+    globalThis.pings = 0;
+    chrome.runtime.onMessage.addListener((m) => { if (m?.type === 'stay-awake') globalThis.pings++; });
+  });
+
   // Accept a suggestion from its card, then take it back with the editor's own undo: fixes are
   // typed in with insertText, so Ctrl+Z (⌘Z) must restore the words.
   const before = await field.inputValue();
@@ -172,6 +178,8 @@ try {
   if (!opened) throw new Error('clicking an underlined word never opened a card with Accept');
   const label = await accept.getAttribute('aria-label');
   log(`card open: ${label}`);
+  await page.waitForTimeout(500);
+  if (!(await worker.evaluate(() => globalThis.pings))) throw new Error('opening a card did not reach the worker, so it may be asleep for the click that saves');
   await accept.click();
   const valueOf = () => document.querySelector('#mail-body').value;
   await page.waitForFunction((t) => document.querySelector('#mail-body').value !== t, before, { timeout: 5000 })

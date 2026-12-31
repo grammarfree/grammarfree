@@ -435,14 +435,18 @@ export function addReport(report: FalsePositive): Promise<void> {
 
 export const clearReports = () => chrome.storage.local.set({ reports: [] });
 
+/** Chrome's words when the worker goes away with a message unanswered. Other times sendMessage just resolves undefined. */
+const WORKER_GONE = /message (channel|port) closed|Receiving end does not exist/;
+
+const noAnswer = () => ({ ok: false as const, code: 'no-answer', error: 'grammarfree stopped before it could answer. Try again.' });
+
 /** Typed wrapper for messaging the background worker. Never throws: after an update, Chrome throws from sendMessage itself. */
 export async function send<R extends import('./types').Request>(req: R): Promise<import('./types').Response<R>> {
   try {
-    return await chrome.runtime.sendMessage(req);
+    return (await chrome.runtime.sendMessage(req)) ?? noAnswer();
   } catch (e) {
-    return {
-      ok: false,
-      error: String(e).includes('context invalidated') ? 'grammarfree was updated. Reload this page to keep checking.' : String(e),
-    };
+    const text = String(e);
+    if (text.includes('context invalidated')) return { ok: false, error: 'grammarfree was updated. Reload this page to keep checking.' };
+    return WORKER_GONE.test(text) ? noAnswer() : { ok: false, error: text };
   }
 }
