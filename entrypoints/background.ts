@@ -7,7 +7,7 @@ import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
-import { activeOn, addReport, bumpStats, contentSettings, loadSettings, nextWake, recordStatsEvent, updateSettings, withWord } from '../src/core/storage';
+import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
 import { BADGE_COLOR, BADGE_TEXT_COLOR, buttonState } from '../src/core/badge';
@@ -410,7 +410,10 @@ export default defineBackground(() => {
     scheduleUpdateCheck();
     ensureContextMenu();
   });
+  // Save the changes of pages that closed before they could: one just made, or one from before Chrome quit.
+  void saveLeftChanges();
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && leftChange(changes)) void saveLeftChanges();
     if (area === 'local' && changes.settings) {
       void inTurn(repaint);
       void chrome.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => tab.id === undefined ? undefined :
