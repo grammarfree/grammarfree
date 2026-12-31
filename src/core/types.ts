@@ -238,7 +238,9 @@ export type Request =
   | { type: 'dismiss-update'; version: string }
   // Show a tab's state on the toolbar button (asleep where switched off). A page sends it
   // for its own tab; the popup names the tab it opened on.
-  | { type: 'paint-button'; tabId?: number; url?: string };
+  | { type: 'paint-button'; tabId?: number; url?: string }
+  // Does nothing: receiving it keeps the worker running (see content/worker.ts).
+  | { type: 'stay-awake' };
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: number; retryAfterSec?: number };
 
@@ -269,6 +271,7 @@ export interface ResponseMap {
   'check-update': import('./updates').UpdateStatus;
   'dismiss-update': null;
   'paint-button': null;
+  'stay-awake': null;
 }
 
 export type Response<R extends Request> = Result<ResponseMap[R['type']]>;

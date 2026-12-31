@@ -160,6 +160,7 @@ function startChatGptSignIn() {
 }
 
 const access = {
+  'stay-awake': 'page',
   'get-content-settings': 'page', lint: 'page', check: 'page', 'cancel-check': 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
   compose: 'page', test: 'extension', 'chatgpt-status': 'extension', 'chatgpt-sign-in': 'extension',
   'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
@@ -278,6 +279,8 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       });
       return null;
     }
+    case 'stay-awake':
+      return null;
     default: throw new Error('Unknown operation.');
   }
 }

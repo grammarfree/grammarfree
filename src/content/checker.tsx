@@ -20,6 +20,7 @@ import { FieldSession } from './session';
 import { store } from './store';
 import { flaggedAt } from './text';
 import { App } from './ui/App';
+import { keepWorkerAwake, sendAgain } from './worker';
 
 /*
   The page controller. It follows focus to find the field being edited, keeps one
@@ -84,6 +85,11 @@ export function mountChecker() {
 
 async function init() {
   store.onBeforeRender(measure);
+  // Everything that saves a change sits in the card, the toolbar or the assistant.
+  const holdWorker = () => keepWorkerAwake(!document.hidden && !!(store.card || store.toolbar || store.panel.open));
+  store.subscribe(holdWorker);
+  // Frames stop in a hidden page, so the store says nothing then.
+  document.addEventListener('visibilitychange', holdWorker);
   // The keyboard shortcut reaches every frame; only the one with focus answers.
   chrome.runtime.onMessage.addListener((msg: { type?: string }) => {
     if (msg?.type === 'gf:settings-changed') { void reloadSettings(); return; }
@@ -132,7 +138,7 @@ let settingsRead = 0;
 async function reloadSettings() {
   const prev = store.settings;
   const read = ++settingsRead;
-  const result = await send({ type: 'get-content-settings' });
+  const result = await sendAgain({ type: 'get-content-settings' });
   if (read !== settingsRead || !result.ok) return;
   const next = { ...DEFAULT_SETTINGS, ...result.data };
   store.settings = next;

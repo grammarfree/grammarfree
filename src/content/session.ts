@@ -202,7 +202,10 @@ export class FieldSession {
     const seq = ++this.seq.local;
     this.linting = true;
     store.update();
-    const res = await send({ type: 'lint', text, fieldId: this.id, revision: seq });
+    const ask = () => send({ type: 'lint', text, fieldId: this.id, revision: seq });
+    let res = await ask();
+    // The worker stopped mid-check, which would read as "All clear". Ask once more unless newer text has gone out.
+    if (!res.ok && res.code === 'no-answer' && seq === this.seq.local) res = await ask();
     const foreign = res.ok ? await foreignParagraphs(text, res.data) : null;
     if (this.disposed || seq < this.applied.local) return;
     this.applied.local = seq;

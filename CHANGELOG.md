@@ -39,5 +39,6 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Right-click check works in search boxes**: it used to report a blank page.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
 - **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
+- **Changes made from a card stick**: a word added to your dictionary, a dismissal or a setting changed on a web page is no longer lost if you close the page straight away.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main
