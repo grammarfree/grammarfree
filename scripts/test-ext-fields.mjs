@@ -3,6 +3,11 @@
 
 const TYPO = 'I recieve teh package today.';
 const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+const redoKey = process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z';
+
+// Four misspellings, most with several candidates.
+const SLIPS = 'I recieve teh package and definately beleive it.';
+const FIXED = 'I receive the package and definitely believe it.';
 
 // Stands in for CKEditor 5: it edits its own text on `beforeinput` and puts back any other DOM change.
 const CKEDITOR = `<!doctype html><div class="ck-editor__editable" contenteditable style="width:600px;min-height:120px;font:16px sans-serif"><p>${TYPO}</p></div>
@@ -10,6 +15,7 @@ const CKEDITOR = `<!doctype html><div class="ck-editor__editable" contenteditabl
 const el = document.querySelector('div');
 let text = ${JSON.stringify(TYPO)};
 const undo = [];
+const redo = [];
 const watch = new MutationObserver(() => draw(text.length));
 function draw(caret) {
   watch.disconnect();
@@ -23,13 +29,16 @@ el.addEventListener('beforeinput', (e) => {
   if (e.inputType !== 'insertText') return;
   const r = e.getTargetRanges()[0];
   undo.push(text);
+  redo.length = 0;
   text = text.slice(0, r.startOffset) + e.data + text.slice(r.endOffset);
   draw(r.startOffset + e.data.length);
 });
 el.addEventListener('keydown', (e) => {
-  if (e.key !== 'z' || !(e.metaKey || e.ctrlKey) || !undo.length) return;
+  const [from, to] = e.shiftKey ? [redo, undo] : [undo, redo];
+  if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || !from.length) return;
   e.preventDefault();
-  text = undo.pop();
+  to.push(text);
+  text = from.pop();
   draw(text.length);
 });
 draw(text.length);
@@ -41,6 +50,8 @@ const PAGES = {
   inner: '<!doctype html><textarea style="width:500px;height:120px"></textarea>',
   search: `<!doctype html><input type="search" value="${TYPO}" style="width:500px;font-size:16px">`,
   text: '<!doctype html><textarea style="width:600px;height:160px;font-size:16px"></textarea>',
+  input: '<!doctype html><input type="text" style="width:600px;font-size:16px">',
+  rich: '<!doctype html><div contenteditable style="width:600px;min-height:120px;font:16px sans-serif"></div>',
 };
 
 export async function testFields({ context, worker, base, record, log }) {
@@ -119,6 +130,69 @@ export async function testFields({ context, worker, base, record, log }) {
     await page.close();
   };
 
+  // Fix all, then one undo and one redo, in each kind of field it types into.
+  const fixAll = async () => {
+    for (const [name, selector] of [['text', 'textarea'], ['input', 'input'], ['rich', '[contenteditable]'], ['ckeditor', '.ck-editor__editable']]) {
+      const page = await open(name);
+      const field = page.locator(selector);
+      await field.click();
+      await field.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+      // Typed, so the field has its own undo history, except where the stand-in only takes its own edits.
+      if (name === 'ckeditor') {
+        await page.evaluate((text) => {
+          const el = document.querySelector('.ck-editor__editable');
+          const range = new StaticRange({ startContainer: el.firstChild.firstChild, startOffset: 0, endContainer: el.firstChild.firstChild, endOffset: el.textContent.length });
+          el.dispatchEvent(new InputEvent('beforeinput', { cancelable: true, inputType: 'insertText', data: text, targetRanges: [range] }));
+        }, SLIPS);
+      } else await field.pressSequentially(SLIPS, { delay: 5 });
+      const read = () => field.evaluate((el) => (el.value ?? el.innerText).trim());
+      const expect = async (want, what) => {
+        await page.waitForTimeout(500);
+        const got = await read();
+        if (got !== want) throw new Error(`${what} in the ${name} field gave ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+      };
+      await underlined(page, `the ${name} field`);
+      await page.waitForTimeout(800);
+      await page.locator('grammarfree-ui .buddy-btn').click();
+      const button = page.locator('grammarfree-ui .fix-all button');
+      await button.waitFor({ timeout: 5000 }).catch(() => { throw new Error(`no Fix all button for ${name}`); });
+      const label = (await button.innerText()).trim();
+      if (!label.startsWith('Fix 4 ')) throw new Error(`Fix all offered ${JSON.stringify(label)} for four misspellings`);
+      await button.click();
+      await expect(FIXED, 'Fix all');
+      await field.focus();
+      await field.press(undoKey);
+      await expect(SLIPS, 'one undo after Fix all');
+      await field.press(redoKey);
+      await expect(FIXED, 'one redo');
+      await page.close();
+    }
+    log('Fix all takes one undo and one redo in a textarea, an input, a contenteditable and CKEditor');
+  };
+
+  // Across formatting and paragraphs nothing in between is retyped: one undo step per stretch of plain text.
+  const fixAllFormatted = async () => {
+    const page = await open('rich');
+    const field = page.locator('[contenteditable]');
+    const html = '<p>I <b>recieve</b> teh package</p><p>and definately beleive it.</p>';
+    await field.evaluate((el, h) => { el.innerHTML = h; }, html);
+    await field.click();
+    await underlined(page, 'a formatted contenteditable');
+    await page.waitForTimeout(800);
+    await page.locator('grammarfree-ui .buddy-btn').click();
+    await page.locator('grammarfree-ui .fix-all button').click({ timeout: 5000 });
+    await page.waitForTimeout(500);
+    const got = await field.innerHTML();
+    const want = '<p>I <b>receive</b> the package</p><p>and definitely believe it.</p>';
+    if (got !== want) throw new Error(`Fix all in formatted text gave ${JSON.stringify(got)}`);
+    await field.focus();
+    for (let i = 0; i < 3; i++) await field.press(undoKey);
+    const back = await field.innerHTML();
+    if (back !== html) throw new Error(`three undos after Fix all in formatted text gave ${JSON.stringify(back)}`);
+    log('Fix all leaves formatting alone');
+    await page.close();
+  };
+
   // One at a time: a page in the background does not draw.
-  for (const test of [ckeditor, growingFrame, searchBox, otherLanguage]) await test();
+  for (const test of [ckeditor, growingFrame, searchBox, otherLanguage, fixAll, fixAllFormatted]) await test();
 }

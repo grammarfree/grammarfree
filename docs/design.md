@@ -272,7 +272,11 @@ until one is, rather than cover a word.
   why (with an Add to dictionary link for a word it can learn), then Accept,
   the other fixes and Dismiss. Enter
   accepts and Delete dismisses the focused row. "Fix N spelling and grammar
-  mistakes" sits under the list when two or more have one clear fix. The
+  mistakes" sits under the list when two or more have a clear fix: the only
+  one, or, for a misspelled word of five letters or more, a first candidate
+  that alone is one typing slip away. One undo takes it all back in a textarea
+  or input; a rich editor takes one per stretch of plain text, so no
+  formatting or line break is retyped. The
   footer appears only when the AI check needs something (turning on,
   connecting, a retry), and not on Rewrite, which asks for an AI itself. The score lives in Insights. A Done fold at its foot lists
   every change made on the page (fixes, rewrites, synonyms, dismissals) with
