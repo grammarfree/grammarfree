@@ -35,6 +35,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 
 - **Fixes stick in CKEditor**: accepting a suggestion in a CKEditor 5 field used to change nothing; it now applies, and undo takes it back.
 - **Other languages are left alone**: a paragraph that isn't in English is no longer underlined almost word for word. Chrome's own spellcheck comes back for it, and the AI check reads it by its own language's rules.
+- **Settings read better and fit a phone**: links, badges and chart dates have enough contrast, nothing scrolls sideways, and a provider that still needs a key no longer says Active.
 - **Right-click check works in search boxes**: it used to report a blank page.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
 
