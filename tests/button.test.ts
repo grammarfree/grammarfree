@@ -55,7 +55,7 @@ const chromeMock = {
   storage: {
     local: {
       setAccessLevel: async (opts: { accessLevel: string }) => { accessLevel = opts.accessLevel; },
-      get: async (k: string) => ({ [k]: structuredClone(local[k]) }),
+      get: async (k: string | null) => structuredClone(k === null ? local : { [k]: local[k] }),
       set: async (o: Record<string, unknown>) => {
         Object.assign(local, structuredClone(o));
         const changes = Object.fromEntries(Object.keys(o).map((k) => [k, { newValue: o[k] }]));
