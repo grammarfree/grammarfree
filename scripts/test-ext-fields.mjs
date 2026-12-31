@@ -196,6 +196,15 @@ export async function testRemembered({ context, worker, base, record, log }) {
   const settings = await context.newPage();
   settings.on('pageerror', (e) => record('pageerror', settings.url(), e.message, e.stack));
   settings.on('console', (m) => m.type() === 'error' && record('console.error', m.location().url, m.text()));
+  // A slow read holds back the page's own save, so closing it straight after the press loses
+  // anything that only this page was going to write.
+  await settings.addInitScript(() => {
+    const get = chrome.storage.local.get.bind(chrome.storage.local);
+    chrome.storage.local.get = async (...args) => {
+      await new Promise((done) => setTimeout(done, 300));
+      return get(...args);
+    };
+  });
   await settings.goto(new URL('options.html#writing', worker.url()).href);
   const back = settings.getByRole('button', { name: 'Turn the Spelling rule back on' });
   await settings.getByRole('list', { name: 'Rules you turned off' }).getByText(/misspelled words/).waitFor({ timeout: 10000 });

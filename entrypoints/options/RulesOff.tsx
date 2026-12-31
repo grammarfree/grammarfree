@@ -38,6 +38,8 @@ export function RulesOff({ settings, update }: { settings: Settings; update: (p:
               </div>
               <Button variant="ghost" aria-label={`Turn the ${ruleName(r)} rule back on`} onClick={() => {
                 next.current = i;
+                // The worker's write lands even if this page is closed at once; `update` only shows it here.
+                void send({ type: 'rule-on', rule: r });
                 update((s) => ({ rulesOff: s.rulesOff.filter((x) => x !== r) }));
               }}>
                 Turn back on
