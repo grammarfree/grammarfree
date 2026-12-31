@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  The picture chat apps and social sites show for a link to grammarfree.co. A draft: the site does
+  not use it yet. render.ts puts the buddy in and photographs this page as light.png and dark.png.
+
+  The words and the pencil line are the home page's hero (site/index.html, `.hero` in site/site.css),
+  with its 64px heading scaled up. Everything sits in the middle 630px, so a centred square crop
+  keeps all of it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>grammarfree share picture</title>
+<link rel="stylesheet" href="../../../src/ui/tokens.css">
+<link rel="stylesheet" href="../../../site/buddy.css">
+<style>
+  @font-face { font-family: 'gf Atkinson'; font-weight: 200 800;
+    src: url(../../../public/fonts/atkinson-latin-normal.woff2) format('woff2'); }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 1200px; height: 630px; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--gf-wash); color: var(--gf-ink);
+    font-family: var(--gf-ui); font-weight: 750; text-align: center;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  .gf-buddy { width: 192px; height: 192px; }
+  h1 { margin-top: 16px; font-size: 84px; font-weight: 750; line-height: 1.04; letter-spacing: -0.035em; white-space: nowrap; }
+  .hero-voice { position: relative; display: inline-block; }
+  .hero-voice::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -0.06em; height: 0.15625em; /* 10px at 64px */
+    background: var(--gf-sticky);
+    mask: var(--gf-stroke-clarity) repeat-x 0 50% / auto 100%;
+    opacity: 0.9;
+  }
+  .name { margin-top: 36px; font-size: 38px; line-height: 1; letter-spacing: -0.02em; }
+</style>
+</head>
+<body>
+  <div id="buddy"></div>
+  <h1>Clear writing.<br><span class="hero-voice">Still your voice.</span></h1>
+  <p class="name">grammarfree</p>
+</body>
+</html>
