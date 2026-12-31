@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { testEditors } from './test-ext-editors.mjs';
 import { testAi } from './test-ext-ai.mjs';
 import { testFields, testRemembered } from './test-ext-fields.mjs';
 
@@ -191,6 +192,7 @@ try {
   await testFields({ context, worker, base, record, log });
   await testRemembered({ context, worker, base, record, log });
   await testAi({ context, worker, base, record, log });
+  await testEditors({ context, base, record, log });
 
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
   else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');
