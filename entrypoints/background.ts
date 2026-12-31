@@ -289,7 +289,10 @@ const lastLocalCheckBump = new Map<string, number>();
 
 async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'cancel-check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
   const s = await loadSettings();
-  if (req.type === 'get-content-settings') return contentSettings(s, hostOf(sender.url ?? ''));
+  if (req.type === 'get-content-settings') {
+    const cardShortcut = (await chrome.commands.getAll()).find((c) => c.name === 'check-page')?.shortcut ?? '';
+    return { ...(await contentSettings(s, hostOf(sender.url ?? ''))), cardShortcut };
+  }
   if ((req.type === 'lint' || req.type === 'check') && switchedOff(s, sender)) return [];
   switch (req.type) {
     case 'lint': {

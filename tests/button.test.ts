@@ -78,7 +78,7 @@ const chromeMock = {
     create: async () => {},
   },
   runtime: { id: 'extension', onInstalled: hooks(), onStartup: hooks(), onMessage, getURL: (p: string) => `chrome-extension://extension${p}` },
-  commands: { onCommand: hooks() },
+  commands: { onCommand: hooks(), getAll: vi.fn(async () => [{ name: 'check-page', shortcut: 'Alt+Shift+K' }]) },
   alarms: {
     create: async (name: string, { when }: { when: number }) => void alarms.set(name, when),
     clear: async (name: string) => alarms.delete(name),
