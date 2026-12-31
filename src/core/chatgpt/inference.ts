@@ -110,6 +110,7 @@ export async function complete(
   deps: SessionDeps = {},
 ): Promise<string> {
   const f = deps.fetch ?? fetch;
+  opts.signal?.throwIfAborted();
   // Not cancelled with the request: the refresh token rotates, so a refresh cut short
   // could end the sign-in. It has its own time limit.
   const token = await getAccessToken(deps);

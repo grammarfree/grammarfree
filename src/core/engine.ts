@@ -75,6 +75,7 @@ export class RateLimiter {
 
   async admit(signal?: AbortSignal) {
     for (;;) {
+      signal?.throwIfAborted();
       const wait = this.delay();
       if (!wait) {
         if (Number.isFinite(this.perMinute)) this.take();
@@ -83,7 +84,6 @@ export class RateLimiter {
       const seconds = Math.ceil(wait / 1000);
       if (wait > 20_000) throw new ProviderError(`Rate limit reached. Checking resumes in about ${seconds} seconds.`, 429, seconds);
       await new Promise(resolve => setTimeout(resolve, wait));
-      signal?.throwIfAborted();
     }
   }
 
@@ -258,13 +258,24 @@ export class Engine {
         if (batch.length && size > MAX_BATCH_CHARS) break;
         batch.push(entry);
       }
-      if (!batch.length) break;
-      const job = this.start(batch, s, goals, fresh);
-      this.hold(job, held);
-      await take(job);
+      if (batch.length) {
+        const job = this.start(batch, s, goals, fresh);
+        this.hold(job, held);
+        await take(job);
+      } else {
+        const next = [...missing.keys()].find((k) => shared.has(k));
+        if (next === undefined) break;
+        const job = shared.get(next)!;
+        try {
+          await take(job);
+        } catch {
+          signal.throwIfAborted();
+          // Someone else's request failed: ask for its paragraphs here instead of failing with it.
+          for (const [k, j] of shared) if (j === job) shared.delete(k);
+        }
+      }
       join();
     }
-    for (const job of new Set(shared.values())) await take(job);
 
     const dict = new Set(s.dictionary.map((w) => w.toLowerCase()));
     const out: Suggestion[] = [];

@@ -491,4 +491,8 @@ it('finishes a sign-in refresh when the request that needed it is cancelled', as
   await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
   expect((await loadState(kv)).tokens?.refreshToken).toBe('refresh-2');
   expect(f).toHaveBeenCalledTimes(1);
+  // One cancelled before it begins starts no refresh at all.
+  const idle = vi.fn();
+  await expect(complete('gpt-6.1-sol', 's', 'u', { signal: ctl.signal }, { kv: signedIn({ expiresAt: NOW }), fetch: idle, now: () => NOW })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(idle).not.toHaveBeenCalled();
 });

@@ -309,6 +309,28 @@ describe('cancelling checks', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('asks again itself when the older request it was sharing fails', async () => {
+    const { engine, calls, sent } = manual();
+    const first = outcome(engine.check('Kept line.\nOld line.', s, s.goals, { field: 'a' }));
+    await sent(1);
+    const second = engine.check('Kept line.\nNew line.', s, s.goals, { field: 'a' });
+    await first;
+    await sent(2);
+    calls[1]!.reply('{"suggestions":[{"p":0,"original":"New","replacements":["Fresh"]}]}');
+    calls[0]!.reply('not a list');
+    await sent(3);
+    expect(calls[2]!.text).toContain('Kept line');
+    expect(calls[2]!.text).not.toContain('New line');
+    calls[2]!.reply();
+    expect((await second).map((x) => x.original)).toEqual(['New']);
+  });
+
+  it('spends none of the per-minute budget on a check cancelled before it is sent', async () => {
+    const rl = new RateLimiter(1, () => 0);
+    await expect(rl.admit(AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    expect(rl.delay()).toBe(0);
+  });
+
   it('lets each field finish its own check', async () => {
     const { engine, calls, sent } = manual();
     const a = outcome(engine.check('First field.', s, s.goals, { field: 'a' }));
