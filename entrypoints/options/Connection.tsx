@@ -415,7 +415,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
         <div class="failover-head">
           <div>
             <h3>Automatic failover</h3>
-            <p class="desc">If {info.label} hits a rate limit or goes offline, grammarfree tries your backups in order.</p>
+            <p class="desc">If a request to {info.label} fails, grammarfree sends the same text to your backups in order.</p>
           </div>
           <span class="p-badge" data-on={fallbacks.length > 0}>
             {fallbacks.length ? `${fallbacks.length} backup${fallbacks.length === 1 ? '' : 's'}` : 'Off'}
