@@ -32,6 +32,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
+- **Settings changes stick**: a change made in Settings or the popup is kept even if you close it straight away, and erasing all data no longer brings some of it back when a change was still being saved.
 
 ### Fixed
 
@@ -45,5 +46,6 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Tab stays yours while you type**: a card that opens by itself no longer catches Tab. Press `Alt+Shift+K` to move into it; Tab still moves into a card you clicked open.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
 - **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
+- **Changes made from a card stick**: a word added to your dictionary, a dismissal or a setting changed on a web page is no longer lost if you close the page straight away.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main
