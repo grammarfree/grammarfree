@@ -1,7 +1,7 @@
 /*
   The editor's panels, one component each, drawn from the state in useEditor: the fold notation, the
   selected step's markup and motion (the inspector), the model's view and paper, the TypeScript, the
-  old vertex and step forms, and the timeline. Workspace.tsx places them in the docks.
+  sheet to drag creases and vertices on, and the timeline. Workspace.tsx places them in the docks.
 */
 
 import { useRef } from 'preact/hooks';
@@ -10,7 +10,7 @@ import { groupStretch, type PoseDef } from '../../ui/buddy/origami';
 import { Button } from '../../ui/components';
 import { creaseGroups, foldNotes } from '../playback';
 import { CodeEditor } from './CodeEditor';
-import { CreaseEditor } from './CreaseEditor';
+import { CreaseForm, CreaseSheet } from './CreaseEditor';
 import { Check, Num, Row } from './fields';
 import { replaceLines, sliceLines, stepAtLine, stepStarts, stepText } from './notation';
 import { SculptEditor } from './SculptEditor';
@@ -21,8 +21,8 @@ const Empty = ({ children }: { children: string }) => <p class="panel-empty">{ch
 
 export function NotationPanel({ ed }: { ed: EditorState }) {
   const { doc } = ed;
-  if (!ed.isSculpt) return <Empty>This model is folded along straight creases, so it has no notation. Edit them in the inspector.</Empty>;
-  if (!ed.writable) return <Empty>This model has no fold notation: its steps use shapes that text cannot describe yet. Edit it in the Forms panel.</Empty>;
+  if (!ed.isSculpt) return <Empty>Fold notation is for sculptures. Edit this model's creases in the Sheet panel and the Inspector.</Empty>;
+  if (!ed.writable) return <Empty>This model has no fold notation: its steps use shapes that text cannot describe yet. Edit it in the Sheet panel.</Empty>;
   const starts = stepStarts(doc.text);
   const active = starts[ed.k] !== undefined ? stepAtLine(doc.text, starts[ed.k]!) : null;
   const err = doc.error;
@@ -55,7 +55,7 @@ export function TypeScriptPanel({ ed }: { ed: EditorState }) {
     <div class="ts">
       <div class="nt-head">
         <span class="nt-status ok">Paste into models.ts or the model's own file.</span>
-        <Button size="sm" variant="primary" onClick={ed.copyTypeScript} data-testid="copy-ts">Copy TypeScript</Button>
+        <Button size="sm" variant="primary" onClick={ed.copyTypeScript} data-testid="copy-ts">Copy as TypeScript</Button>
       </div>
       <textarea class="ed-code ts-out" readOnly aria-label="TypeScript for this model" data-testid="ts-out" value={ed.ts} onFocus={(e) => (e.currentTarget as HTMLTextAreaElement).select()} />
     </div>
@@ -75,7 +75,7 @@ export function InspectorPanel({ ed }: { ed: EditorState }) {
   // Typing over the `step` line makes the text momentarily unparseable as that step; the field keeps
   // its own lines until the document changes some other way, so further typing repairs the same step.
   const held = useRef<Held | null>(null);
-  if (!ed.isSculpt) return <CreaseEditor def={ed.def} set={ed.change} sel={ed.k} setSel={ed.select} />;
+  if (!ed.isSculpt) return <CreaseForm def={ed.def} set={ed.change} sel={ed.k} setSel={ed.select} />;
   const { step, built, doc } = ed;
   if (!step || !built) return <Empty>Select a step in the timeline or the notation to inspect it.</Empty>;
   const keep = held.current && held.current.k === ed.k && held.current.full === doc.text ? held.current : null;
@@ -134,10 +134,22 @@ export function ModelPanel({ ed }: { ed: EditorState }) {
   );
 }
 
-/** The sheet, vertices and step forms the editor had before it had text and a timeline. */
-export function FormsPanel({ ed }: { ed: EditorState }) {
-  if (!ed.isSculpt) return <Empty>This model is folded along straight creases. Edit them in the inspector.</Empty>;
-  return <SculptEditor def={ed.def} set={ed.change} sel={ed.k} setSel={ed.select} />;
+/** The paper to edit by eye: a creases model's lines, or a sculpture's vertices with its steps and ops. */
+export function SheetPanel({ ed }: { ed: EditorState }) {
+  const edit = { def: ed.def, set: ed.change, sel: ed.k, setSel: ed.select };
+  return (
+    <div class="sheet" data-testid="sheet">
+      <div class="nt-head">
+        <div class="lab-row">
+          <Button size="sm" disabled={!ed.canUndo} onClick={ed.undo}>Undo</Button>
+          <Button size="sm" disabled={!ed.canRedo} onClick={ed.redo}>Redo</Button>
+        </div>
+        <Button size="sm" variant="primary" onClick={ed.copyTypeScript} data-testid="sheet-copy-ts">Copy as TypeScript</Button>
+      </div>
+      {ed.isSculpt ? <SculptEditor {...edit} /> : <CreaseSheet {...edit} />}
+      {ed.error && <p class="ed-error" role="alert">This does not fold: {ed.error}. The buddy keeps the last version that did.</p>}
+    </div>
+  );
 }
 
 /** A straight-crease model's folds as timeline rows: every crease of a fold turns at once. */

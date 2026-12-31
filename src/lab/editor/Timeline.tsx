@@ -10,7 +10,7 @@ import { useRef } from 'preact/hooks';
 import { Button } from '../../ui/components';
 import { EASE_CURVES, type BuiltSculpt, type SculptStep, type StepEase } from '../../ui/buddy/sculpt';
 import { STEP_EASES } from '../validate';
-import { Num, Row, Slider } from './fields';
+import { ARROWS, Num, Row, Slider } from './fields';
 import { foldAtTime, timeAt, timelineOf } from '../playback';
 
 const EASE_LABEL: Record<(typeof STEP_EASES)[number], string> = { crease: 'Crease', settle: 'Settle', in: 'Ease in', out: 'Ease out', inOut: 'Ease in-out', linear: 'Linear', pop: 'Pop' };
@@ -164,7 +164,21 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
   const custom = typeof kind !== 'string';
   const pick = (name: (typeof STEP_EASES)[number]) => edit({ ease: name === 'crease' ? undefined : name, pop: undefined, ...(name === 'settle' ? {} : { bounce: undefined }) });
   const setBezier = (b: readonly number[], fresh = false) => edit({ ease: [b[0]!, b[1]!, b[2]!, b[3]!], pop: undefined }, fresh);
+  const move = (i: 0 | 1, x: number, y: number) => {
+    if (!bezier) return;
+    const next = [...bezier];
+    next[i * 2] = Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
+    next[i * 2 + 1] = Math.round(Math.min(2, Math.max(-1, y)) * 100) / 100;
+    setBezier(next);
+  };
   const handle = (i: 0 | 1) => ({
+    onKeyDown(e: KeyboardEvent) {
+      const by = ARROWS[e.key];
+      if (!bezier || !by) return;
+      e.preventDefault();
+      const d = e.shiftKey ? 0.1 : 0.02;
+      move(i, bezier[i * 2]! + by[0] * d, bezier[i * 2 + 1]! - by[1] * d);
+    },
     onPointerDown(e: PointerEvent) {
       if (!bezier) return;
       e.preventDefault();
@@ -176,12 +190,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
       const el = e.currentTarget as SVGElement;
       const r = svg.current?.getBoundingClientRect();
       if (!bezier || !r || !el.hasPointerCapture(e.pointerId)) return;
-      const x = Math.min(1, Math.max(0, (((e.clientX - r.left) / r.width) * BOX.size - BOX.x0) / BOX.w));
-      const y = Math.min(2, Math.max(-1, (BOX.y0 - BOX.top - ((e.clientY - r.top) / r.height) * BOX.tall) / BOX.h));
-      const next = [...bezier];
-      next[i * 2] = Math.round(x * 100) / 100;
-      next[i * 2 + 1] = Math.round(y * 100) / 100;
-      setBezier(next);
+      move(i, (((e.clientX - r.left) / r.width) * BOX.size - BOX.x0) / BOX.w, (BOX.y0 - BOX.top - ((e.clientY - r.top) / r.height) * BOX.tall) / BOX.h);
     },
   });
   const px = (x: number) => BOX.x0 + x * BOX.w;
@@ -206,7 +215,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
           <polyline class="mi-curve" points={pts.map(([x, y]) => `${px(x)},${py(y)}`).join(' ')} />
           {bezier &&
             ([0, 1] as const).map((i) => (
-              <circle key={i} class="mi-handle" cx={px(bezier[i * 2]!)} cy={py(bezier[i * 2 + 1]!)} r="6" tabIndex={0} role="slider" aria-label={`Handle ${i + 1}`} aria-valuetext={`${bezier[i * 2]}, ${bezier[i * 2 + 1]}`} {...handle(i)} />
+              <circle key={i} class="mi-handle" cx={px(bezier[i * 2]!)} cy={py(bezier[i * 2 + 1]!)} r="6" tabindex={0} role="slider" aria-label={`Handle ${i + 1}`} aria-valuetext={`${bezier[i * 2]}, ${bezier[i * 2 + 1]}`} {...handle(i)} />
             ))}
         </svg>
       </div>

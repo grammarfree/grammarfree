@@ -38,10 +38,14 @@
 /* The editor (src/lab/editor). */
 .lab .gf-seg button { white-space: nowrap; }
 .ed-error { margin: 0; padding: 10px 14px; border-radius: var(--gf-r-control); background: color-mix(in srgb, var(--gf-correctness) 12%, var(--gf-paper)); color: var(--gf-ink); border: 1px solid color-mix(in srgb, var(--gf-correctness) 40%, transparent); font-size: var(--gf-fs-sm); }
-.ed-split { display: grid; grid-template-columns: minmax(280px, 460px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container dock (max-width: 180px) {
+  .sheet .gf-seg { flex-wrap: wrap; }
+  .sheet .nt-head .gf-btn { white-space: normal; height: auto; min-height: 26px; }
+}
+.ed-split { display: grid; grid-template-columns: minmax(280px, 460px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .ed-canvas-col { display: grid; gap: 8px; }
 .ed-canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 12px; background: var(--gf-wash); touch-action: none; user-select: none; }
-.ed-map { max-width: 220px; }
 .ed-hint { margin: 0; font-size: var(--gf-fs-sm); }
 .ed-grid-back { fill: color-mix(in srgb, var(--gf-ink) 4%, transparent); }
 .ed-grid { stroke: var(--gf-rule); stroke-width: 0.004; fill: none; }
@@ -61,13 +65,14 @@
 .ed-vert[data-role='axis'] .ed-handle { fill: var(--gf-ink); stroke: var(--gf-paper); }
 .ed-vert-name { font: 600 0.032px var(--gf-ui); fill: var(--gf-ink); paint-order: stroke; stroke: var(--gf-paper); stroke-width: 0.008; pointer-events: none; }
 .ed-map-crease { cursor: pointer; }
-.ed-map-crease[data-selected='true'] .ed-line { stroke-width: 0.03; }
+.ed-line-rest { stroke-width: 0.006; }
+.ed-map-crease:hover .ed-line-rest { stroke-width: 0.012; }
 .ed-hit { stroke: transparent; stroke-width: 0.06; fill: none; }
 .ed-map-n { font: 700 0.06px var(--gf-ui); fill: var(--gf-ink); paint-order: stroke; stroke: var(--gf-paper); stroke-width: 0.015; pointer-events: none; text-anchor: middle; }
 
 .ed-side { display: grid; gap: 14px; min-width: 0; }
 .ed-listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 280px; overflow: auto; }
+.ed-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 280px; overflow: auto; }
 .ed-list > li { display: flex; align-items: center; gap: 4px; border-radius: var(--gf-r-control); }
 .ed-list > li[data-selected='true'] { background: var(--gf-tint); box-shadow: 0 0 0 1px var(--gf-focus) inset; }
 .ed-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: none; font: 500 var(--gf-fs-md)/1.2 var(--gf-ui); color: var(--gf-ink); text-align: left; cursor: pointer; border-radius: var(--gf-r-control); }
@@ -98,7 +103,7 @@
 .ed-chip-btn { cursor: pointer; }
 .ed-chip-btn[aria-pressed='true'] { background: var(--gf-tint); border-color: var(--gf-focus); }
 .ed-code { width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); background: var(--gf-wash); color: var(--gf-ink); font: 400 12px/1.5 ui-monospace, 'SF Mono', Menlo, monospace; resize: vertical; white-space: pre; overflow: auto; }
-/* The inspector is a narrow dock: its two columns stack by the dock's width, not the window's. */
+/* Stack the sheet and step controls when their dock narrows. */
 @container dock (max-width: 640px) { .ed-split { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { .ed-handle { transition: fill var(--gf-dur) var(--gf-ease); } }
 
@@ -264,7 +269,7 @@
 .tp-note strong { color: var(--gf-ink); font-weight: 650; }
 
 /* Inspector, notation and TypeScript panels */
-.insp { display: grid; gap: 10px; align-content: start; }
+.insp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 .insp-head { display: flex; align-items: center; gap: 8px; }
 .insp-note { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .insp-h { font: 650 var(--gf-fs-xs)/1 var(--gf-ui); color: var(--gf-graphite); }

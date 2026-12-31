@@ -11,8 +11,8 @@ import { useRef, useState } from 'preact/hooks';
 import { Button } from '../../ui/components';
 import type { PoseDef, V2 } from '../../ui/buddy/origami';
 import type { SculptDef, SculptOp, SculptShape, SculptStep } from '../../ui/buddy/sculpt';
-import { isShape, moveItem, roundTo } from './draft';
-import { Check, dragger, Num, Row, Slider } from './fields';
+import { isShape, moveItem, roundTo, snap } from './draft';
+import { arrowStep, Check, dragger, Num, Row, Slider, useRowFocus } from './fields';
 
 const VIEW = [-0.08, -0.08, 1.16] as const;
 const VIEW_KEYS = ['rx', 'ry', 'rz', 'pre', 'x', 'y', 's'] as const;
@@ -22,6 +22,7 @@ type Pick = { op: number; field: 'set' | 'axis' | 'to' } | null;
 export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d: PoseDef, fresh?: boolean) => void; sel: number; setSel: (i: number) => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const [pick, setPick] = useState<Pick>(null);
+  const { list, focusRow } = useRowFocus();
   const sc = def.sculpt!;
   const k = Math.min(sel, sc.steps.length - 1);
   const step = sc.steps[k];
@@ -58,27 +59,26 @@ export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
     }
   };
 
+  const moveVert = (name: string, to: V2) => write({ ...sc, verts: { ...sc.verts, [name]: to } }, false);
   const dragVert = (name: string) =>
     dragger(() => svg.current, VIEW, {
-      start: () => undefined,
-      move: (p) => write({ ...sc, verts: { ...sc.verts, [name]: [roundTo(p[0], 3), roundTo(p[1], 3)] as V2 } }, false),
+      move: (p, e) => moveVert(name, snap(p, [], 0, e.shiftKey ? 1 / 16 : 0)),
       click: () => choose(name),
     });
   const nudge = (name: string) => (e: KeyboardEvent) => {
-    const d = e.shiftKey ? 0.05 : 0.01;
-    const by: Record<string, V2> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
-    const v = by[e.key];
-    if (e.key === 'Enter' || e.key === ' ') return choose(name);
-    if (!v) return;
-    e.preventDefault();
-    const p = sc.verts[name]!;
-    write({ ...sc, verts: { ...sc.verts, [name]: [roundTo(Math.min(1, Math.max(0, p[0] + v[0]))), roundTo(Math.min(1, Math.max(0, p[1] + v[1])))] as V2 } }, false);
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      return choose(name);
+    }
+    const to = arrowStep(e, sc.verts[name]!);
+    if (to) moveVert(name, to);
   };
 
-  const putStep = (next: SculptStep[], select: number) => {
+  const putStep = (next: SculptStep[], select: number, tool = 'item') => {
     write({ ...sc, steps: next });
     setSel(Math.max(0, select));
     setPick(null);
+    focusRow(select, tool);
   };
   const addOp = (kind: 'fold' | 'shape') => {
     const [a = '', b = a] = names;
@@ -97,7 +97,7 @@ export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
   return (
     <div class="ed-split" data-testid="sculpt-editor">
       <div class="ed-canvas-col">
-        <p class="lab-label">{pick ? 'Click vertices to pick them' : 'Flat sheet · drag a vertex'}</p>
+        <p class="lab-label">{pick ? 'Click vertices to pick them' : 'Unfolded sheet'}</p>
         <svg ref={svg} class="ed-canvas" viewBox={`${VIEW[0]} ${VIEW[1]} ${VIEW[2]} ${VIEW[2]}`} role="group" aria-label="Sculpture canvas. Drag a vertex, or focus it and use the arrow keys.">
           <path d="M-0.02 -0.02H1.02V1.02H-0.02Z" class="ed-grid-back" />
           {Object.entries(sc.panels).map(([n, loop]) => (
@@ -115,31 +115,31 @@ export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
             const role = axis.has(n) ? 'axis' : moving.has(n) ? 'moving' : 'idle';
             return (
               <g key={n} class="ed-vert" data-role={role}>
-                <circle cx={p[0]} cy={p[1]} r="0.022" class="ed-handle" tabIndex={0} role="slider" aria-label={`Vertex ${n}`} data-vertex={n} onKeyDown={nudge(n)} {...dragVert(n)} />
+                <circle cx={p[0]} cy={p[1]} r="0.022" class="ed-handle" tabindex={0} role="slider" aria-label={`Vertex ${n}`} aria-valuenow={roundTo(p[0], 3)} aria-valuemin={0} aria-valuemax={1} aria-valuetext={`${roundTo(p[0], 3)} across, ${roundTo(p[1], 3)} down`} data-vertex={n} onKeyDown={nudge(n)} {...dragVert(n)} />
                 <text x={p[0] + 0.03} y={p[1] - 0.025} class="ed-vert-name">{n}</text>
               </g>
             );
           })}
         </svg>
-        <p class="lab-sub ed-hint">Blue vertices move in the selected step; ringed ones are its crease. Panels keep their shared corners, so the paper never comes apart.</p>
+        <p class="lab-sub ed-hint">Drag a vertex, or nudge a focused one with the arrow keys; Shift snaps to sixteenths. Blue ones move in the selected step, dark ones are its crease.</p>
       </div>
 
       <div class="ed-side">
         <div class="ed-listhead">
-          <span class="lab-label">Steps · {sc.steps.length}</span>
+          <span class="lab-label">Steps ({sc.steps.length})</span>
           <Button size="sm" variant="primary" onClick={() => putStep([...sc.steps.slice(0, k + 1), { note: 'New step', ops: [] }, ...sc.steps.slice(k + 1)], k + 1)}>Add step</Button>
         </div>
-        <ol class="ed-list" aria-label="Steps">
+        <ol class="ed-list" aria-label="Steps" ref={list}>
           {sc.steps.map((s, i) => (
-            <li key={i} data-selected={i === k}>
-              <button type="button" class="ed-item" aria-current={i === k} onClick={() => (setSel(i), setPick(null))}>
+            <li key={i} data-selected={i === k} data-row={i}>
+              <button type="button" class="ed-item" data-tool="item" aria-current={i === k} onClick={() => (setSel(i), setPick(null))}>
                 <span class="ed-n">{i + 1}</span>
                 <span class="ed-item-text">{s.note || 'Untitled step'}</span>
                 <span class="ed-angle">{s.ops.length} {s.ops.length === 1 ? 'op' : 'ops'}</span>
               </button>
               <span class="ed-item-tools">
-                <Button size="sm" icon aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => putStep(moveItem(sc.steps, i, i - 1), i - 1)}><Icon name="chevron-up" /></Button>
-                <Button size="sm" icon aria-label={`Move step ${i + 1} down`} disabled={i === sc.steps.length - 1} onClick={() => putStep(moveItem(sc.steps, i, i + 1), i + 1)}><Icon name="chevron-down" /></Button>
+                <Button size="sm" icon data-tool="up" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => putStep(moveItem(sc.steps, i, i - 1), i - 1, 'up')}><Icon name="chevron-up" /></Button>
+                <Button size="sm" icon data-tool="down" aria-label={`Move step ${i + 1} down`} disabled={i === sc.steps.length - 1} onClick={() => putStep(moveItem(sc.steps, i, i + 1), i + 1, 'down')}><Icon name="chevron-down" /></Button>
                 <Button size="sm" icon aria-label={`Delete step ${i + 1}`} onClick={() => putStep(sc.steps.filter((_, j) => j !== i), Math.min(i, sc.steps.length - 2))}><Icon name="trash" /></Button>
               </span>
             </li>
@@ -147,9 +147,12 @@ export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
         </ol>
 
         {step && (
-          <div class="ed-form" aria-label={`Step ${k + 1}`}>
+          <div class="ed-form" role="group" aria-label={`Step ${k + 1}`}>
             <Row label="Note">
               <input class="ed-text" type="text" aria-label="Step note" value={step.note} onInput={(e) => editStep({ note: (e.currentTarget as HTMLInputElement).value }, false)} />
+            </Row>
+            <Row label="Motion">
+              <Check label="Pop open, with a little overshoot" checked={step.ease === 'pop' || (step.ease === undefined && !!step.pop)} onChange={(pop) => editStep({ pop: pop || undefined, ease: undefined })} />
             </Row>
             <Row label="View after">
               <div class="ed-views">
