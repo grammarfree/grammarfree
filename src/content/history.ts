@@ -1,10 +1,11 @@
+import type { Mark } from '../core/dismissals';
 import type { Category } from '../core/types';
 import { changedRange, rebase } from './text';
 
 /*
   Edit history for the current page: every change grammarfree made and every
-  suggestion the user declined. In memory only; nothing is persisted, so it is
-  gone on reload. Applied changes remember the exact span they left in the text
+  suggestion the user declined. In memory only; the list is gone on reload,
+  though the worker keeps dismissals (core/dismissals.ts) and turned-off rules. Applied changes remember the exact span they left in the text
   and follow it through later edits, so Undo only ever puts back what it took out.
 */
 
@@ -34,6 +35,10 @@ export interface HistoryEntry<F = unknown> {
   moreKeys?: string[];
   /** Hidden kinds: the kind to show again. */
   hidden?: Category;
+  /** Dismissals: what the worker was asked to remember. */
+  marks?: Mark[];
+  /** Turned-off rules: the rule to turn back on. */
+  rule?: string;
   /** Undone or restored. */
   undone?: boolean;
 }
@@ -83,7 +88,7 @@ export function changeEntry<F>(
 export function declineEntry<F>(
   field: F,
   shown: { before: string; after: string; category: Category },
-  extra: { dismissKey: string; moreKeys?: string[] } | { hidden: Category },
+  extra: { dismissKey: string; moreKeys?: string[]; marks?: Mark[] } | { hidden: Category } | { rule: string },
   now = Date.now(),
 ): HistoryEntry<F> {
   return { id: ++nextId, kind: 'dismissKey' in extra ? 'dismiss' : 'hide', at: now, field, ...shown, ...extra };

@@ -1,6 +1,7 @@
 import { detectAiTells } from '../core/aitells';
 import { isConfigured, send } from '../core/storage';
 import type { Suggestion } from '../core/types';
+import type { Mark } from '../core/dismissals';
 import { CATEGORIES } from '../core/types';
 import { fieldFor, readField, type Field } from './geometry';
 import { HistoryField, rebaseEntries } from './history';
@@ -8,7 +9,7 @@ import { countWords } from './insights';
 import { foreignParagraphs } from './language';
 import { isRateLimited } from './mood';
 import { store } from './store';
-import { mergeSuggestions, rebase, type TextModel } from './text';
+import { dismissKey, mergeSuggestions, rebase, sentenceAround, type TextModel } from './text';
 
 export type AiStatus =
   | { state: 'off' }
@@ -30,6 +31,16 @@ const AI_DELAY_MS: Record<NonNullable<typeof store.settings.checkDelay>, number>
   normal: 1500,
   relaxed: 3000,
 };
+
+/** What names `s` among the remembered dismissals. */
+export const markOf = (s: Suggestion, text: string): Mark => ({ key: dismissKey(s), sentence: sentenceAround(text, s.start, s.end) });
+
+/** Flags those of `list`, found in `text`, that were dismissed on this site before. */
+async function recalled(list: Suggestion[], text: string): Promise<Suggestion[]> {
+  if (!list.length) return list;
+  const res = await send({ type: 'recall', marks: list.map((s) => markOf(s, text)) });
+  return res?.ok ? list.map((s, i) => (res.data?.[i] === true ? { ...s, remembered: true } : s)) : list;
+}
 
 let nextId = 0;
 
@@ -61,6 +72,8 @@ export class FieldSession {
   private disposed = false;
   /** Called when the merged suggestions have been rebuilt, so a caret resting in a newly marked word can open its card. */
   onMarks?: () => void;
+  /** Set while one edit stands for several (Fix all): the text after each, so marks are carried across them in turn. */
+  steps: string[] | null = null;
 
   constructor(readonly el: Field) {
     this.sync(true);
@@ -86,9 +99,14 @@ export class FieldSession {
     if (old !== text && store.session === this) store.done = false;
     this.text = text;
     if (this.settledText !== null && text !== this.settledText) this.settledText = null;
-    rebaseEntries(store.history, this.historyField, old, text);
-    this.local = rebase(this.local, old, text);
-    this.aiResults = rebase(this.aiResults, old, text);
+    // One diff over the whole of such an edit would drop every mark between the first change and the last.
+    let from = old;
+    for (const to of this.steps?.at(-1) === text ? this.steps : [text]) {
+      rebaseEntries(store.history, this.historyField, from, to);
+      this.local = rebase(this.local, from, to);
+      this.aiResults = rebase(this.aiResults, from, to);
+      from = to;
+    }
     store.invalidateGeometry();
     this.remerge();
     this.schedule();
@@ -135,7 +153,7 @@ export class FieldSession {
 
   remerge() {
     const hidden = store.hiddenKinds;
-    const all = mergeSuggestions(this.local, this.aiResults, store.dismissed, store.settings.dictionary);
+    const all = mergeSuggestions(this.local, this.aiResults, store.dismissed, store.settings.dictionary, store.settings.rulesOff);
     const next = hidden.size ? all.filter((s) => !hidden.has(s.category)) : all;
     const changed = next.length !== this.suggestions.length || next.some((s, i) => {
       const previous = this.suggestions[i]!;
@@ -163,6 +181,13 @@ export class FieldSession {
     if (!s.aiChecks || !isConfigured(s)) return true;
     const ai = this.ai;
     return ai.state === 'error' && isRateLimited(ai.message, ai.code);
+  }
+
+  /** Show again what an undone dismissal had flagged as remembered. */
+  restore(keys: string[]) {
+    const unflag = (s: Suggestion) => (s.remembered && keys.includes(dismissKey(s)) ? { ...s, remembered: false } : s);
+    this.local = this.local.map(unflag);
+    this.aiResults = this.aiResults.map(unflag);
   }
 
   private schedule(now = false) {
@@ -204,15 +229,21 @@ export class FieldSession {
     store.update();
     const res = await send({ type: 'lint', text, fieldId: this.id, revision: seq });
     const foreign = res.ok ? await foreignParagraphs(text, res.data) : null;
-    if (this.disposed || seq < this.applied.local) return;
-    this.applied.local = seq;
-    if (seq === this.seq.local) this.linting = false;
+    let found: Suggestion[] = [];
+    let foreignText = false;
     if (res.ok && foreign) {
       const helpers = store.settings.writingHelpers ?? { factCheck: true, aiTells: true };
       const tells = helpers.aiTells ? detectAiTells(text, isConfigured(store.settings) && store.settings.aiChecks) : [];
       const english = [...res.data, ...tells].filter((x) => !foreign.spans.some((p) => x.start >= p.start && x.end <= p.end));
-      this.foreign = foreign.most && !english.length;
-      this.local = rebase(english, text, this.text);
+      foreignText = foreign.most && !english.length;
+      found = await recalled(english, text);
+    }
+    if (this.disposed || seq < this.applied.local) return;
+    this.applied.local = seq;
+    if (seq === this.seq.local) this.linting = false;
+    if (res.ok && foreign) {
+      this.foreign = foreignText;
+      this.local = rebase(found, text, this.text);
     }
     this.remerge();
   }
@@ -239,10 +270,11 @@ export class FieldSession {
     this.ai = { state: 'checking' };
     store.update();
     const res = await send({ type: 'check', text, goals: store.goals(), fieldId: this.id });
+    const found = res.ok ? await recalled(res.data, text) : [];
     if (this.disposed || seq < this.applied.ai || identity !== aiInputs()) return;
     this.applied.ai = seq;
     if (res.ok) {
-      this.aiResults = rebase(res.data, text, this.text);
+      this.aiResults = rebase(found, text, this.text);
       if (seq === this.seq.ai) this.ai = { state: 'done' };
     } else if (seq === this.seq.ai) {
       this.ai = { state: 'error', message: res.error, code: res.code };

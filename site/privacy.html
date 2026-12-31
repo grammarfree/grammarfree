@@ -12,7 +12,7 @@
   <div class="page-head">
     <div class="wrap">
       <h1>Privacy policy</h1>
-      <p class="meta">For the grammarfree Chrome extension and this website. Updated December 3, 2026.</p>
+      <p class="meta">For the grammarfree Chrome extension and this website. Updated December 31, 2026.</p>
     </div>
   </div>
 
@@ -38,7 +38,7 @@
 
     <div class="prose">
       <h2 id="summary">Summary</h2>
-      <p>grammarfree is a Chrome extension that suggests changes to what you write. It has no account and no server. Spelling and grammar are checked on your computer. For other suggestions, the text you’re writing goes from your browser directly to the AI provider you choose, and to no one else. The developer of grammarfree never receives your text, your keys or anything else about you.</p>
+      <p>grammarfree is a Chrome extension that suggests changes to what you write. It has no account and no server. Spelling and grammar are checked on your computer. For other suggestions, the text you’re writing goes from your browser directly to the AI provider you choose. If you add backup providers and that request fails, the same text goes to your backups. It goes to no one else. The developer of grammarfree never receives your text, your keys or anything else about you.</p>
 
       <h2 id="reads">What it reads</h2>
       <ul>
@@ -52,11 +52,12 @@
       <ul>
         <li><strong>Spelling and grammar checks.</strong> These run inside the extension using Harper, an open-source grammar checker, and nothing is sent anywhere.</li>
         <li><strong>Insights</strong>, such as word counts, reading time and readability, are worked out on your computer. Only the tone reading uses your AI provider, and only when you ask for it.</li>
-        <li><strong>Everything, if you choose Chrome built-in AI, or Ollama or LM Studio running on your computer.</strong> Then no text leaves your computer at all.</li>
+        <li><strong>Everything, if you choose Chrome built-in AI, or Ollama or LM Studio running on your computer.</strong> Then no text leaves your computer, unless you add an online provider as a backup.</li>
       </ul>
 
       <h2 id="sent">What it sends, and where</h2>
       <p>If you connect an AI provider, grammarfree sends requests straight from your browser to the address of that provider. Nothing is sent before you connect one, and nothing goes through a server run by grammarfree’s developer.</p>
+      <p><strong>Backup providers.</strong> In Settings you can add backups under <em>Automatic failover</em>. There are none unless you add them. If a request to your provider fails, grammarfree sends the same text to each backup you’ve set up, one at a time in your list’s order, until one answers. A rate limit or no connection does this, and so do other errors, such as a slow or failing server, a rejected key or sign-in, or a declined or cut-off reply. It applies to checks, rewrites, synonyms, tone and drafts, not to Test connection or the model list. A check that grammarfree cancels, because you kept typing or closed the box, isn’t passed on.</p>
       <ul>
         <li><strong>Automatic checks</strong>, when AI suggestions are on: the paragraphs of the text box you’re in that haven’t been checked yet, your writing goals, your English variety, the kinds of suggestion you’ve turned on, and up to 200 words from your dictionary so they aren’t flagged.</li>
         <li><strong>Rewrites</strong>, when you ask for one: the text to rewrite, the rest of the text box for context, your instruction and the text of the writing style in use, if any.</li>
@@ -66,23 +67,27 @@
         <li><strong>Test connection</strong>: a fixed sample sentence in place of your writing, sent the same way as a check.</li>
         <li><strong>Model list</strong>, when you set up a provider in Settings: a request for the models it offers.</li>
       </ul>
-      <p>Requests to a provider that needs a key include your API key, as the provider requires. grammarfree only sends your key to that provider’s usual address, to your own computer, or to an address you’ve allowed in Chrome.</p>
+      <p>Requests to a provider that needs a key include your API key for that provider, as it requires. grammarfree only sends a key to that provider’s usual address, to your own computer, or to an address you’ve allowed in Chrome.</p>
       <p class="note">Chrome itself checks for Chrome Web Store extension updates. If you install grammarfree manually from GitHub Releases instead of the Store, it checks <code>api.github.com/repos/grammarfree/grammarfree/releases</code> at most once a day (sending no writing, settings or identifier) to tell you when a newer release is available. Store installs never make that request.</p>
 
       <h2 id="stored">What it stores</h2>
       <p>grammarfree keeps what’s listed here in Chrome’s local extension storage, on your computer, restricted to trusted extension pages and its background worker so web-page content scripts never read your keys or sign-in tokens directly. It doesn’t use Chrome sync, so none of it follows your Google account to other devices, and none of it is uploaded anywhere. To move your setup to another computer, use the export buttons in Settings (below). Each item stays until you change or delete it, or remove the extension, unless it says otherwise.</p>
       <ul>
         <li><strong>Settings:</strong> the AI provider, model and address you chose; your writing goals and English variety; which kinds of suggestion are on; and whether the buddy shows, with its paper colour and how much it moves.</li>
-        <li><strong>Your ChatGPT sign-in,</strong> if you choose Continue with ChatGPT: the tokens OpenAI gives grammarfree and the email on your ChatGPT account. They’re kept in the same local storage, used only to send requests to OpenAI, and deleted when you sign out.</li>
+        <li><strong>Your ChatGPT sign-in,</strong> if you choose Continue with ChatGPT: the tokens OpenAI gives grammarfree, one of which can describe your account (such as your name and email), and your account’s ID and email. They’re kept in the same local storage, used only to sign you in, send your requests to OpenAI and show which account is connected, and deleted when you sign out. An ID for this installation and the client ID OpenAI issued for it stay, so you can sign in again.</li>
         <li><strong>API keys,</strong> including those for providers you’ve set up and switched away from. They’re kept as typed, in the same local storage as everything else, and never exported.</li>
         <li><strong>Sites and pauses:</strong> the host names of sites where you’ve turned grammarfree off, until you turn it back on. A pause is kept as the time it ends: <em>Until I resume</em> stays until you resume, and <em>an hour</em> or <em>until tomorrow</em>, for one site or all of them, is dropped on its own once that time has passed.</li>
         <li><strong>Writing styles:</strong> the styles you create or duplicate (name, description, tone, formality, length, audience, goal, any example text you paste in and your instructions), which one is your default, and the default style you’ve set for particular sites (host name and style). The built-in styles ship with the extension and aren’t stored. When you rewrite or draft with a style, its text goes to your AI provider as part of that request. Export saves your own styles to a JSON file on your computer, and import reads one back in.</li>
         <li><strong>Your dictionary:</strong> words you’ve told it not to flag, up to 5,000. Export saves them to a plain text file, one word per line; import reads a text or JSON list and adds the new words. Both use your browser’s download and file picker, and grammarfree never uploads the file. Up to 200 of the words go to your AI provider with an AI check so they aren’t flagged.</li>
         <li><strong>Reports:</strong> choosing <em>Report as wrong</em> on a suggestion saves a note in this browser: the time, the site’s host name, the kind of suggestion and whether it came from the local checker or the AI, its title, the flagged text, the suggested replacement and the sentence around it (up to 400 characters), which can include private writing. The newest 200 are kept and older ones drop off. Nothing is sent. Settings lists them, exports them to a JSON file if you want to attach it to a bug report yourself, and clears them.</li>
+        <li><strong>Dismissed suggestions and turned-off rules:</strong> so a suggestion you dismissed stays dismissed after a reload, the newest 2,000 are each kept as a one-way fingerprint, salted for your install, of the site’s host name, the suggestion and its sentence, never the words themselves (nothing is recorded in incognito windows), and each rule you turn off is kept by its name until you turn it back on.</li>
         <li><strong>The last connection test:</strong> whether it worked, its short message and when, tied to the provider, address and model it ran with. It never includes your key, and is cleared when any of those change.</li>
-        <li><strong>Today’s counts</strong> of checks and accepted suggestions, shown in the toolbar menu. Only today’s are kept.</li>
+        <li><strong>Daily counts:</strong> how many checks ran, and how many suggestions of each kind you accepted and dismissed. The 30 most recent days you used grammarfree are kept. The toolbar menu shows the last 7 days, and Settings shows more under <em>Stats &amp; learning</em>.</li>
+        <li><strong>Dismissed words:</strong> when you dismiss or report a spelling or grammar suggestion for a single word, that word is saved as you typed it, with how many times you’ve dismissed it. Up to 120 words are kept. Words you’ve dismissed at least twice can show under <em>Stats &amp; learning</em>, as ideas for your dictionary. If you choose <em>Add word</em> or <em>Ignore</em> there, the word moves to a list of words not to suggest again.</li>
+        <li><strong>Clearing these, and incognito:</strong> <em>Reset local stats</em>, at the end of <em>Stats &amp; learning</em>, clears the counts and both lists of words. Nothing you do in an incognito window is added to them. What you choose to save there, such as a report, a dictionary word or a setting, is still kept.</li>
+        <li><strong>The last update check,</strong> only if you installed grammarfree from GitHub: when it ran, the newer version it found, if any, and the update notice you last dismissed.</li>
       </ul>
-      <p>Two things are kept only briefly. To show on the toolbar button that grammarfree is paused or off, the extension remembers the host name of each tab it has painted the button for, in Chrome’s session storage (never full URL paths or query strings). That is held in memory, dropped when the tab loads a new page or closes, and cleared when Chrome restarts. And to avoid checking the same paragraph twice, it keeps recent results in memory until Chrome stops the extension’s background process, which it does often. What you’ve dismissed on a page, and the list of changes you can undo, are remembered only until you leave or reload the page.</p>
+      <p>Two things are kept only briefly. To show on the toolbar button that grammarfree is paused or off, the extension remembers the host name of each tab it has painted the button for, in Chrome’s session storage (never full URL paths or query strings). That is held in memory, dropped when the tab loads a new page or closes, and cleared when Chrome restarts. And to avoid checking the same paragraph twice, it keeps recent results in memory until Chrome stops the extension’s background process, which it does often. The list of changes you can undo is remembered only until you leave or reload the page.</p>
 
       <h2 id="pages">What web pages can see</h2>
       <p>To draw underlines, cards, the buddy and the assistant panel, grammarfree adds its own element to the pages you write on. The page’s scripts can see that element and what it shows, including the suggestions for your text. The fonts grammarfree uses can also be loaded by any page. A site could use either to tell that grammarfree is installed. When you accept a suggestion, the site sees the changed text, just as if you’d typed it.</p>
@@ -97,7 +102,7 @@
       <p>grammarfree’s use of the information it handles complies with the Chrome Web Store User Data Policy, including its Limited Use requirements.</p>
 
       <h2 id="third-parties">AI providers</h2>
-      <p>The provider you connect receives the text described above and handles it under its own terms and privacy policy, not this one. Check them before sending anything sensitive.</p>
+      <p>The provider you connect, and any backup that gets a request, receives the text described above and handles it under its own terms and privacy policy, not this one. Check them before sending anything sensitive.</p>
       <ul>
         <li><strong>Google Gemini, free tier.</strong> Google may use text sent on the free tier to improve its products, and people may review it. Read the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>. For private writing, use a paid key or an AI on your own computer.</li>
         <li><strong>ChatGPT.</strong> With Continue with ChatGPT, the text goes to OpenAI under your ChatGPT account and plan, and OpenAI’s terms apply. grammarfree can’t see your chats. Signing out revokes the sign-in with OpenAI.</li>
@@ -108,9 +113,10 @@
       <h2 id="permissions">Permissions</h2>
       <ul>
         <li><strong>Read and change your data on all websites.</strong> Chrome shows this warning because grammarfree runs on every site, so it can check any text box and put accepted suggestions into it. It only reads the text box you’re in.</li>
-        <li><strong>Storage</strong>, to save your settings, keys, styles, dictionary, reports and today’s counts on your computer, and to remember which tabs the toolbar button has been painted for.</li>
+        <li><strong>Storage</strong>, to save your settings, keys, styles, dictionary, reports, daily counts and dismissed words on your computer, and to remember which tabs the toolbar button has been painted for.</li>
         <li><strong>Alarms</strong>, to repaint the toolbar button when a pause ends. They carry no data.</li>
         <li><strong>Context menus</strong>, to add “Check with grammarfree” to the right-click menu in text boxes. It checks that text box when you choose it.</li>
+        <li><strong>Network request rules</strong>, so an AI request really stops when you change the text or close the page. grammarfree adds one rule for its own requests when a request starts and removes it afterwards. If Chrome stops grammarfree first, the rule goes the next time grammarfree starts, or when Chrome restarts. It blocks and changes nothing, and it doesn’t apply to the pages you visit.</li>
         <li><strong>Active tab</strong>, so the toolbar menu can see which site you’re on when you open it, to turn grammarfree off there.</li>
         <li><strong>Access to <code>localhost</code> and <code>127.0.0.1</code></strong>, to reach Ollama or LM Studio on your computer, and to see OpenAI’s sign-in redirect when you choose Continue with ChatGPT. Nothing is sent to that address.</li>
         <li><strong>Access to <code>auth.openai.com</code> and <code>api.openai.com</code></strong>, used only when you choose Continue with ChatGPT.</li>
@@ -121,7 +127,7 @@
       <h2 id="delete">Deleting your data</h2>
       <ul>
         <li>To delete everything, remove grammarfree: open <code>chrome://extensions</code> and choose <strong>Remove</strong> on grammarfree. Chrome deletes everything it stored.</li>
-        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, styles, dictionary, reports and counts above in one go.</li>
+        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, styles, dictionary, dismissals, reports and counts above in one go.</li>
         <li>To delete one kind, remove its words, styles or sites in Settings, or choose <strong>Clear reports</strong>. Files you exported are yours; they sit wherever your browser saved them, and deleting them is up to you.</li>
         <li>To stop a key from working anywhere, delete or revoke it on the provider’s website.</li>
       </ul>

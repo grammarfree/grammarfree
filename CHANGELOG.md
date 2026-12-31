@@ -24,18 +24,25 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Stats & learning dashboard**: Tracks checks, accepted fixes, acceptance rate, active streak, and category breakdowns locally in Chrome — and suggests personal dictionary words and preference tweaks based on what you dismiss.
 - **Stepped Writing Style slider & 7-day mini bar chart in toolbar popup**: Cleaner popup with a tactile style slider and an at-a-glance 7-day bar chart linking straight to Stats.
 - **Visual AI provider cards & richer writing preferences**: Brand-icon provider cards (ChatGPT, Gemini, Claude, Chrome AI, Ollama, LM Studio, OpenAI-compatible), custom dropdowns, strictness levels, pause-delay timing, and writing helper toggles.
+- **Dismissals are remembered, and rules can be turned off**: a dismissed suggestion stays dismissed for the same sentence on the same site after a reload (kept only as salted fingerprints on your device), and a suggestion card's menu can turn off its rule, with a list in Settings to turn it back on.
 
 ### Improved
 
+- **Fix all does more, and undoes in one step**: Misspellings with several candidates now count when the first is clearly the word meant, and one undo takes the whole Fix all back in textareas, inputs and single runs of rich text.
 - **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
 
 ### Fixed
 
+- **Nothing from incognito in your stats**: checks, fixes and dismissed words in incognito windows are no longer recorded, and the privacy page now says which counts and words are kept, and how to clear them.
 - **Fixes stick in CKEditor**: accepting a suggestion in a CKEditor 5 field used to change nothing; it now applies, and undo takes it back.
+- **Cancelled AI requests stop in Chrome 161 and later**: changing the text or closing the page left the request open, and the provider kept working on it.
 - **Other languages are left alone**: a paragraph that isn't in English is no longer underlined almost word for word. Chrome's own spellcheck comes back for it, and the AI check reads it by its own language's rules.
+- **Settings read better and fit a phone**: links, badges and chart dates have enough contrast, nothing scrolls sideways, and a provider that still needs a key no longer says Active.
 - **Right-click check works in search boxes**: it used to report a blank page.
+- **Tab stays yours while you type**: a card that opens by itself no longer catches Tab. Press `Alt+Shift+K` to move into it; Tab still moves into a card you clicked open.
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
+- **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main

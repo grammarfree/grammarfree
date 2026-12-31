@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, CATEGORY_LABEL, CategoryMark, Proof } from '../../ui/components';
 import {
   accept, addToDictionary, alike, canLearn, dismiss, dismissAllLike, hideKind, openInAssistant, reportFalsePositive, reveal, stepCard,
-  undoFromPill,
+  turnOffRule, undoFromPill,
 } from '../actions';
-import { isUnknownWord, labelForKind } from '../../core/local/map';
+import { isUnknownWord, labelForKind, ruleName } from '../../core/local/map';
 import { placeAtWord } from '../layout';
 import { isConfigured, send } from '../../core/storage';
 import { store } from '../store';
@@ -31,9 +31,8 @@ function onward(done: { id: string; start: number }, act: () => void | boolean) 
     return;
   }
   reveal(next.id);
-  store.card = { id: next.id };
+  store.card = { id: next.id, focus: true };
   store.highlight = next.id;
-  store.cardFocus = true;
   store.update();
 }
 
@@ -87,8 +86,8 @@ export function Card({ id }: { id: string }) {
 
   // Opened from the keyboard: take focus, on the main button.
   useEffect(() => {
-    if (!store.cardFocus || !ref.current || !current) return;
-    store.cardFocus = false;
+    if (!store.card?.focus || !ref.current || !current) return;
+    store.card.focus = false;
     ref.current.querySelector<HTMLElement>('.accept, .card-actions .gf-btn')?.focus({ preventScroll: true });
   });
 
@@ -96,7 +95,7 @@ export function Card({ id }: { id: string }) {
     // After an edit or a scroll the word can be out of layout for a frame. If the
     // keyboard was in this card, it comes back to it when the word does.
     const root = ref.current?.getRootNode() as ShadowRoot | Document | undefined;
-    if (current && ref.current?.contains(root?.activeElement ?? null)) store.cardFocus = true;
+    if (current && ref.current?.contains(root?.activeElement ?? null)) store.card!.focus = true;
     return null;
   }
 
@@ -165,6 +164,8 @@ export function Card({ id }: { id: string }) {
   const word = s.original.trim();
   const learnLead = s.name ? 'A name?' : s.repeats ? `Used ${s.repeats} times.` : 'Not a typo?';
   const shownFix = preview ?? primary;
+  // How the keyboard gets in: Tab only for a card the user clicked open, else the shortcut, if Chrome gave us one.
+  const wayIn = store.card?.clicked ? 'Tab' : store.settings.cardShortcut;
   const canToggleDetail = detail !== 'detailed' && primary !== undefined;
 
   const menuEl = menu && (
@@ -185,6 +186,11 @@ export function Card({ id }: { id: string }) {
       <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => hideKind(s.category))}>
         Hide {label.toLowerCase()} suggestions on this page
       </button>
+      {s.rule && (
+        <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => turnOffRule(id))}>
+          Turn off the “{ruleName(s.rule)}” rule everywhere
+        </button>
+      )}
       <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => reportFalsePositive(id))}>
         Report as wrong
       </button>
@@ -371,11 +377,13 @@ export function Card({ id }: { id: string }) {
             </p>
           )}
 
-          {/* Shown once the keyboard is in the card; aria-keyshortcuts on the dialog says the same to a screen reader. */}
-          {keys && (
+          {/* Once the keyboard is in the card, aria-keyshortcuts on the dialog says the same to a screen reader. */}
+          {keys ? (
             <p class="card-keys" aria-hidden="true">
               <kbd>Enter</kbd> accept <kbd>Del</kbd> dismiss <kbd>Tab</kbd> next <kbd>Esc</kbd> close
             </p>
+          ) : wayIn && (
+            <p class="card-keys"><kbd>{wayIn}</kbd> to use the keyboard</p>
           )}
         </>
       )}
