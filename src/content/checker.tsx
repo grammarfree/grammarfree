@@ -44,7 +44,8 @@ const siteOn = (s: Settings) => activeOn(s, location.hostname);
 
 /**
  * The caret resting in a flagged word opens its card after a short pause. Focus
- * stays in the field; Tab (below) is how the keyboard moves into the card.
+ * stays in the field and Tab stays the page's; the check-page shortcut is how the
+ * keyboard moves into the card.
  */
 const caretCard = new CaretCard({
   lookup() {
@@ -60,6 +61,8 @@ const caretCard = new CaretCard({
   enabled() {
     const session = store.session;
     if (!session || !listening || !siteOn(store.settings) || store.pill) return false;
+    // A card asked for from the keyboard is about to take focus; the caret has no say in it.
+    if (store.card?.focus) return false;
     // Only while the user is in the field itself, not in a card, the assistant or another page.
     return document.hasFocus() && !inOwnUi(document.activeElement) && fieldFor(deepActiveElement()) === session.el;
   },
@@ -113,6 +116,12 @@ async function init() {
     if (!listening || !document.hasFocus() || document.activeElement instanceof HTMLIFrameElement) return;
     const field = fieldFor(deepActiveElement());
     if (msg.type === 'gf:check-page') {
+      // From the field with a card open, move into that card.
+      if (store.card && !inOwnUi(document.activeElement)) {
+        store.card.focus = true;
+        store.update();
+        return;
+      }
       // Check the field again now, then open its first card, or the assistant when it has none yet.
       if (field) activate(field);
       const session = store.session;
@@ -598,7 +607,7 @@ function onMouseUp(e: MouseEvent) {
     const sel = session && selectionIn(session.el, session.model);
     if (!sel || sel.start === sel.end) {
       clearTimeout(selectionTimer);
-      openCard(id);
+      openCard(id, { clicked: true });
       return;
     }
   }
@@ -607,14 +616,28 @@ function onMouseUp(e: MouseEvent) {
 
 // ---- Keyboard --------------------------------------------------------------------------------
 
+/**
+ * Our UI comes last in the page's Tab order, so Tab from the page's last field would land in the
+ * card or on the buddy. Both sit out while the browser handles this key, right after its event.
+ */
+function sitOutTab() {
+  const ours = host?.shadowRoot?.querySelectorAll<HTMLElement>('.card, .corner') ?? [];
+  for (const el of ours) el.inert = true;
+  setTimeout(() => { for (const el of ours) el.inert = false; });
+}
+
 function onKeyDown(e: KeyboardEvent) {
-  // Tab from the field with a card open moves into the card, where Enter accepts and Delete dismisses.
-  if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && store.card && !inOwnUi(e.target)) {
-    e.preventDefault();
-    e.stopPropagation();
-    store.cardFocus = true;
-    store.update();
-    return;
+  if (e.key === 'Tab' && !inOwnUi(e.target)) {
+    // Tab moves into a card the user clicked open, where Enter accepts and Delete dismisses.
+    if (store.card?.clicked && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      store.card.focus = true;
+      store.update();
+      return;
+    }
+    // Any other Tab is the page's.
+    sitOutTab();
   }
   if (e.key !== 'Escape') {
     // Typing is the next interaction; the "Changed to" pill has done its job.

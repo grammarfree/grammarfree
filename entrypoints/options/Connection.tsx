@@ -310,7 +310,9 @@ export function Connection({ settings, update }: { settings: Settings; update: (
         <span class="provider-card-body">
           <span class="provider-card-head">
             <span class="provider-card-name">{p.name}</span>
-            {active ? (
+            {active && state.startsWith('needs-') ? (
+              <span class="p-badge">{CONN_LABEL[state]}</span>
+            ) : active ? (
               <span class="p-badge p-badge-active">Active</span>
             ) : backupIdx >= 0 ? (
               <span class="p-badge p-badge-backup">Backup #{backupIdx + 1}</span>
@@ -417,7 +419,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
         <div class="failover-head">
           <div>
             <h3>Automatic failover</h3>
-            <p class="desc">If {info.label} hits a rate limit or goes offline, grammarfree tries your backups in order.</p>
+            <p class="desc">If a request to {info.label} fails, grammarfree sends the same text to your backups in order.</p>
           </div>
           <span class="p-badge" data-on={fallbacks.length > 0}>
             {fallbacks.length ? `${fallbacks.length} backup${fallbacks.length === 1 ? '' : 's'}` : 'Off'}

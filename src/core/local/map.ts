@@ -104,8 +104,52 @@ export function lookOf(s: Pick<Suggestion, 'lint' | 'kind' | 'name'>): Look | un
 /** Whether the flag is an unknown word (a possible name or term) rather than a plain grammar issue. */
 export const isUnknownWord = (s: Pick<Suggestion, 'source' | 'lint'>) => s.source === 'local' && !!s.lint && WORD_KINDS.has(s.lint);
 
+/**
+ * One common typing slip: neighbours swapped, a doubled letter added or dropped, one vowel for another, or (in a
+ * word of six letters or more; shorter ones are too often another word) a letter left out.
+ */
+function isSlip(word: string, fix: string): boolean {
+  if (word === fix) return false;
+  let i = 0;
+  while (i < word.length && word[i] === fix[i]) i++;
+  if (fix.length === word.length + 1) return word.length >= 6 && /\p{L}/u.test(fix[i]!) && word.slice(i) === fix.slice(i + 1);
+  if (word.length === fix.length + 1) return word[i] === word[i - 1] && word.slice(i + 1) === fix.slice(i);
+  if (word.length !== fix.length) return false;
+  if (word[i] === fix[i + 1] && word[i + 1] === fix[i]) return word.slice(i + 2) === fix.slice(i + 2);
+  return /[aeiou]/i.test(word[i]!) && /[aeiou]/i.test(fix[i]!) && word.slice(i + 1) === fix.slice(i + 1);
+}
+
+/**
+ * Whether the first replacement is safe to apply unasked (Fix all). It is when it is the only one. An unknown
+ * word with several is clear only if it has five letters or more and the first candidate alone is one slip away.
+ * A candidate that splits an unknown word ("adress" to "a dress") is never clear.
+ */
+export function isClearFix(s: Pick<Suggestion, 'source' | 'lint' | 'original' | 'replacements'>): boolean {
+  const [first, ...rest] = s.replacements;
+  if (first === undefined) return false;
+  if (!isUnknownWord(s)) return !rest.length;
+  if (/\s/.test(first)) return false;
+  return !rest.length || (s.original.length >= 5 && isSlip(s.original, first) && !rest.some((r) => isSlip(s.original, r)));
+}
+
 export function titleForKind(kind: string): string {
   return KIND_TITLE[kind] ?? 'Fix this issue';
+}
+
+/** Rule ids that don't read well split into words. */
+const RULE_NAMES: Record<string, string> = { SpellCheck: 'Spelling', AnA: 'A or an', ToTo: 'Doubled “to”', The: 'Misspelled “the”' };
+
+/** A name for a Harper rule: "SentenceCapitalization" reads as "Sentence capitalization". */
+export function ruleName(rule: string): string {
+  if (RULE_NAMES[rule]) return RULE_NAMES[rule];
+  const words = rule.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').split(' ');
+  return words.map((w, i) => (i && /^[A-Z][a-z0-9]*$|^A$/.test(w) ? w.toLowerCase() : w)).join(' ');
+}
+
+/** Harper's description of a rule as plain text, or '' when it only says the rule groups others. */
+export function plainDescription(text: string): string {
+  if (/^A collection of linters/i.test(text)) return '';
+  return stripMarkdown(text.replace(/`([^`]+)`/g, '“$1”'));
 }
 
 export function stripMarkdown(s: string): string {
@@ -144,6 +188,8 @@ export interface RawLint {
   kind: string;
   message: string;
   suggestions: RawSuggestion[];
+  /** The Harper rule that raised it. */
+  rule?: string;
 }
 
 const MAX_REPLACEMENTS = 3;
@@ -175,6 +221,7 @@ export function mapLint(text: string, lint: RawLint, offsets: number[] | null): 
     category: categoryForKind(lint.kind),
     source: 'local',
     lint: lint.kind,
+    ...(lint.rule ? { rule: lint.rule } : {}),
   };
 }
 

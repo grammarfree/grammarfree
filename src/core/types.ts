@@ -15,6 +15,10 @@ export interface Suggestion {
   explanation: string;
   category: Category;
   source: 'local' | 'ai';
+  /** The Harper rule that raised it ("SpellCheck"), which the user can turn off. Local suggestions only. */
+  rule?: string;
+  /** Dismissed here before, so it is not shown. */
+  remembered?: boolean;
   /** Harper's own lint kind ("Spelling", "Grammar", "Repetition"...), for local suggestions only. */
   lint?: string;
   /** Local spelling flags only: how many times this unknown word appears in the checked text. */
@@ -146,9 +150,11 @@ export interface Settings {
   /** AI checks through the configured provider. */
   aiChecks: boolean;
   dictionary: string[];
+  /** Harper rules the user turned off, by rule id. */
+  rulesOff: string[];
   /** Each provider's last setup, so switching away and back keeps its key and model. */
   savedProviders: Partial<Record<ProviderKind, ProviderConfig>>;
-  /** Backup providers tried automatically in order if the active provider hits a rate limit or goes offline. */
+  /** Backup providers sent the same text, in order, when a request to the active provider fails. */
   fallbackProviders: ProviderKind[];
   buddy: BuddyPrefs;
   /** Whether the buddy sits in the corner of fields. Hidden, the shortcut and popup still open the assistant. */
@@ -226,6 +232,14 @@ export type Request =
   | { type: 'open-settings'; section?: string }
   // Settings changes from content scripts, which write through the worker (see updateSettings).
   | { type: 'add-word'; word: string }
+  | { type: 'rule-off'; rule: string }
+  | { type: 'rule-on'; rule: string }
+  // Dismissals kept across reloads. The worker takes the site from the sender.
+  | { type: 'remember'; marks: import('./dismissals').Mark[] }
+  | { type: 'forget'; marks: import('./dismissals').Mark[] }
+  | { type: 'recall'; marks: import('./dismissals').Mark[] }
+  // What each Harper rule does, for settings (extension pages only).
+  | { type: 'describe-rules'; rules: string[] }
   | { type: 'turn-on-ai' }
   | { type: 'site-style'; host: string; styleId: string | null }
   // Quick settings from the assistant on a page.
@@ -245,7 +259,8 @@ export type Request =
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: number; retryAfterSec?: number };
 
 export interface ResponseMap {
-  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>>;
+  /** `cardShortcut`: the keys Chrome has for check-page, as it writes them; '' when it gave none. */
+  'get-content-settings': Awaited<ReturnType<typeof import('./storage').contentSettings>> & { cardShortcut: string };
   lint: Suggestion[];
   check: Suggestion[];
   'cancel-check': null;
@@ -262,6 +277,12 @@ export interface ResponseMap {
   dismissed: null;
   'open-settings': null;
   'add-word': null;
+  'rule-off': null;
+  'rule-on': null;
+  remember: null;
+  forget: null;
+  recall: boolean[];
+  'describe-rules': Record<string, string>;
   'turn-on-ai': null;
   'site-style': null;
   'quick-set': null;

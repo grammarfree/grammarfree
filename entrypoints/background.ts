@@ -1,5 +1,6 @@
 import { Engine } from '../src/core/engine';
-import { lintLocal } from '../src/core/local';
+import { describeRules, lintLocal } from '../src/core/local';
+import { forget, recall, remember, type Mark } from '../src/core/dismissals';
 import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/providers';
 import { clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
@@ -16,6 +17,12 @@ import { listenForDevReload } from '../src/dev/reload';
 
 const engine = new Engine();
 engine.onCheckSent = () => void bumpStats('checks');
+
+/**
+ * Incognito tabs leave no statistics: no counts and no dismissed words. What the user presses
+ * a button to save there, such as a report or a dictionary word, is still saved.
+ */
+const counted = (sender: chrome.runtime.MessageSender) => !sender.tab?.incognito;
 
 const SAMPLE = 'Their going to the libary tomorow, and me and him was planning to joins them.';
 
@@ -126,6 +133,10 @@ async function repaint() {
   );
 }
 
+/** The dismissals in a message, as far as they are well formed. */
+const marksOf = (marks: unknown): Mark[] =>
+  (Array.isArray(marks) ? marks : []).slice(0, 1000).filter((m): m is Mark => typeof m?.key === 'string' && typeof m.sentence === 'string');
+
 /** Sign-in and sign-out only come from the extension's own pages, never from a content script running in a web page. */
 const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url && sender.url.startsWith(chrome.runtime.getURL('/'));
 
@@ -166,7 +177,7 @@ const access = {
   'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
   'add-word': 'page', 'turn-on-ai': 'page', 'site-style': 'page', 'quick-set': 'page', 'pause-site': 'page',
   report: 'page', 'update-status': 'extension', 'check-update': 'extension', 'dismiss-update': 'extension',
-  'paint-button': 'page',
+  'paint-button': 'page', 'rule-off': 'page', 'rule-on': 'page', remember: 'page', forget: 'page', recall: 'page', 'describe-rules': 'extension',
 } satisfies Record<Request['type'], 'page' | 'extension'>;
 
 async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ResponseMap[Request['type']]> {
@@ -196,10 +207,10 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       if (!(await mayContact(req.provider))) throw notAllowed(req.provider);
       return listModels(req.provider);
     case 'accepted':
-      await recordStatsEvent({ kind: 'accepted', category: req.category });
+      if (counted(sender)) await recordStatsEvent({ kind: 'accepted', category: req.category });
       return null;
     case 'dismissed':
-      await recordStatsEvent({ kind: 'dismissed', category: req.category, word: req.word });
+      if (counted(sender)) await recordStatsEvent({ kind: 'dismissed', category: req.category, word: req.word });
       return null;
     case 'open-settings':
       if (req.section) {
@@ -213,6 +224,25 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       if (word) await updateSettings((cur) => ({ dictionary: withWord(cur.dictionary, word) }));
       return null;
     }
+    case 'rule-off':
+    case 'rule-on': {
+      const { rule, type } = req;
+      if (typeof rule !== 'string' || !/^\w{1,100}$/.test(rule)) return null;
+      await updateSettings((cur) => {
+        const rest = cur.rulesOff.filter((r) => r !== rule);
+        return { rulesOff: type === 'rule-off' ? [...rest, rule] : rest };
+      });
+      return null;
+    }
+    // The site is the sender's, whatever the message says. Incognito records nothing.
+    case 'remember':
+    case 'forget':
+      if (!sender.tab?.incognito) await (req.type === 'remember' ? remember : forget)(hostOf(sender.url ?? ''), marksOf(req.marks));
+      return null;
+    case 'recall':
+      return recall(hostOf(sender.url ?? ''), marksOf(req.marks));
+    case 'describe-rules':
+      return describeRules(req.rules, (await loadSettings()).dialect);
     case 'turn-on-ai':
       await updateSettings({ aiChecks: true });
       return null;
@@ -293,7 +323,10 @@ const lastLocalCheckBump = new Map<string, number>();
 
 async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'cancel-check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
   const s = await loadSettings();
-  if (req.type === 'get-content-settings') return contentSettings(s, hostOf(sender.url ?? ''));
+  if (req.type === 'get-content-settings') {
+    const cardShortcut = (await chrome.commands.getAll()).find((c) => c.name === 'check-page')?.shortcut ?? '';
+    return { ...(await contentSettings(s, hostOf(sender.url ?? ''))), cardShortcut };
+  }
   if ((req.type === 'lint' || req.type === 'check') && switchedOff(s, sender)) return [];
   switch (req.type) {
     case 'lint': {
@@ -302,7 +335,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
       const field = fieldKey(sender, req.fieldId);
       const out = await lintLocal(req.text, { dialect: s.dialect, dictionary: s.dictionary }, field, req.revision);
       const filtered = out.filter((x) => !(x.category === 'correctness' && dict.has(x.original.trim().toLowerCase())));
-      if (req.text.trim().length >= 12) {
+      if (counted(sender) && req.text.trim().length >= 12) {
         const key = field ?? String(sender.tab?.id ?? 'page');
         const now = Date.now();
         if (now - (lastLocalCheckBump.get(key) ?? 0) > 20_000) {
@@ -314,7 +347,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
     }
     case 'check': {
       if (!s.aiChecks) return [];
-      return engine.check(req.text, s, req.goals, { field: fieldKey(sender, req.fieldId) });
+      return engine.check(req.text, s, req.goals, { field: fieldKey(sender, req.fieldId), count: counted(sender) });
     }
     // Read the settings first like a check does, so a cancel never overtakes the check it follows.
     case 'cancel-check':

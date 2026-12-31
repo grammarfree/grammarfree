@@ -1,14 +1,16 @@
 name: Release
 
-# Pushing a tag vX.Y.Z builds the extension, attaches the zip to a GitHub Release
-# and submits it to the Chrome Web Store. The tag must equal the version in package.json
-# and point at a commit on main.
+# Pushing a tag vX.Y.Z checks the tag, runs the browser test (ext-e2e.yml), builds the extension,
+# attaches the zip to a GitHub Release and submits it to the Chrome Web Store. The tag must equal
+# the version in package.json and point at a commit on main.
 #
 # Running this by hand from a tag does the same only with dry_run unticked; it is ticked by
 # default, and a dry run neither creates a release nor uploads anything. Running it from a
-# branch is always a dry run: it builds and checks the store credentials.
+# branch is always a dry run: it tests, builds and checks the store credentials.
 #
-# Missing store credentials fail the run, dry or not, rather than skipping the submit.
+# Missing store credentials: a tag push still publishes the GitHub Release, skips the store submit
+# with a notice, and passes. A run by hand, dry or not, fails at the credentials check; with dry_run
+# unticked, the GitHub Release has already been published by then.
 on:
   push:
     tags: ['v*.*.*', '!v*.*.*-*']
@@ -34,17 +36,23 @@ permissions: {}
 concurrency:
   group: release-extension
   cancel-in-progress: false
+  # By default a third run would cancel the one waiting.
+  queue: max
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  build:
+  # Runs before any project code is installed or run. build needs both this and the test, and release
+  # and submit need build to succeed, so nothing is published if either one fails, is cancelled or is
+  # skipped. Gating only release would not be enough: submit still runs when release is skipped.
+  check-tag:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       contents: read
+    cache-mode: none
     outputs:
       zip: ${{ steps.version.outputs.zip }}
     steps:
@@ -53,20 +61,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      # No packageManager field exists, so pnpm is pinned here. The lockfile is version 9.0, which pnpm 10 writes.
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
       - name: Check the tag matches package.json
         id: version
         run: |
-          version=$(node -p "require('./package.json').version")
+          # Read as data, so nothing from the commit can run before the checks below.
+          if ! version=$(git show "$GITHUB_SHA:package.json" | jq -er '.version | strings'); then
+            echo "::error::package.json at $GITHUB_SHA has no version that can be read."
+            exit 1
+          fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::package.json version '$version' is not plain x.y.z. The Chrome Web Store rejects pre-release suffixes."
             exit 1
@@ -86,6 +88,33 @@ jobs:
           fi
           echo "zip=grammarfree-$version-chrome.zip" >> "$GITHUB_OUTPUT"
 
+  test-ext:
+    needs: check-tag
+    permissions:
+      contents: read
+    # It may restore caches but not save any for build to restore.
+    cache-mode: read
+    uses: ./.github/workflows/ext-e2e.yml
+
+  build:
+    needs: [check-tag, test-ext]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # No packageManager field exists, so pnpm is pinned here. The lockfile is version 9.0, which pnpm 10 writes.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
@@ -94,19 +123,19 @@ jobs:
 
       - name: Check the zip exists
         env:
-          ZIP: ${{ steps.version.outputs.zip }}
+          ZIP: ${{ needs.check-tag.outputs.zip }}
         run: |
           ls -l ".output/$ZIP"
 
       - uses: actions/upload-artifact@v7
         with:
           name: extension
-          path: .output/${{ steps.version.outputs.zip }}
+          path: .output/${{ needs.check-tag.outputs.zip }}
           if-no-files-found: error
           retention-days: 30
 
   release:
-    needs: build
+    needs: [check-tag, build]
     # A tag push, or a run by hand from a tag with dry_run unticked.
     if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.dry_run == false)
     runs-on: ubuntu-latest
@@ -116,7 +145,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ZIP: ${{ needs.build.outputs.zip }}
+      ZIP: ${{ needs.check-tag.outputs.zip }}
     steps:
       - uses: actions/download-artifact@v8
         with:
