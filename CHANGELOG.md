@@ -24,6 +24,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Stats & learning dashboard**: Tracks checks, accepted fixes, acceptance rate, active streak, and category breakdowns locally in Chrome — and suggests personal dictionary words and preference tweaks based on what you dismiss.
 - **Stepped Writing Style slider & 7-day mini bar chart in toolbar popup**: Cleaner popup with a tactile style slider and an at-a-glance 7-day bar chart linking straight to Stats.
 - **Visual AI provider cards & richer writing preferences**: Brand-icon provider cards (ChatGPT, Gemini, Claude, Chrome AI, Ollama, LM Studio, OpenAI-compatible), custom dropdowns, strictness levels, pause-delay timing, and writing helper toggles.
+- **Dismissals are remembered, and rules can be turned off**: a dismissed suggestion stays dismissed for the same sentence on the same site after a reload (kept only as salted fingerprints on your device), and a suggestion card's menu can turn off its rule, with a list in Settings to turn it back on.
 
 ### Improved
 

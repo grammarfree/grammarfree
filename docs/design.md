@@ -256,7 +256,9 @@ until one is, rather than cover a word.
   the editor. Dismissing leaves a small "Dismissed  Undo" pill for a few
   seconds, since the editor's undo can't bring a suggestion back. Escape closes the card. The card's menu (⋯) adds to the
   dictionary, opens the assistant, dismisses every suggestion like this one,
-  hides the kind on this page, or reports the suggestion as wrong. Selecting a word that isn't flagged opens
+  hides the kind on this page, turns off the Harper rule behind it everywhere
+  (Settings lists those, to turn back on), or reports the suggestion as wrong.
+  A dismissal is remembered for the same sentence on the same site. Selecting a word that isn't flagged opens
   the selection toolbar (synonyms first for a single word).
 - **The buddy** is a small sticky note by the field, off its text, whose face
   shows the state: content when clear, busy with its pad while checking, curious

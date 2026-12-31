@@ -1,5 +1,6 @@
 import { Engine } from '../src/core/engine';
-import { lintLocal } from '../src/core/local';
+import { describeRules, lintLocal } from '../src/core/local';
+import { forget, recall, remember, type Mark } from '../src/core/dismissals';
 import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/providers';
 import { clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
@@ -132,6 +133,10 @@ async function repaint() {
   );
 }
 
+/** The dismissals in a message, as far as they are well formed. */
+const marksOf = (marks: unknown): Mark[] =>
+  (Array.isArray(marks) ? marks : []).slice(0, 1000).filter((m): m is Mark => typeof m?.key === 'string' && typeof m.sentence === 'string');
+
 /** Sign-in and sign-out only come from the extension's own pages, never from a content script running in a web page. */
 const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url && sender.url.startsWith(chrome.runtime.getURL('/'));
 
@@ -171,7 +176,7 @@ const access = {
   'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
   'add-word': 'page', 'turn-on-ai': 'page', 'site-style': 'page', 'quick-set': 'page', 'pause-site': 'page',
   report: 'page', 'update-status': 'extension', 'check-update': 'extension', 'dismiss-update': 'extension',
-  'paint-button': 'page',
+  'paint-button': 'page', 'rule-off': 'page', 'rule-on': 'page', remember: 'page', forget: 'page', recall: 'page', 'describe-rules': 'extension',
 } satisfies Record<Request['type'], 'page' | 'extension'>;
 
 async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ResponseMap[Request['type']]> {
@@ -218,6 +223,25 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       if (word) await updateSettings((cur) => ({ dictionary: withWord(cur.dictionary, word) }));
       return null;
     }
+    case 'rule-off':
+    case 'rule-on': {
+      const { rule, type } = req;
+      if (typeof rule !== 'string' || !/^\w{1,100}$/.test(rule)) return null;
+      await updateSettings((cur) => {
+        const rest = cur.rulesOff.filter((r) => r !== rule);
+        return { rulesOff: type === 'rule-off' ? [...rest, rule] : rest };
+      });
+      return null;
+    }
+    // The site is the sender's, whatever the message says. Incognito records nothing.
+    case 'remember':
+    case 'forget':
+      if (!sender.tab?.incognito) await (req.type === 'remember' ? remember : forget)(hostOf(sender.url ?? ''), marksOf(req.marks));
+      return null;
+    case 'recall':
+      return recall(hostOf(sender.url ?? ''), marksOf(req.marks));
+    case 'describe-rules':
+      return describeRules(req.rules, (await loadSettings()).dialect);
     case 'turn-on-ai':
       await updateSettings({ aiChecks: true });
       return null;
