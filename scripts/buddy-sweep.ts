@@ -36,7 +36,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
 import { MOODS } from '../src/ui/buddy/clips';
 import { build } from '../src/ui/buddy/origami';
 import { buildSculpt } from '../src/ui/buddy/sculpt';
@@ -640,6 +640,26 @@ async function moods(browser: Browser, base: string) {
 
 // --- The extension ---------------------------------------------------------------------------------------------------
 
+/**
+ * How often a path's `d` differs from the frame before, over `frames` of the browser's animation frames. Counted in
+ * frames, not milliseconds: headless Chromium now and then draws none for a second, and nothing can move in that time.
+ * Gives up after ten seconds with what it has.
+ */
+const pathMoves = (path: Locator, frames: number) =>
+  path.evaluate((el, frames) => new Promise<{ moves: number; seen: number }>((done) => {
+    let [moves, seen, last] = [0, -1, el.getAttribute('d')];
+    const timer = setTimeout(() => done({ moves, seen }), 10_000);
+    const look = () => {
+      const d = el.getAttribute('d');
+      // The first frame is only where the count starts.
+      if (++seen && d !== last) moves++;
+      last = d;
+      if (seen < frames) requestAnimationFrame(look);
+      else (clearTimeout(timer), done({ moves, seen }));
+    };
+    requestAnimationFrame(look);
+  }), frames);
+
 async function ext(base: string) {
   const dir = [join(root, '.output/chrome-mv3-test'), join(root, '.output/chrome-mv3')].find((d) => existsSync(join(d, 'manifest.json')));
   if (!dir || /^https:/.test(base)) {
@@ -674,11 +694,13 @@ async function ext(base: string) {
       new MutationObserver(record).observe(svg, { attributes: true, attributeFilter: ['data-mood'] });
     });
     await page.waitForTimeout(950);
+    // On a busy computer the first check may still be running.
+    await page.locator('grammarfree-ui .corner svg[data-mood="clear"]').waitFor({ timeout: 10_000 }).catch(() => {});
     const idle = await buddy.getAttribute('data-mood');
-    const idlePath = () => buddy.locator('[data-part="p0"]').getAttribute('d');
-    const before = await idlePath();
-    await page.waitForTimeout(180);
-    check('corner-idle', 'extension on /try', idle === 'clear' && before !== await idlePath() ? [] : ['clear paper did not breathe']);
+    const idlePaper = await pathMoves(buddy.locator('[data-part="p0"]'), 12);
+    const moved = `mood ${idle}, paper moved in ${idlePaper.moves} of ${idlePaper.seen} frames`;
+    // One move may be the last of something else settling.
+    check('corner-idle', 'extension on /try', idle === 'clear' && idlePaper.moves >= 2 ? [] : [`clear paper did not breathe (${moved})`], moved);
     await page.keyboard.press('Control+A');
     await page.keyboard.type('I has a apple and their going to the stoer tomorow.', { delay: 5 });
     await buddy.waitFor({ timeout: 15_000 });
