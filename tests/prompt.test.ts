@@ -76,7 +76,7 @@ it('refuses malformed items and bounded recovery never extracts a nested empty l
 
 it('skips a malformed item and keeps the good ones around it', () => {
   const good = item({ original: 'This are', replacements: ['This is'] });
-  const raw = JSON.stringify({ suggestions: [null, good, { original: 'word', replacements: 1 }, item({ p: 1, original: 'Their', replacements: ["They're"] })] });
+  const raw = JSON.stringify({ suggestions: [null, good, item({ p: { toString: null }, original: 'nope', replacements: ['x'] }), { original: 'word', replacements: 1 }, item({ p: 1, original: 'Their', replacements: ["They're"] })] });
   expect(parseCheck(raw, paras).map((s) => s.original)).toEqual(['This are', 'Their']);
 });
 

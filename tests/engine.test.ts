@@ -325,6 +325,14 @@ describe('cancelling checks', () => {
     expect((await second).map((x) => x.original)).toEqual(['New']);
   });
 
+  it('asks again only once between them when many fields share a request to a provider that is down', async () => {
+    const complete = vi.fn(async () => { throw new Error('offline'); });
+    const engine = new Engine(() => ({ complete }));
+    const all = await Promise.allSettled(['a', 'b', 'c', 'd'].map((field) => engine.check('Same text here.', s, s.goals, { field })));
+    expect(all.every((r) => r.status === 'rejected')).toBe(true);
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
   it('spends none of the per-minute budget on a check cancelled before it is sent', async () => {
     const rl = new RateLimiter(1, () => 0);
     await expect(rl.admit(AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });

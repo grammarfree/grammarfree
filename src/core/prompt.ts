@@ -189,7 +189,7 @@ export function parseCheck(raw: string, paras: Para[], dictionary: string[] = []
     if (category === 'correctness' && dict.has(original.trim().toLowerCase())) continue;
 
     // Prefer the named paragraph; fall back to any paragraph containing the text.
-    const candidates = [byId.get(Number(it.p)), ...paras].filter(Boolean) as Para[];
+    const candidates = [byId.get(typeof it.p === 'object' ? NaN : Number(it.p)), ...paras].filter(Boolean) as Para[];
     let placed: { para: Para; at: number } | null = null;
     for (const para of candidates) {
       const key = `${para.id}\u0000${original}`;

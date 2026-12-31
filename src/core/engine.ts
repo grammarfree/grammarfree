@@ -249,6 +249,7 @@ export class Engine {
       }
     };
     // Send the paragraphs nobody has asked about, in as few requests as possible, then collect the shared ones.
+    let failed = false;
     for (;;) {
       const batch: [string, Para][] = [];
       let size = 0;
@@ -268,9 +269,12 @@ export class Engine {
         const job = shared.get(next)!;
         try {
           await take(job);
-        } catch {
+        } catch (e) {
           signal.throwIfAborted();
-          // Someone else's request failed: ask for its paragraphs here instead of failing with it.
+          // Someone else's request failed: ask again once instead of failing with it. Only
+          // once, or every field waiting on a provider that is down would try in turn.
+          if (failed) throw e;
+          failed = true;
           for (const [k, j] of shared) if (j === job) shared.delete(k);
         }
       }
