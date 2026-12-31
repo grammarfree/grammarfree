@@ -3,7 +3,7 @@ import { isClearFix } from '../core/local/map';
 import { send, withWord } from '../core/storage';
 import type { Category, QuickSet, Request, Result, ReviewFilter, RewriteMode, Suggestion } from '../core/types';
 import { CATEGORY_LABEL } from '../ui/components';
-import { editField, isTextControl, revealRange } from './geometry';
+import { after, editField, editPending, isTextControl, revealRange, sameText } from './geometry';
 import { changeEntry, declineEntry, pushEntry, undoPlan, type HistoryEntry } from './history';
 import type { Box } from './layout';
 import { DONE_FOR } from './mood';
@@ -24,6 +24,7 @@ function record<E extends HistoryEntry<FieldSession['historyField']> | null>(e: 
 /**
  * Replace [start, end) in the session's field and log it. The entry keeps the exact
  * span the edit left, so Undo can put the old text back. Null if the editor refused.
+ * A promise where the editor redraws later.
  */
 export function change(
   session: FieldSession,
@@ -34,13 +35,18 @@ export function change(
   shown: { before: string; after: string; category?: Category },
 ) {
   const old = session.text;
-  const ok = editField(session, start, end, text);
-  if (!ok) return null;
-  // Don't immediately re-run AI on text grammarfree just changed — avoids endless nitpick loops.
-  session.markSettled();
-  void send({ type: 'accepted', category: shown.category });
-  if (kind === 'rewrite') sent();
-  return record(changeEntry(kind, session.historyField, old, session.text, shown));
+  const next = old.slice(0, start) + text + old.slice(end);
+  return after(editField(session, start, end, text), (ok) => {
+    if (!ok) return null;
+    const asMade = sameText(session.text, next);
+    // Don't immediately re-run AI on text grammarfree just changed — avoids endless nitpick loops.
+    // Text typed while the editor redrew is not settled, and not part of this change.
+    if (asMade) session.markSettled();
+    void send({ type: 'accepted', category: shown.category });
+    if (kind === 'rewrite') sent();
+    // The field's own reading where it says the same, so Undo can find the span again.
+    return record(changeEntry(kind, session.historyField, old, asMade ? session.text : next, shown));
+  });
 }
 
 let doneTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,14 +70,16 @@ function apply(s: Suggestion, replacement: string) {
     session.remerge();
     return null;
   }
-  const entry = change(session, 'fix', s.start, s.end, replacement, { before: s.original, after: replacement, category: s.category });
-  if (entry) {
-    session.forget(s);
-    // change() rebased before this, and a fix that only adds punctuation keeps its mark through a
-    // rebase. Rebuild so the accepted suggestion cannot be accepted again.
-    session.remerge();
-  }
-  return entry;
+  const changed = change(session, 'fix', s.start, s.end, replacement, { before: s.original, after: replacement, category: s.category });
+  return after(changed, (entry) => {
+    if (entry) {
+      session.forget(s);
+      // change() rebased before this, and a fix that only adds punctuation keeps its mark through a
+      // rebase. Rebuild so the accepted suggestion cannot be accepted again.
+      session.remerge();
+    }
+    return entry;
+  });
 }
 
 /** In the panel, move on to the next suggestion after the one just handled. */
@@ -135,24 +143,28 @@ function leave(id: string, successor?: () => void): Box | null {
   return anchor;
 }
 
-export function accept(id: string, replacement?: string) {
+export function accept(id: string, replacement?: string): boolean | Promise<boolean> {
+  const session = store.session;
   const s = find(id);
   const rep = replacement ?? s?.replacements[0];
-  if (!s || rep === undefined) return false;
+  if (!session || !s || rep === undefined || editPending(session.el)) return false;
   const anchorBefore = anchorOf(id);
   const next = store.panel.expanded === id ? successorOf(id) : null;
-  const lengthBefore = store.session?.text.length ?? 0;
-  const entry = apply(s, rep);
-  if (!entry) {
-    if (anchorBefore) showPill({ anchor: anchorBefore, tone: 'info', lead: "The text changed or this editor couldn't apply the change" });
+  const lengthBefore = session.text.length;
+  return after(apply(s, rep), (entry) => {
+    // The person may be in another field by the time the editor has redrawn: leave that one's card alone.
+    if (store.session !== session) return false;
+    if (!entry) {
+      if (anchorBefore) showPill({ anchor: anchorBefore, tone: 'info', lead: "The text changed or this editor couldn't apply the change" });
+      store.update();
+      return false;
+    }
+    // The change itself is the confirmation. It went in through the editor, so ⌘Z / Ctrl+Z
+    // takes it back, and the Done list in the assistant can too.
+    leave(id, () => expandSuccessor(next, { start: s.start, end: s.end, delta: session.text.length - lengthBefore }));
     store.update();
-    return false;
-  }
-  // The change itself is the confirmation. It went in through the editor, so ⌘Z / Ctrl+Z
-  // takes it back, and the Done list in the assistant can too.
-  leave(id, () => expandSuccessor(next, { start: s.start, end: s.end, delta: (store.session?.text.length ?? 0) - lengthBefore }));
-  store.update();
-  return true;
+    return true;
+  });
 }
 
 export function dismiss(id: string) {
@@ -272,16 +284,22 @@ function oneEdit(session: FieldSession, run: Suggestion[]): boolean {
 }
 
 /** Apply a run as a single edit, logged and counted fix by fix. False if it did not go in. */
-function applyTogether(session: FieldSession, run: Suggestion[]): boolean {
+function applyTogether(session: FieldSession, run: Suggestion[]): boolean | Promise<boolean> {
   const steps = applied(session.text, run);
   const result = steps.at(-1)!;
   const from = run[0]!.start;
   const to = run.at(-1)!.end;
   session.steps = steps;
-  const ok = editField(session, from, to, result.slice(from, result.length - (session.text.length - to)));
-  session.steps = null;
-  if (!ok) return false;
-  session.markSettled();
+  const edited = editField(session, from, to, result.slice(from, result.length - (session.text.length - to)));
+  return after(edited, (ok) => {
+    session.steps = null;
+    if (ok) logTogether(session, run, result);
+    return ok;
+  });
+}
+
+function logTogether(session: FieldSession, run: Suggestion[], result: string) {
+  if (sameText(session.text, result)) session.markSettled();
   let shift = 0;
   const placed = run.map((s) => {
     const at = s.start + shift;
@@ -296,12 +314,11 @@ function applyTogether(session: FieldSession, run: Suggestion[]): boolean {
     session.forget({ start: at, end: at + s.original.length, original: s.original });
   }
   session.remerge();
-  return true;
 }
 
-export function acceptAll(category: Category = 'correctness') {
+export async function acceptAll(category: Category = 'correctness') {
   const session = store.session;
-  if (!session) return;
+  if (!session || editPending(session.el)) return;
   session.sync();
   const runs: Suggestion[][] = [];
   for (const s of autoFixable(session.suggestions, category).sort((a, b) => a.start - b.start)) {
@@ -309,11 +326,29 @@ export function acceptAll(category: Category = 'correctness') {
     if (run && oneEdit(session, [...run, s])) run.push(s);
     else runs.push([s]);
   }
+  /*
+    An editor that redraws later is waited for. Carry on only if the field then reads as that edit left it:
+    not after one it didn't show (it may still land, so nothing is tried again), nor once the person has typed
+    or gone to another field.
+  */
+  const waited = async (edit: Promise<unknown>, want: string) => !!(await edit) && store.session === session && sameText(session.text, want);
   // Last first, so earlier offsets stay valid while the text changes.
-  for (const run of runs.reverse()) {
-    if (run.length > 1 && applyTogether(session, run)) continue;
+  fixing: for (const run of runs.reverse()) {
+    if (run.length > 1) {
+      const want = applied(session.text, run).at(-1)!;
+      const together = applyTogether(session, run);
+      if (together instanceof Promise) {
+        if (await waited(together, want)) continue;
+        break;
+      }
+      if (together) continue;
+    }
     // One at a time: each is skipped if the text under it is no longer what was checked.
-    for (const s of run.reverse()) apply(s, s.replacements[0]!);
+    for (const s of run.reverse()) {
+      const want = applied(session.text, [s]).at(-1)!;
+      const one = apply(s, s.replacements[0]!);
+      if (one instanceof Promise && !(await waited(one, want))) break fixing;
+    }
   }
   store.panel.expanded = null;
   store.card = null;
@@ -328,7 +363,7 @@ export const canLearn = (s: Suggestion) =>
  * undone while the text where it landed is still exactly what it inserted.
  * Returns false, changing nothing, when it can't.
  */
-export function undo(entryId: number): boolean {
+export function undo(entryId: number): boolean | Promise<boolean> {
   const e = store.history.find((x) => x.id === entryId);
   if (!e || e.undone) return false;
   if (e.kind === 'dismiss' || e.kind === 'hide') {
@@ -342,7 +377,7 @@ export function undo(entryId: number): boolean {
     return true;
   }
   const session = e.field.resolve();
-  if (!session) return false;
+  if (!session || editPending(session.el)) return false;
   session.sync();
   const plan = undoPlan(e, session.text);
   if (!plan.ok) {
@@ -351,18 +386,18 @@ export function undo(entryId: number): boolean {
   }
   // Marked first, so the edit's own input event isn't taken for a later edit over this span.
   e.undone = true;
-  const ok = editField(session, plan.start, plan.end, plan.text);
-  if (!ok) e.undone = false;
-  store.update();
-  return ok;
+  return after(editField(session, plan.start, plan.end, plan.text), (ok) => {
+    if (!ok) e.undone = false;
+    store.update();
+    return ok;
+  });
 }
 
 /** Undo from the pill, which then says if it couldn't. */
 export function undoFromPill() {
   const p = store.pill;
   if (!p?.entry) return closePill();
-  if (undo(p.entry)) return closePill();
-  showPill({ anchor: p.anchor, tone: 'info', lead: "Can't undo because the text has changed" });
+  void after(undo(p.entry), (ok) => (ok ? closePill() : showPill({ anchor: p.anchor, tone: 'info', lead: "Can't undo because the text has changed" })));
 }
 
 // ---- Cards ------------------------------------------------------------------------
@@ -553,7 +588,7 @@ export function synonymsForSelection() {
 export function replaceSelection(text: string) {
   const t = store.toolbar;
   const session = store.session;
-  if (!t || !session) return;
+  if (!t || !session || editPending(session.el)) return;
   session.sync();
   // Carry the selection across any edit made since it was taken; give up if the edit touched it.
   const [range] = rebase([{ start: t.start, end: t.end }], t.source, session.text);
@@ -569,12 +604,12 @@ export function replaceSelection(text: string) {
   const lead = t.original.match(/^\s*/)![0];
   const trail = t.original.match(/\s*$/)![0];
   const kind = t.phase === 'synonyms' ? 'synonym' : 'rewrite';
-  const entry = change(session, kind, range.start, range.end, lead + text.trim() + trail, { before: t.original.trim(), after: text.trim() });
-  if (!entry) {
-    store.toolbar = { ...t, phase: 'error', message: "This editor couldn't apply the change.", retry: () => { store.toolbar = null; store.update(); } };
+  const changed = change(session, kind, range.start, range.end, lead + text.trim() + trail, { before: t.original.trim(), after: text.trim() });
+  void after(changed, (entry) => {
+    if (store.session !== session) return;
+    store.toolbar = entry
+      ? null
+      : { ...t, phase: 'error', message: "This editor couldn't apply the change.", retry: () => { store.toolbar = null; store.update(); } };
     store.update();
-    return;
-  }
-  store.toolbar = null;
-  store.update();
+  });
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Button, CATEGORY_LABEL, CategoryMark, Proof } from '../../ui/components';
 import { undo } from '../actions';
+import { after } from '../geometry';
 import { canUndo, relativeTime, type HistoryEntry } from '../history';
 import { store } from '../store';
 
@@ -43,7 +44,7 @@ export function HistoryTab() {
       {list.map((e) => {
         const declined = e.kind === 'dismiss' || e.kind === 'hide';
         const tryUndo = () => {
-          if (!undo(e.id)) setFailed(new Set(failed).add(e.id));
+          void after(undo(e.id), (ok) => ok || setFailed((was) => new Set(was).add(e.id)));
         };
         const lost = failed.has(e.id) || (!declined && !canUndo(e) && !e.undone);
         return (

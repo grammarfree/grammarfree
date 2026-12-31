@@ -22,8 +22,13 @@ const keepFocus = (e: MouseEvent) => e.preventDefault();
  * After a keyboard accept or dismiss: on to the next suggestion in the text, with
  * focus in its card, or back to typing when none is left.
  */
-function onward(done: { id: string; start: number }, act: () => void | boolean) {
-  if (act() === false) return;
+function onward(done: { id: string; start: number }, act: () => void | boolean | Promise<boolean>) {
+  const result = act();
+  if (result instanceof Promise) void result.then((ok) => ok && next(done));
+  else if (result !== false) next(done);
+}
+
+function next(done: { id: string; start: number }) {
   const left = (store.session?.suggestions ?? []).filter((x) => x.id !== done.id);
   const next = left.find((x) => x.start >= done.start) ?? left[0];
   if (!next) {

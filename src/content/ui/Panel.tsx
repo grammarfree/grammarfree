@@ -6,6 +6,7 @@ import { Button, CategoryMark, Proof } from '../../ui/components';
 import {
   accept, acceptAll, addToDictionary, autoFixable, canLearn, closePanel, dismiss, expand, openSettings, reveal, turnOnAi,
 } from '../actions';
+import { after } from '../geometry';
 import { kindCounts, moodFor } from '../mood';
 import { store, type Tab } from '../store';
 import { adapterFor } from '../sites';
@@ -192,8 +193,8 @@ function ReviewTab() {
         return go(rows.length - 1);
       case 'Enter':
         e.preventDefault();
-        if (s.replacements.length && canEdit) accept(s.id);
-        else if (!s.replacements.length) dismiss(s.id);
+        if (s.replacements.length && canEdit) return void after(accept(s.id), () => refocus(index));
+        if (!s.replacements.length) dismiss(s.id);
         return refocus(index);
       case 'Delete':
       case 'Backspace':
