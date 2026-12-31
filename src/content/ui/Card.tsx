@@ -31,9 +31,8 @@ function onward(done: { id: string; start: number }, act: () => void | boolean) 
     return;
   }
   reveal(next.id);
-  store.card = { id: next.id };
+  store.card = { id: next.id, focus: true };
   store.highlight = next.id;
-  store.cardFocus = true;
   store.update();
 }
 
@@ -87,8 +86,8 @@ export function Card({ id }: { id: string }) {
 
   // Opened from the keyboard: take focus, on the main button.
   useEffect(() => {
-    if (!store.cardFocus || !ref.current || !current) return;
-    store.cardFocus = false;
+    if (!store.card?.focus || !ref.current || !current) return;
+    store.card.focus = false;
     ref.current.querySelector<HTMLElement>('.accept, .card-actions .gf-btn')?.focus({ preventScroll: true });
   });
 
@@ -96,7 +95,7 @@ export function Card({ id }: { id: string }) {
     // After an edit or a scroll the word can be out of layout for a frame. If the
     // keyboard was in this card, it comes back to it when the word does.
     const root = ref.current?.getRootNode() as ShadowRoot | Document | undefined;
-    if (current && ref.current?.contains(root?.activeElement ?? null)) store.cardFocus = true;
+    if (current && ref.current?.contains(root?.activeElement ?? null)) store.card!.focus = true;
     return null;
   }
 
@@ -165,6 +164,8 @@ export function Card({ id }: { id: string }) {
   const word = s.original.trim();
   const learnLead = s.name ? 'A name?' : s.repeats ? `Used ${s.repeats} times.` : 'Not a typo?';
   const shownFix = preview ?? primary;
+  // How the keyboard gets in: Tab only for a card the user clicked open, else the shortcut, if Chrome gave us one.
+  const wayIn = store.card?.clicked ? 'Tab' : store.settings.cardShortcut;
   const canToggleDetail = detail !== 'detailed' && primary !== undefined;
 
   const menuEl = menu && (
@@ -371,11 +372,13 @@ export function Card({ id }: { id: string }) {
             </p>
           )}
 
-          {/* Shown once the keyboard is in the card; aria-keyshortcuts on the dialog says the same to a screen reader. */}
-          {keys && (
+          {/* Once the keyboard is in the card, aria-keyshortcuts on the dialog says the same to a screen reader. */}
+          {keys ? (
             <p class="card-keys" aria-hidden="true">
               <kbd>Enter</kbd> accept <kbd>Del</kbd> dismiss <kbd>Tab</kbd> next <kbd>Esc</kbd> close
             </p>
+          ) : wayIn && (
+            <p class="card-keys"><kbd>{wayIn}</kbd> to use the keyboard</p>
           )}
         </>
       )}

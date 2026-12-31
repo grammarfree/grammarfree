@@ -43,7 +43,7 @@ export type ToneState = { text: string; loading: boolean; tones?: Tone[]; error?
  * one render on the next frame. Geometry is measured only when invalidated.
  */
 class Store {
-  settings: Settings & { configured?: boolean; providerRevision?: string } = DEFAULT_SETTINGS;
+  settings: Settings & { configured?: boolean; providerRevision?: string; cardShortcut?: string } = DEFAULT_SETTINGS;
   /** Goals set in the assistant for this page; null means the user's defaults. */
   pageGoals: Goals | null = null;
   dismissed = new Set<string>();
@@ -89,8 +89,11 @@ class Store {
   /** The assistant's Rewrite tab is showing an error: the buddy looks troubled until it clears. */
   rewriteFailed = false;
 
-  /** The suggestion card, opened by clicking or selecting a flagged word. */
-  card: { id: string } | null = null;
+  /**
+   * The suggestion card. `clicked`: the user opened it with a click, so Tab may move into it.
+   * `focus`: it was asked for from the keyboard and takes focus once, when it is drawn.
+   */
+  card: { id: string; clicked?: boolean; focus?: boolean } | null = null;
   pill: Pill | null = null;
   /** The flagged word under the pointer. */
   hover: string | null = null;
@@ -103,8 +106,6 @@ class Store {
   tone: ToneState | null = null;
   /** Set when the panel opens from the keyboard shortcut, so it takes focus once. */
   panelFocus = false;
-  /** Set when a card opens from the keyboard, so it takes focus once. */
-  cardFocus = false;
 
   /** The style picked in the assistant for this page: undefined follows the site's default, null means none. */
   pageStyle: string | null | undefined = undefined;

@@ -1,6 +1,7 @@
 import { Engine } from '../src/core/engine';
 import { lintLocal } from '../src/core/local';
 import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/providers';
+import { clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
@@ -289,7 +290,10 @@ const lastLocalCheckBump = new Map<string, number>();
 
 async function handleWriting(req: Extract<Request, { type: 'get-content-settings' | 'lint' | 'check' | 'cancel-check' | 'rewrite' | 'synonyms' | 'tone' | 'compose' | 'test' }>, sender: chrome.runtime.MessageSender) {
   const s = await loadSettings();
-  if (req.type === 'get-content-settings') return contentSettings(s, hostOf(sender.url ?? ''));
+  if (req.type === 'get-content-settings') {
+    const cardShortcut = (await chrome.commands.getAll()).find((c) => c.name === 'check-page')?.shortcut ?? '';
+    return { ...(await contentSettings(s, hostOf(sender.url ?? ''))), cardShortcut };
+  }
   if ((req.type === 'lint' || req.type === 'check') && switchedOff(s, sender)) return [];
   switch (req.type) {
     case 'lint': {
@@ -335,6 +339,8 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
 }
 
 export default defineBackground(() => {
+  // First, before any request can add the rule.
+  clearClosableRule();
   void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
   if (__GF_DEV_RELOAD__) listenForDevReload();
 

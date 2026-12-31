@@ -326,10 +326,16 @@ describe('cancelling checks', () => {
   });
 
   it('asks again only once between them when many fields share a request to a provider that is down', async () => {
-    const complete = vi.fn(async () => { throw new Error('offline'); });
+    let fail!: () => void;
+    const joined = new Promise<void>((resolve) => { fail = resolve; });
+    const complete = vi.fn(async () => { await joined; throw new Error('offline'); });
     const engine = new Engine(() => ({ complete }));
-    const all = await Promise.allSettled(['a', 'b', 'c', 'd'].map((field) => engine.check('Same text here.', s, s.goals, { field })));
-    expect(all.every((r) => r.status === 'rejected')).toBe(true);
+    const all = Promise.allSettled(['a', 'b', 'c', 'd'].map((field) => engine.check('Same text here.', s, s.goals, { field })));
+    // Each field gets ready in its own time. One that only joined the second request would rightly
+    // ask again itself when that fails, so the first can't fail before all four share it.
+    await vi.waitFor(() => expect([...engine['inflight'].values()].map((job) => job.wanted)).toEqual([4]));
+    fail();
+    expect((await all).every((r) => r.status === 'rejected')).toBe(true);
     expect(complete).toHaveBeenCalledTimes(2);
   });
 
