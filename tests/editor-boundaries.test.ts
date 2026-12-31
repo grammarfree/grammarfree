@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fieldFor, readField, replaceRange, editField } from '../src/content/geometry';
+import { fieldFor, forceCheckable, readField, replaceRange, editField } from '../src/content/geometry';
 import { insertAtSelection } from '../src/content/edit';
 import { autoFixable } from '../src/content/actions';
 import type { Suggestion } from '../src/core/types';
@@ -72,6 +72,19 @@ it('routes native Gmail inputs through site exclusions and mandatory gates', () 
   expect(fieldFor(field(input))).toBeNull();
 });
 
+it('keeps reading a search box after it was checked on demand', () => {
+  page('example.com');
+  const input = new Input();
+  input.type = 'search';
+  input.value = 'I recieve teh package';
+  expect(fieldFor(field(input))).toBeNull();
+  forceCheckable(field(input));
+  expect(fieldFor(field(input))).toBe(input);
+  expect(readField(field(input)).text).toBe('I recieve teh package');
+  input.type = 'password';
+  expect(readField(field(input)).text).toBe('');
+});
+
 it('reads a Docs comment from its own editable DOM', () => {
   page('docs.google.com');
   const comment = new ElementStub();
@@ -97,6 +110,36 @@ it('stops at the failed multiline step and never pastes over a partial Lexical e
   execCommand.mockReturnValue(false);
   expect(insertAtSelection('first\nsecond', true)).toBe(false);
   expect(execCommand).toHaveBeenCalledTimes(3);
+});
+
+it('sends CKEditor the events it edits from, and reports whether it took them', () => {
+  page('example.com');
+  class Sent { constructor(readonly type: string, readonly init: Record<string, unknown> = {}) {} }
+  class Clipboard { data: Record<string, string> = {}; setData(type: string, value: string) { this.data[type] = value; } }
+  vi.stubGlobal('Event', Sent);
+  vi.stubGlobal('InputEvent', Sent);
+  vi.stubGlobal('ClipboardEvent', Sent);
+  vi.stubGlobal('DataTransfer', Clipboard);
+  vi.stubGlobal('StaticRange', class { constructor(readonly range: unknown) {} });
+  const execCommand = vi.fn();
+  vi.stubGlobal('document', { execCommand, dispatchEvent: () => true });
+  const dispatchEvent = vi.fn((_: Sent) => false);
+  const range = { collapsed: false };
+  const anchorNode = { nodeType: 1, closest: () => ({ dispatchEvent }) };
+  vi.stubGlobal('getSelection', () => ({ anchorNode, rangeCount: 1, getRangeAt: () => range }));
+
+  expect(insertAtSelection('receive', true)).toBe(true);
+  expect(insertAtSelection('', true)).toBe(true);
+  range.collapsed = true;
+  expect(insertAtSelection(',', true)).toBe(true);
+  const [word, removal, caret] = dispatchEvent.mock.calls.map(([e]) => e);
+  expect(word).toMatchObject({ type: 'beforeinput', init: { inputType: 'insertText', data: 'receive', targetRanges: [{ range }] } });
+  expect(removal).toMatchObject({ type: 'beforeinput', init: { inputType: 'deleteContentBackward' } });
+  expect(caret).toMatchObject({ type: 'paste', init: { clipboardData: { data: { 'text/plain': ',' } } } });
+
+  dispatchEvent.mockReturnValue(true); // left alone: a read-only editor
+  expect(insertAtSelection('receive', true)).toBe(false);
+  expect(execCommand).not.toHaveBeenCalled();
 });
 
 it('verifies the full resulting text even if the command reported success', () => {

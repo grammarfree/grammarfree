@@ -43,6 +43,7 @@ function headline(): string {
   const n = session.suggestions.length;
   if (n) return n === 1 ? '1 suggestion' : `${n} suggestions`;
   if (session.busy) return 'Reading what you wrote…';
+  if (session.paused && session.foreign) return 'I can only read English here';
   if (session.paused) return 'Taking a break on this page';
   return session.text.trim() ? 'All clear, nicely done' : 'Start writing and I’ll look along';
 }
@@ -154,6 +155,8 @@ function ReviewTab() {
   if (!all.length) {
     return session.busy ? (
       <Empty art={<Buddy mood="checking" size={56} />} title="Reading your text" body="Spelling and grammar show up right away. Wording ideas follow in a moment." />
+    ) : session.paused && session.foreign ? (
+      <Empty art={<Buddy mood="asleep" size={56} />} title="Not in English" body="On-device checks only know English. Turn on an AI provider in settings to check other languages." />
     ) : (
       <Empty art={<Buddy mood="clear" size={56} />} title="All clear" body="Everything checked so far reads well. Want a different feel? Try Rewrite for tone or length." />
     );
