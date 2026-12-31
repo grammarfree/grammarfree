@@ -51,7 +51,7 @@ export function Stats({ settings, update }: { settings: Settings; update: (p: Se
   return (
     <div class="stats-dash">
       <div class="stats-top">
-        <p class="desc">Stored only in this browser. Tracks checks, accepted fixes, and patterns you prefer.</p>
+        <p class="desc">Stored only in this browser: daily counts of checks, fixes and dismissals, and single words you dismiss. Nothing is added from incognito windows.</p>
         <div class="stats-controls">
           <Segmented label="Time range" value={range} options={RANGES} onChange={setRange} />
         </div>

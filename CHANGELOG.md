@@ -34,6 +34,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 
 ### Fixed
 
+- **Nothing from incognito in your stats**: checks, fixes and dismissed words in incognito windows are no longer recorded, and the privacy page now says which counts and words are kept, and how to clear them.
 - **Fixes stick in CKEditor**: accepting a suggestion in a CKEditor 5 field used to change nothing; it now applies, and undo takes it back.
 - **Cancelled AI requests stop in Chrome 161 and later**: changing the text or closing the page left the request open, and the provider kept working on it.
 - **Other languages are left alone**: a paragraph that isn't in English is no longer underlined almost word for word. Chrome's own spellcheck comes back for it, and the AI check reads it by its own language's rules.

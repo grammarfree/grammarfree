@@ -17,6 +17,12 @@ import { listenForDevReload } from '../src/dev/reload';
 const engine = new Engine();
 engine.onCheckSent = () => void bumpStats('checks');
 
+/**
+ * Incognito tabs leave no statistics: no counts and no dismissed words. What the user presses
+ * a button to save there, such as a report or a dictionary word, is still saved.
+ */
+const counted = (sender: chrome.runtime.MessageSender) => !sender.tab?.incognito;
+
 const SAMPLE = 'Their going to the libary tomorow, and me and him was planning to joins them.';
 
 /** Checks run on their own as the user types, so refuse them where the user has switched us off or paused. */
@@ -195,10 +201,10 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       if (!(await mayContact(req.provider))) throw notAllowed(req.provider);
       return listModels(req.provider);
     case 'accepted':
-      await recordStatsEvent({ kind: 'accepted', category: req.category });
+      if (counted(sender)) await recordStatsEvent({ kind: 'accepted', category: req.category });
       return null;
     case 'dismissed':
-      await recordStatsEvent({ kind: 'dismissed', category: req.category, word: req.word });
+      if (counted(sender)) await recordStatsEvent({ kind: 'dismissed', category: req.category, word: req.word });
       return null;
     case 'open-settings':
       if (req.section) {
@@ -302,7 +308,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
       const field = fieldKey(sender, req.fieldId);
       const out = await lintLocal(req.text, { dialect: s.dialect, dictionary: s.dictionary }, field, req.revision);
       const filtered = out.filter((x) => !(x.category === 'correctness' && dict.has(x.original.trim().toLowerCase())));
-      if (req.text.trim().length >= 12) {
+      if (counted(sender) && req.text.trim().length >= 12) {
         const key = field ?? String(sender.tab?.id ?? 'page');
         const now = Date.now();
         if (now - (lastLocalCheckBump.get(key) ?? 0) > 20_000) {
@@ -314,7 +320,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
     }
     case 'check': {
       if (!s.aiChecks) return [];
-      return engine.check(req.text, s, req.goals, { field: fieldKey(sender, req.fieldId) });
+      return engine.check(req.text, s, req.goals, { field: fieldKey(sender, req.fieldId), count: counted(sender) });
     }
     // Read the settings first like a check does, so a cancel never overtakes the check it follows.
     case 'cancel-check':
