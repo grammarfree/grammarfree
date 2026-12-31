@@ -1,206 +1,235 @@
 /*
-  The crease editor: the paper as it lies before the selected crease, with the
-  crease drawn on it and three handles to drag (the two ends of the line and the
-  side that moves), a map of the whole crease pattern on the unfolded sheet, the
-  list of creases and the selected crease's settings. Creases are written where the
-  paper lies at that moment, so the canvas shows exactly that.
+  The crease editor, in two parts. The sheet draws the paper with every crease on it and three handles
+  on the selected one to drag: the two ends of the line and the side that moves. It shows the
+  unfolded square, or the paper as it lies when that crease is folded, which is how a crease is written
+  (`Crease` in origami.ts); a drag on either writes the same numbers. The form lists the creases
+  in order and sets what a drag can't: the angle, what folds together, the note.
 */
 
-import { useRef } from 'preact/hooks';
-import { Button, Segmented } from '../../ui/components';
-import { buildDef, render, SHEET, type Crease, type PoseDef, type V2 } from '../../ui/buddy/origami';
-import { moveItem, NEW_CREASE, roundTo, snap } from './draft';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons';
-import { Check, dragger, Num, Row, Slider } from './fields';
+import { Button, Segmented } from '../../ui/components';
+import type { Crease, PoseDef, V2 } from '../../ui/buddy/origami';
+import { clamp01, moveItem, NEW_CREASE, otherSide, roundTo, snap } from './draft';
+import { arrowStep, Check, dragger, Num, Row, Slider, useRowFocus } from './fields';
+import { frameOf, lyingAfter, patternAfter, SAME, type Frame } from './sheet';
 
 const VIEW = [-0.08, -0.08, 1.16] as const;
-const FLAT = { rx: 0, ry: 0, rz: 0, x: 0, y: 0, s: 1 } as const;
-const toUnit = (x: number) => (x - SHEET.x) / SHEET.size;
-const path = (pts: readonly V2[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${roundTo(x, 4)} ${roundTo(y, 4)}`).join('') + 'Z';
-
-/** The paper laid out as it lies after the first `k` creases, top-down, as polygons in the 0..1 square. */
-export function lyingBefore(def: PoseDef, k: number): V2[][] {
-  try {
-    const folded = buildDef({ ...def, creases: def.creases.slice(0, k), sculpt: undefined, view: FLAT, pad: 1 });
-    return render(folded, folded.steps.map((s) => s.angle), 0).map((p) => p.points.map(([x, y]) => [toUnit(x), toUnit(y)] as V2));
-  } catch {
-    return [[[0, 0], [1, 0], [1, 1], [0, 1]]];
-  }
-}
-
-/** Each crease as a segment on the unfolded sheet, for the map. The soft lines a roll adds beside its crease are left out. */
-function unfolded(def: PoseDef): ([V2, V2] | null)[] {
-  try {
-    return buildDef(def).steps.filter((s) => !s.soft).map((s) => [[toUnit(s.a[0]), toUnit(s.a[1])], [toUnit(s.b[0]), toUnit(s.b[1])]] as [V2, V2]);
-  } catch {
-    return def.creases.map(() => null);
-  }
-}
-
+const path = (pts: readonly V2[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${roundTo(x)} ${roundTo(y)}`).join('') + 'Z';
+const line = (a: V2, b: V2) => `M${roundTo(a[0])} ${roundTo(a[1])}L${roundTo(b[0])} ${roundTo(b[1])}`;
 const dash = (angle: number) => (Math.abs(angle) >= 179.5 ? undefined : angle > 0 ? '0.03 0.02' : '0.05 0.015 0.008 0.015');
+const foldOf = (c: Crease) => (c.angle > 0 ? 'valley' : 'mountain');
 
-export function CreaseEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d: PoseDef, fresh?: boolean) => void; sel: number; setSel: (i: number) => void }) {
+/** The line through `a` and `b`, carried on past the sheet both ways. */
+function extended(a: V2, b: V2): [V2, V2] {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const d: V2 = [((b[0] - a[0]) / l) * 1.5, ((b[1] - a[1]) / l) * 1.5];
+  return [[a[0] - d[0], a[1] - d[1]], [b[0] + d[0], b[1] + d[1]]];
+}
+
+interface Props {
+  def: PoseDef;
+  set: (d: PoseDef, fresh?: boolean) => void;
+  sel: number;
+  setSel: (i: number) => void;
+}
+
+const patched = (def: PoseDef, k: number, patch: Partial<Crease>): PoseDef => ({ ...def, creases: def.creases.map((x, i) => (i === k ? { ...x, ...patch } : x)) });
+
+const HANDLES = [
+  { field: 'toward', label: 'Moving side', r: 0.04 },
+  { field: 'from', label: 'Crease start', r: 0.026 },
+  { field: 'to', label: 'Crease end', r: 0.026 },
+] as const;
+
+export function CreaseSheet({ def, set, sel, setSel }: Props) {
   const svg = useRef<SVGSVGElement>(null);
-  const creases = def.creases;
+  const [lies, setLies] = useState(false);
+  const { creases } = def;
   const k = Math.min(sel, creases.length - 1);
   const c = creases[k];
-  const pieces = lyingBefore(def, Math.max(0, k));
-  const targets = pieces.flat();
-  const segs = unfolded(def);
 
-  const edit = (patch: Partial<Crease> | ((c: Crease) => Crease), fresh = true) =>
-    set({ ...def, creases: creases.map((x, i) => (i === k ? (typeof patch === 'function' ? patch(x) : { ...x, ...patch }) : x)) }, fresh);
-  const put = (i: number, next: readonly Crease[], select = i) => {
-    set({ ...def, creases: next });
-    setSel(select);
-  };
+  const sheet = useMemo(
+    () => ({
+      paper: lies ? lyingAfter(def, Math.max(0, k)) : patternAfter(def, creases.length),
+      corners: (lies ? lyingAfter : patternAfter)(def, Math.max(0, k)).flat(),
+      frames: lies ? [] : creases.map((_, i) => frameOf(def, i)),
+    }),
+    [def, k, lies],
+  );
+  // A drag can pass through a place where the crease folds nothing. Keep the last frame that worked, so the handles stay put.
+  const last = useRef<{ k: number; frame: Frame } | null>(null);
+  const found = sheet.frames[k];
+  if (found) last.current = { k, frame: found };
+  const frame = lies ? SAME : (found ?? (last.current?.k === k ? last.current.frame : SAME));
 
-  const handle = (field: 'from' | 'to' | 'toward') =>
-    dragger(() => svg.current, VIEW, {
-      start: () => setSel(k),
-      move: (p, e) => edit({ [field]: snap(p, targets, 0.025, e.shiftKey ? 1 / 16 : 0) }, false),
-    });
-  const nudge = (field: 'from' | 'to' | 'toward') => (e: KeyboardEvent) => {
-    const d = e.shiftKey ? 0.05 : 0.01;
-    const by: Record<string, V2> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
-    const v = by[e.key];
-    if (!v || !c) return;
-    e.preventDefault();
-    const p = c[field];
-    edit({ [field]: [roundTo(Math.min(1, Math.max(0, p[0] + v[0]))), roundTo(Math.min(1, Math.max(0, p[1] + v[1])))] }, false);
-  };
-
-  const add = () => {
-    const at = creases.length ? k + 1 : 0;
-    put(at, [...creases.slice(0, at), { ...NEW_CREASE }, ...creases.slice(at)]);
-  };
-
-  const mid = c ? ([(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2] as V2) : [0, 0];
-  const ext = (a: V2, b: V2): [V2, V2] => {
-    const d = [(b[0] - a[0]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), (b[1] - a[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)];
-    return [[a[0] - d[0]! * 1.5, a[1] - d[1]! * 1.5], [b[0] + d[0]! * 1.5, b[1] + d[1]! * 1.5]];
+  const put = (field: 'from' | 'to' | 'toward', at: V2) => {
+    const [x, y] = frame.toLying(at);
+    set(patched(def, k, { [field]: [roundTo(clamp01(x)), roundTo(clamp01(y))] }), false);
   };
 
   return (
-    <div class="ed-split" data-testid="crease-editor">
-      <div class="ed-canvas-col">
-        <p class="lab-label">{creases.length ? `Paper before crease ${k + 1}` : 'The sheet'}</p>
-        <svg ref={svg} class="ed-canvas" viewBox={`${VIEW[0]} ${VIEW[1]} ${VIEW[2]} ${VIEW[2]}`} role="group" aria-label="Crease canvas. Drag a handle, or focus it and use the arrow keys.">
-          <defs>
-            <clipPath id="ed-clip"><path d="M0 0H1V1H0Z" /></clipPath>
-          </defs>
-          <path d="M-0.02 -0.02H1.02V1.02H-0.02Z" class="ed-grid-back" />
-          {[0.25, 0.5, 0.75].flatMap((t) => [<path key={`h${t}`} d={`M0 ${t}H1`} class="ed-grid" />, <path key={`v${t}`} d={`M${t} 0V1`} class="ed-grid" />])}
-          {pieces.map((poly, i) => (
-            <path key={i} d={path(poly)} class="ed-paper" />
-          ))}
-          {c && (
-            <g>
-              <path d={`M${ext(c.from, c.to)[0].join(' ')}L${ext(c.from, c.to)[1].join(' ')}`} class="ed-line-ghost" clip-path="url(#ed-clip)" />
-              <path d={`M${c.from.join(' ')}L${c.to.join(' ')}`} class="ed-line" data-fold={c.angle > 0 ? 'valley' : 'mountain'} stroke-dasharray={dash(c.angle)} />
-              <path d={`M${mid.join(' ')}L${c.toward.join(' ')}`} class="ed-arrow" />
-              <circle cx={c.toward[0]} cy={c.toward[1]} r="0.05" class="ed-toward-ring" />
-              <circle cx={c.toward[0]} cy={c.toward[1]} r="0.04" class="ed-handle ed-handle-toward" tabIndex={0} role="slider" aria-label="Moving side" data-handle="toward" onKeyDown={nudge('toward')} {...handle('toward')} />
-              <circle cx={c.from[0]} cy={c.from[1]} r="0.026" class="ed-handle" tabIndex={0} role="slider" aria-label="Crease start" data-handle="from" onKeyDown={nudge('from')} {...handle('from')} />
-              <circle cx={c.to[0]} cy={c.to[1]} r="0.026" class="ed-handle" tabIndex={0} role="slider" aria-label="Crease end" data-handle="to" onKeyDown={nudge('to')} {...handle('to')} />
+    <div class="ed-canvas-col" data-testid="crease-editor">
+      <Segmented
+        label="Paper shown"
+        value={lies ? 'lies' : 'sheet'}
+        options={[{ value: 'sheet', label: 'Unfolded' }, { value: 'lies', label: 'As it lies' }]}
+        onChange={(v) => setLies(v === 'lies')}
+      />
+      <svg ref={svg} class="ed-canvas" viewBox={`${VIEW[0]} ${VIEW[1]} ${VIEW[2]} ${VIEW[2]}`} role="group" aria-label="Crease canvas. Drag a handle, or focus it and use the arrow keys.">
+        <defs>
+          <clipPath id="ed-clip"><path d="M0 0H1V1H0Z" /></clipPath>
+        </defs>
+        <path d="M-0.02 -0.02H1.02V1.02H-0.02Z" class="ed-grid-back" />
+        {[0.25, 0.5, 0.75].flatMap((t) => [<path key={`h${t}`} d={`M0 ${t}H1`} class="ed-grid" />, <path key={`v${t}`} d={`M${t} 0V1`} class="ed-grid" />])}
+        {sheet.paper.map((poly, i) => (
+          <path key={i} d={path(poly)} class="ed-paper" />
+        ))}
+        {creases.map((x, i) => {
+          const f = sheet.frames[i];
+          if (i === k || !f) return null;
+          const [a, b] = [f.toSheet(x.from), f.toSheet(x.to)];
+          return (
+            <g key={`c${i}`} class="ed-map-crease" data-crease={i + 1} onClick={() => setSel(i)}>
+              <path d={line(a, b)} class="ed-hit" />
+              <path d={line(a, b)} class="ed-line ed-line-rest" data-fold={foldOf(x)} stroke-dasharray={dash(x.angle)} />
+              <text x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2} class="ed-map-n">{i + 1}</text>
             </g>
-          )}
-        </svg>
-        <p class="lab-sub ed-hint">Drag the dots. The ringed one is the side that moves. Hold Shift to snap to a sixteenth; corners and edges snap by themselves.</p>
-
-        <p class="lab-label">Crease map on the unfolded sheet</p>
-        <svg class="ed-canvas ed-map" viewBox="-0.05 -0.05 1.1 1.1" role="group" aria-label="Crease map">
-          <path d="M0 0H1V1H0Z" class="ed-paper" />
-          {segs.map((s, i) =>
-            s ? (
-              <g key={i} class="ed-map-crease" data-selected={i === k} onClick={() => setSel(i)}>
-                <path d={`M${s[0].join(' ')}L${s[1].join(' ')}`} class="ed-hit" />
-                <path d={`M${s[0].join(' ')}L${s[1].join(' ')}`} class="ed-line" data-fold={creases[i]!.angle > 0 ? 'valley' : 'mountain'} stroke-dasharray={dash(creases[i]!.angle)} />
-                <text x={(s[0][0] + s[1][0]) / 2} y={(s[0][1] + s[1][1]) / 2} class="ed-map-n">{i + 1}</text>
-              </g>
-            ) : null,
-          )}
-        </svg>
-      </div>
-
-      <div class="ed-side">
-        <div class="ed-listhead">
-          <span class="lab-label">Creases · {creases.length}</span>
-          <Button size="sm" variant="primary" onClick={add}>Add crease</Button>
-        </div>
-        <ol class="ed-list" aria-label="Creases">
-          {creases.map((x, i) => (
-            <li key={i} data-selected={i === k}>
-              <button type="button" class="ed-item" aria-current={i === k} onClick={() => setSel(i)}>
-                <span class="ed-n">{i + 1}</span>
-                <span class="ed-item-text">{x.note || `${x.angle > 0 ? 'Valley' : 'Mountain'} ${Math.abs(x.angle)}°`}</span>
-                {x.with && <span class="ed-badge">with</span>}
-                <span class="ed-angle">{x.angle}°</span>
-              </button>
-              <span class="ed-item-tools">
-                <Button size="sm" icon aria-label={`Move crease ${i + 1} up`} disabled={i === 0} onClick={() => put(i, moveItem(creases, i, i - 1), i - 1)}><Icon name="chevron-up" /></Button>
-                <Button size="sm" icon aria-label={`Move crease ${i + 1} down`} disabled={i === creases.length - 1} onClick={() => put(i, moveItem(creases, i, i + 1), i + 1)}><Icon name="chevron-down" /></Button>
-                <Button size="sm" icon aria-label={`Duplicate crease ${i + 1}`} onClick={() => put(i + 1, [...creases.slice(0, i + 1), { ...x, with: false }, ...creases.slice(i + 1)])}><Icon name="copy" /></Button>
-                <Button size="sm" icon aria-label={`Delete crease ${i + 1}`} onClick={() => put(Math.max(0, i - 1), creases.filter((_, j) => j !== i), Math.max(0, i - 1))}><Icon name="trash" /></Button>
-              </span>
-            </li>
-          ))}
-          {!creases.length && <li class="ed-empty">No creases yet: the sheet stays flat. Add one.</li>}
-        </ol>
-
-        {c && (
-          <div class="ed-form" aria-label={`Crease ${k + 1}`}>
-            <Row label="Angle">
-              <Slider label="Angle in degrees" value={c.angle} min={-180} max={180} onChange={(angle) => edit({ angle }, false)} />
-              <div class="lab-row">
-                <Button size="sm" onClick={() => edit({ angle: 180 })}>Valley flat</Button>
-                <Button size="sm" onClick={() => edit({ angle: -180 })}>Mountain flat</Button>
-                <Button size="sm" onClick={() => edit({ angle: 0 })}>Open</Button>
-              </div>
-            </Row>
-            <Row label="Paper">
-              <Check label="Bends as it folds" checked={c.roll !== undefined} disabled={c.only !== undefined || !!c.within} onChange={(v) => edit({ roll: v ? 0.4 : undefined })} />
-              {c.roll !== undefined && <Slider label="Curl left once folded" value={c.roll} min={0} max={0.8} step={0.05} onChange={(roll) => edit({ roll }, false)} />}
-            </Row>
-            <Row label="Folds">
-              <Check label="With the crease before it" checked={!!c.with} disabled={k === 0} onChange={(v) => edit({ with: v || undefined })} />
-              {typeof c.only === 'object' ? (
-                <>
-                  <span class="lab-sub">Only the layers in a region of {c.only.length} points, kept as written.</span>
-                  <Button size="sm" onClick={() => edit({ only: undefined })}>Fold every layer</Button>
-                </>
-              ) : (
-                <Segmented
-                  label="Only"
-                  value={c.only ?? 'both'}
-                  options={[{ value: 'both', label: 'Both halves' }, { value: 'left', label: 'Left only' }, { value: 'right', label: 'Right only' }]}
-                  onChange={(v) => edit({ only: v === 'both' ? undefined : v })}
+          );
+        })}
+        {c && (() => {
+          const at = { from: frame.toSheet(c.from), to: frame.toSheet(c.to), toward: frame.toSheet(c.toward) };
+          const mid: V2 = [(at.from[0] + at.to[0]) / 2, (at.from[1] + at.to[1]) / 2];
+          return (
+            <g key="selected">
+              <path d={line(...extended(at.from, at.to))} class="ed-line-ghost" clip-path="url(#ed-clip)" />
+              <path d={line(at.from, at.to)} class="ed-line" data-fold={foldOf(c)} stroke-dasharray={dash(c.angle)} />
+              <path d={line(mid, at.toward)} class="ed-arrow" />
+              <circle cx={at.toward[0]} cy={at.toward[1]} r="0.05" class="ed-toward-ring" />
+              {HANDLES.map(({ field, label, r }) => (
+                <circle
+                  key={field}
+                  cx={at[field][0]}
+                  cy={at[field][1]}
+                  r={r}
+                  class={`ed-handle ${field === 'toward' ? 'ed-handle-toward' : ''}`}
+                  tabindex={0}
+                  role="slider"
+                  aria-label={label}
+                  aria-valuenow={roundTo(at[field][0], 3)}
+                  aria-valuemin={0}
+                  aria-valuemax={1}
+                  aria-valuetext={`${roundTo(at[field][0], 3)} across, ${roundTo(at[field][1], 3)} down`}
+                  data-handle={field}
+                  onKeyDown={(e) => {
+                    const to = arrowStep(e, at[field]);
+                    if (to) put(field, to);
+                  }}
+                  {...dragger(() => svg.current, VIEW, {
+                    start: () => setSel(k),
+                    move: (p, e) => put(field, snap(p, sheet.corners, 0.025, e.shiftKey ? 1 / 16 : 0)),
+                  })}
                 />
-              )}
-            </Row>
-            <Row label="Points">
-              {(['from', 'to', 'toward'] as const).map((f) => (
-                <div key={f} class="ed-pair">
-                  <span>{f === 'toward' ? 'moves' : f}</span>
-                  <Num label={`${f} x`} value={c[f][0]} min={0} max={1} onChange={(x) => edit({ [f]: [x, c[f][1]] }, false)} />
-                  <Num label={`${f} y`} value={c[f][1]} min={0} max={1} onChange={(y) => edit({ [f]: [c[f][0], y] }, false)} />
-                </div>
               ))}
-              <Button size="sm" onClick={() => edit({ from: c.to, to: c.from })}>Swap ends</Button>
-              <Button size="sm" onClick={() => edit({ toward: [roundTo(2 * mid[0] - c.toward[0]), roundTo(2 * mid[1] - c.toward[1])] })}>Other side</Button>
-            </Row>
-            <Row label="Note">
-              <input class="ed-text" type="text" aria-label="Step note" placeholder="Fold the wings up" value={c.note ?? ''} onInput={(e) => edit({ note: (e.currentTarget as HTMLInputElement).value || undefined }, false)} />
-            </Row>
-            {c.within && (
-              <Row label="Within">
-                <span class="lab-sub">Limited to a region ({c.within.length} points), kept as written.</span>
-                <Button size="sm" onClick={() => edit({ within: undefined })}>Remove region</Button>
-              </Row>
-            )}
-          </div>
-        )}
+            </g>
+          );
+        })()}
+      </svg>
+      <p class="lab-sub ed-hint">Drag the dots; the large one is the side that moves. They snap to corners, and to sixteenths with Shift. Arrow keys nudge a focused dot.</p>
+    </div>
+  );
+}
+
+export function CreaseForm({ def, set, sel, setSel }: Props) {
+  const { list, focusRow } = useRowFocus();
+  const { creases } = def;
+  const k = Math.min(sel, creases.length - 1);
+  const c = creases[k];
+  const edit = (patch: Partial<Crease>, fresh = true) => set(patched(def, k, patch), fresh);
+  const put = (next: readonly Crease[], select: number, tool = 'item') => {
+    set({ ...def, creases: next });
+    setSel(Math.max(0, select));
+    focusRow(select, tool);
+  };
+  const at = creases.length ? k + 1 : 0;
+
+  return (
+    <div class="ed-side" data-testid="crease-form">
+      <div class="ed-listhead">
+        <span class="lab-label">Creases ({creases.length})</span>
+        <Button size="sm" variant="primary" onClick={() => put([...creases.slice(0, at), { ...NEW_CREASE }, ...creases.slice(at)], at)}>Add crease</Button>
       </div>
+      <ol class="ed-list" aria-label="Creases" ref={list}>
+        {creases.map((x, i) => (
+          <li key={i} data-selected={i === k} data-row={i}>
+            <button type="button" class="ed-item" data-tool="item" aria-current={i === k} onClick={() => setSel(i)}>
+              <span class="ed-n">{i + 1}</span>
+              <span class="ed-item-text">{x.note || `${x.angle > 0 ? 'Valley' : 'Mountain'} ${Math.abs(x.angle)}°`}</span>
+              {x.with && i > 0 && <span class="ed-badge">with</span>}
+            </button>
+            <span class="ed-item-tools">
+              <Button size="sm" icon data-tool="up" aria-label={`Move crease ${i + 1} up`} disabled={i === 0} onClick={() => put(moveItem(creases, i, i - 1), i - 1, 'up')}><Icon name="chevron-up" /></Button>
+              <Button size="sm" icon data-tool="down" aria-label={`Move crease ${i + 1} down`} disabled={i === creases.length - 1} onClick={() => put(moveItem(creases, i, i + 1), i + 1, 'down')}><Icon name="chevron-down" /></Button>
+              <Button size="sm" icon aria-label={`Duplicate crease ${i + 1}`} title="Duplicate" onClick={() => put([...creases.slice(0, i + 1), { ...x, with: undefined }, ...creases.slice(i + 1)], i + 1)}><Icon name="copy" /></Button>
+              <Button size="sm" icon aria-label={`Delete crease ${i + 1}`} onClick={() => put(creases.filter((_, j) => j !== i), i - 1)}><Icon name="trash" /></Button>
+            </span>
+          </li>
+        ))}
+        {!creases.length && <li class="ed-empty">No creases yet: the sheet stays flat. Add one.</li>}
+      </ol>
+
+      {c && (
+        <div class="ed-form" role="group" aria-label={`Crease ${k + 1}`}>
+          <Row label="Angle">
+            <Slider label="Angle in degrees" value={c.angle} min={-180} max={180} onChange={(angle) => edit({ angle }, false)} />
+            <div class="lab-row">
+              <Button size="sm" onClick={() => edit({ angle: 180 })}>Valley flat</Button>
+              <Button size="sm" onClick={() => edit({ angle: -180 })}>Mountain flat</Button>
+              <Button size="sm" onClick={() => edit({ angle: 0 })}>Open</Button>
+            </div>
+          </Row>
+          <Row label="Paper">
+            <Check label="Bends as it folds" checked={c.roll !== undefined} disabled={c.only !== undefined || !!c.within} onChange={(v) => edit({ roll: v ? 0.4 : undefined })} />
+            {c.roll !== undefined && <Slider label="Curl left once folded" value={c.roll} min={0} max={0.8} step={0.05} onChange={(roll) => edit({ roll }, false)} />}
+          </Row>
+          <Row label="Folds">
+            <Check label="With the crease before it" checked={!!c.with} disabled={k === 0} onChange={(v) => edit({ with: v || undefined })} />
+            {typeof c.only === 'object' ? (
+              <>
+                <span class="lab-sub">Only the layers in a region of {c.only.length} points, kept as written.</span>
+                <Button size="sm" onClick={() => edit({ only: undefined })}>Fold every layer</Button>
+              </>
+            ) : (
+              <Segmented
+                label="Only"
+                value={c.only ?? 'both'}
+                options={[{ value: 'both', label: 'Both halves' }, { value: 'left', label: 'Left only' }, { value: 'right', label: 'Right only' }]}
+                onChange={(v) => edit({ only: v === 'both' ? undefined : v })}
+              />
+            )}
+          </Row>
+          <Row label="Points as it lies">
+            {(['from', 'to', 'toward'] as const).map((f) => (
+              <div key={f} class="ed-pair">
+                <span>{f}</span>
+                <Num label={`${f} x`} value={c[f][0]} min={0} max={1} onChange={(x) => edit({ [f]: [x, c[f][1]] }, false)} />
+                <Num label={`${f} y`} value={c[f][1]} min={0} max={1} onChange={(y) => edit({ [f]: [c[f][0], y] }, false)} />
+              </div>
+            ))}
+            <Button size="sm" onClick={() => edit({ from: c.to, to: c.from })}>Swap ends</Button>
+            <Button size="sm" onClick={() => edit({ toward: otherSide(c) })}>Other side</Button>
+          </Row>
+          <Row label="Note">
+            <input class="ed-text" type="text" aria-label="Step note" placeholder="Fold the wings up" value={c.note ?? ''} onInput={(e) => edit({ note: (e.currentTarget as HTMLInputElement).value || undefined }, false)} />
+          </Row>
+          {c.within && (
+            <Row label="Within">
+              <span class="lab-sub">Limited to a region ({c.within.length} points), kept as written.</span>
+              <Button size="sm" onClick={() => edit({ within: undefined })}>Remove region</Button>
+            </Row>
+          )}
+        </div>
+      )}
     </div>
   );
 }

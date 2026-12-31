@@ -14,11 +14,11 @@ export const PANELS = [
   { id: 'models', title: 'Models', dock: 'center' },
   { id: 'matrix', title: 'Moods × models', dock: 'center' },
   { id: 'sizes', title: 'Sizes', dock: 'center' },
+  { id: 'sheet', title: 'Sheet', dock: 'left' },
   { id: 'notation', title: 'Notation', dock: 'left' },
   { id: 'typescript', title: 'TypeScript', dock: 'left' },
   { id: 'inspector', title: 'Inspector', dock: 'right' },
   { id: 'model', title: 'Model', dock: 'right' },
-  { id: 'forms', title: 'Forms', dock: 'right' },
   { id: 'timeline', title: 'Timeline', dock: 'bottom' },
 ] as const;
 
@@ -43,7 +43,7 @@ export const LIMITS = {
 
 export function defaultLayout(): Layout {
   const shown = Object.fromEntries(PANELS.map((p) => [p.id, false])) as Record<PanelId, boolean>;
-  for (const id of ['preview', 'sequence', 'moods', 'models', 'matrix', 'sizes', 'notation', 'inspector', 'timeline'] as const) shown[id] = true;
+  for (const id of ['preview', 'sequence', 'moods', 'models', 'matrix', 'sizes', 'sheet', 'notation', 'inspector', 'timeline'] as const) shown[id] = true;
   return { shown, tab: {}, size: { left: 380, right: 320, bottom: 268 } };
 }
 

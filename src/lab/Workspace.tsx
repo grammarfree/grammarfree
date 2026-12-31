@@ -10,7 +10,7 @@ import type { LabPoseName as PoseName } from './models';
 import { BUDDY_COLORS, PAPERS, type BuddyColor } from '../ui/buddy/palette';
 import { Buddy, type Mood } from '../ui/Buddy';
 import { Button, Segmented } from '../ui/components';
-import { FormsPanel, InspectorPanel, ModelPanel, NotationPanel, TimelinePanel, TypeScriptPanel } from './editor/panels';
+import { InspectorPanel, ModelPanel, NotationPanel, SheetPanel, TimelinePanel, TypeScriptPanel } from './editor/panels';
 import type { EditorState } from './editor/useEditor';
 import { Icon } from './icons';
 import { MatrixPanel, ModelsPanel, MoodsPanel, SequencePanel, SizesPanel } from './Gallery';
@@ -57,10 +57,10 @@ export interface Lab {
 }
 
 const OFFERED_BROWSE: PanelId[] = ['preview', 'sequence', 'moods', 'models', 'matrix', 'sizes'];
-const OFFERED_EDIT: PanelId[] = [...OFFERED_BROWSE, 'notation', 'typescript', 'inspector', 'model', 'forms', 'timeline'];
+const OFFERED_EDIT: PanelId[] = [...OFFERED_BROWSE, 'sheet', 'notation', 'typescript', 'inspector', 'model', 'timeline'];
 
-/** A model folded along straight creases has no notation and no vertices: its creases are edited in the inspector. */
-const OFFERED_CREASES = OFFERED_EDIT.filter((id) => id !== 'notation' && id !== 'forms');
+/** A model folded along straight creases has no fold notation. */
+const OFFERED_CREASES = OFFERED_EDIT.filter((id) => id !== 'notation');
 
 /** True while a keypress belongs to a control or a text field rather than to the lab's shortcuts. */
 function ownsKey(t: EventTarget | null): boolean {
@@ -269,11 +269,11 @@ export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
   if (lab.edit) {
     const none = <p class="panel-empty">Pick a model in the toolbar to edit it.</p>;
     panels.push(
+      { id: 'sheet', body: ed ? <SheetPanel ed={ed} /> : none },
       { id: 'notation', body: ed ? <NotationPanel ed={ed} /> : none },
       { id: 'typescript', body: ed ? <TypeScriptPanel ed={ed} /> : none },
       { id: 'inspector', body: ed ? <InspectorPanel ed={ed} /> : none },
       { id: 'model', body: ed ? <ModelPanel ed={ed} /> : none },
-      { id: 'forms', body: ed ? <FormsPanel ed={ed} /> : none },
       { id: 'timeline', body: ed ? <TimelinePanel ed={ed} fold={fold} setFold={lab.scrub} /> : none },
     );
   }

@@ -2,7 +2,7 @@
   The buddy lab's editor state: pick a model in the lab, press Edit, and change its definition by
   hand. Every change is swapped into the held model in memory (useDraft in ../models.ts), so the
   buddy folds with the edit at once, with no rebuild. Edits are kept in this browser (localStorage),
-  never written to the repo: "Copy TypeScript" gives the snippet to paste into models.ts or a model's own file.
+  never written to the repo: "Copy as TypeScript" gives the snippet to paste into models.ts or a model's own file.
   The panels (panels.tsx) and the menus draw from what this returns.
 */
 
@@ -24,6 +24,17 @@ export function progressAfter(def: PoseDef, k: number): number {
   return g < 0 ? 1 : (g + 1) / groups.length;
 }
 
+/** Folds the buddy with `def`, or says why it can't: the draft keeps what was typed, the buddy the last definition that built. */
+function tryDraft(name: PoseName, def: PoseDef): string | null {
+  try {
+    useDraft(name, def);
+    return null;
+  } catch (e) {
+    // The engine counts creases from 0; the editor numbers them from 1.
+    return (e instanceof Error ? e.message : String(e)).replace(new RegExp(`^(sculpt|${name}): `), '').replace(/crease (\d+)/, (_, n) => `crease ${Number(n) + 1}`);
+  }
+}
+
 interface Options {
   name: PoseName;
   setFold: (t: number) => void;
@@ -33,14 +44,16 @@ interface Options {
 }
 
 export function useEditor({ name, setFold, setPlaying, onEdited }: Options) {
-  const [def, setDef] = useState<PoseDef>(() => loadDrafts()[name] ?? normalize(POSES[name]));
+  const [draft] = useState(() => loadDrafts()[name]);
+  const [def, setDef] = useState<PoseDef>(() => draft ?? normalize(POSES[name]));
   const [past, setPast] = useState<PoseDef[]>([]);
   const [future, setFuture] = useState<PoseDef[]>([]);
   const [sel, setSelRaw] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  // A draft kept from an earlier visit may not fold, so it is tried here as well as on every edit.
+  const [error, setError] = useState<string | null>(() => (draft ? tryDraft(name, draft) : null));
   const [notice, setNotice] = useState<string | null>(null);
   const [jump, setJump] = useState<{ step: number; id: number } | null>(null);
-  const [edited, setEdited] = useState(() => name in loadDrafts());
+  const [edited, setEdited] = useState(!!draft);
   const last = useRef(0);
   const lastBuilt = useRef<BuiltSculpt | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -58,13 +71,7 @@ export function useEditor({ name, setFold, setPlaying, onEdited }: Options) {
 
   const commit = (next: PoseDef) => {
     setDef(next);
-    try {
-      useDraft(name, next);
-      setError(null);
-    } catch (e) {
-      // The draft keeps what was typed; the buddy keeps the last definition that built.
-      setError(e instanceof Error ? e.message.replace(/^draft: |^flat: /, '') : String(e));
-    }
+    setError(tryDraft(name, next));
     const drafts = loadDrafts();
     drafts[name] = next;
     saveDrafts(drafts);
@@ -75,7 +82,8 @@ export function useEditor({ name, setFold, setPlaying, onEdited }: Options) {
   /** `fresh` takes an undo point; continuous edits (a drag, typing a number) share one for a moment. */
   const change = (next: PoseDef, fresh = true) => {
     const now = Date.now();
-    if (fresh || now - last.current > 700) setPast((p) => [...p.slice(-60), def]);
+    // A drag keeps changing the definition it started from: pausing in the middle must not take a second undo point.
+    if (fresh || now - last.current > 700) setPast((p) => (p[p.length - 1] === def ? p : [...p.slice(-60), def]));
     last.current = fresh ? 0 : now;
     setFuture([]);
     commit(next);
