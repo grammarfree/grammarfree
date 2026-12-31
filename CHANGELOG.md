@@ -30,7 +30,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
-- **Settings changes stick**: a change made in Settings or the popup is kept even if you close it straight away.
+- **Settings changes stick**: a change made in Settings or the popup is kept even if you close it straight away, and erasing all data no longer brings some of it back when a change was still being saved.
 
 ### Fixed
 

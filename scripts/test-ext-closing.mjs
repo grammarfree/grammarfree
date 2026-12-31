@@ -1,5 +1,6 @@
 // Called by test-ext.mjs: a change made on the Settings page or in the popup survives closing it at
-// once, whether the worker is awake or asleep, and keeps what others changed meanwhile. Issue #52.
+// once, whether the worker is awake or asleep, and keeps what others changed meanwhile. A page that
+// stays open changes what is stored, not what it shows, and erasing leaves nothing behind. Issue #52.
 
 const START = { localChecks: true, strictness: 'balanced', showBuddy: true, dictionary: ['kept', 'gone'] };
 const CONTROLS = [
@@ -73,5 +74,35 @@ export async function testClosing({ context, worker, record, log }) {
     }
   }
   log('a change in Settings or the popup survives closing it at once, and keeps changes made elsewhere');
+
+  // This page never hears what others change, so it adds a word that is there by now in another case.
+  const stale = await context.newPage();
+  await stale.addInitScript(() => (chrome.storage.onChanged.addListener = () => {}));
+  await stale.goto(url('options.html'));
+  await stale.getByLabel('Word to add').fill('Elsewhere2');
+  await other.evaluate(() => chrome.runtime.sendMessage({ type: 'add-word', word: 'elsewhere2' }));
+  await stale.getByRole('button', { name: 'Add word' }).click();
+  await stale.waitForTimeout(500);
+  const twice = (await everything()).settings.dictionary.filter((w) => w.toLowerCase() === 'elsewhere2');
+  if (twice.length !== 1) throw new Error(`a page that was behind changed what it showed, not what was stored: ${JSON.stringify(twice)}`);
+  log('a page that is behind still changes what is stored');
+
+  // Erased while that page is between reading the settings and writing them.
+  await stale.evaluate(() => {
+    const set = chrome.storage.local.set.bind(chrome.storage.local);
+    chrome.storage.local.set = async (items) => {
+      if ('settings' in items) await new Promise((done) => setTimeout(done, 500));
+      return set(items);
+    };
+  });
+  await stale.getByRole('switch', { name: 'Instant checks on this device' }).click();
+  await stale.waitForTimeout(100);
+  other.on('dialog', (d) => d.accept());
+  await Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
+  await other.waitForTimeout(1000);
+  const back = Object.keys(await everything()).filter((k) => k === 'settings' || k.startsWith('change:'));
+  if (back.length) throw new Error(`erasing during a save left ${back.join(', ')} behind`);
+  log('erasing during a save leaves nothing behind');
+  await stale.close();
   await other.close();
 }

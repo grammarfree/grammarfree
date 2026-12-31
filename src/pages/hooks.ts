@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { applyPatch, changeSettings, loadSettings, updateSettings, type SettingsPatch } from '../core/storage';
+import { applyPatch, changeSettings, loadSettings, updateSettings, warmLocks, type SettingsPatch } from '../core/storage';
 import type { Settings } from '../core/types';
 
 /**
  * Settings kept in state and in step with changes made elsewhere (the popup, an
- * in-page card, another settings tab). A change is merged into what is stored
- * then, so it keeps changes made meanwhile, and it survives this page closing at
- * once (see changeSettings).
+ * in-page card, another settings tab). A change applies to the stored value, so it
+ * keeps changes made meanwhile, and it survives this page closing at once (see
+ * changeSettings).
  */
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -22,7 +22,7 @@ export function useSettings() {
   }, []);
 
   useEffect(() => {
-    reload();
+    void warmLocks().then(reload);
     const onChange = (changes: Record<string, unknown>, area: string) => {
       if (area === 'local' && changes.settings) reload();
     };
@@ -33,11 +33,10 @@ export function useSettings() {
   const update = useCallback(async (patch: SettingsPatch): Promise<unknown> => {
     const before = shown.current;
     if (!before) return updateSettings(patch);
-    const after = applyPatch(before, patch);
-    show(after);
+    show(applyPatch(before, patch));
     pending.current++;
     try {
-      await changeSettings(before, after);
+      await changeSettings(before, patch);
     } finally {
       if (--pending.current === 0) reload();
     }

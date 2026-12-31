@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { clearReports, loadReports } from '../../src/core/storage';
+import { clearReports, eraseAll, loadReports } from '../../src/core/storage';
 import type { FalsePositive } from '../../src/core/types';
 import { datedName, download } from '../../src/pages/files';
 import { Button, CATEGORY_LABEL } from '../../src/ui/components';
@@ -54,7 +54,7 @@ function Reports() {
 export function Privacy() {
   const erase = async () => {
     if (!confirm('Erase all grammarfree data? This removes your settings, API key, styles, dictionary and reports from this browser.')) return;
-    await chrome.storage.local.clear();
+    await eraseAll();
     location.reload();
   };
   return (
