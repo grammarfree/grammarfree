@@ -1,7 +1,8 @@
 # Browser smoke for the unpacked extension. On pull requests and main it runs only when
-# extension code or the test itself changes, so docs/site changes don't spend minutes
-# downloading Chromium. beta-release.yml and release.yml call it for every tag, and publish
-# nothing unless it passes on that commit.
+# the extension, the test, or the parts of the site it uses (/try, its script and styles, and
+# the site build) change, so other docs/site changes don't spend minutes downloading Chromium.
+# ci.yml already builds the whole site on every pull request. beta-release.yml and release.yml
+# call this for every tag, and publish nothing unless it passes on that commit.
 name: ext-e2e
 
 on:
@@ -15,6 +16,16 @@ on:
       - 'pnpm-lock.yaml'
       - 'scripts/test-ext*'
       - 'tests/fixtures/**'
+      # The test types into /try on the built site, and an error in the page's script fails it.
+      - 'site/try.html'
+      - 'site/site.js'
+      - 'site/site.css'
+      - 'site.vite.config.ts'
+      - 'scripts/stage-site.mjs'
+      - 'scripts/serve-site.mjs'
+      # The JSX settings both builds read, and the Node and pnpm versions.
+      - 'tsconfig.json'
+      - 'mise.toml'
       - '.github/workflows/ext-e2e.yml'
   push:
     branches: [main]

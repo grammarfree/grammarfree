@@ -1,10 +1,11 @@
 name: Beta release
 
 # `pnpm beta` (scripts/beta.mjs) tags main as vX.Y.Z-beta.N. That tag starts this workflow, which:
-#   1. runs the browser test (ext-e2e.yml) on the tagged commit and stops if it fails,
-#   2. builds the zip with version_name X.Y.Z-beta.N (wxt.config.ts reads GF_VERSION_NAME),
-#   3. publishes it as its own pre-release, which is never changed again,
-#   4. points the rolling `beta` release, the download link /start uses, at the same zip.
+#   1. checks the tag's name and version, and that it is on main,
+#   2. runs the browser test (ext-e2e.yml) on that commit and stops if it fails,
+#   3. builds the zip with version_name X.Y.Z-beta.N (wxt.config.ts reads GF_VERSION_NAME),
+#   4. publishes it as its own pre-release, which is never changed again,
+#   5. points the rolling `beta` release, the download link /start uses, at the same zip.
 # Store releases are plain vX.Y.Z tags and go through release.yml instead.
 on:
   push:
@@ -18,25 +19,20 @@ defaults:
     shell: bash
 
 jobs:
-  # Everything below waits for this: a failed, cancelled or skipped browser test publishes nothing.
-  test-ext:
+  # Runs before any project code is installed or run. publish needs both this and the test, and
+  # promote needs publish, so nothing is published if either one fails, is cancelled or is skipped.
+  check-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-    uses: ./.github/workflows/ext-e2e.yml
-
-  publish:
-    needs: test-ext
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Per tag, so betas cut close together never cancel each other's builds.
-    concurrency:
-      group: beta-${{ github.ref_name }}
-      cancel-in-progress: false
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+      prev: ${{ steps.tag.outputs.prev }}
     steps:
+      # Full history, so the tag can be checked against main.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -63,6 +59,28 @@ jobs:
           echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
 
+  test-ext:
+    needs: check-tag
+    permissions:
+      contents: read
+    # It may restore caches but not save any for publish to restore.
+    cache-mode: read
+    uses: ./.github/workflows/ext-e2e.yml
+
+  publish:
+    needs: [check-tag, test-ext]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Per tag, so betas cut close together never cancel each other's builds.
+    concurrency:
+      group: beta-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - name: Cache pnpm store
         uses: actions/cache@v6
@@ -76,7 +94,7 @@ jobs:
 
       - name: Build the zip
         env:
-          GF_VERSION_NAME: ${{ steps.tag.outputs.name }}
+          GF_VERSION_NAME: ${{ needs.check-tag.outputs.name }}
         run: |
           pnpm zip
           zip=".output/grammarfree-$GF_VERSION_NAME-chrome.zip"
@@ -85,8 +103,8 @@ jobs:
 
       - name: Write the notes
         env:
-          NAME: ${{ steps.tag.outputs.name }}
-          PREV: ${{ steps.tag.outputs.prev }}
+          NAME: ${{ needs.check-tag.outputs.name }}
+          PREV: ${{ needs.check-tag.outputs.prev }}
         run: |
           : > .output/notes.md
           # The first beta of a version opens with CHANGELOG.md's Unreleased section: everything
@@ -111,7 +129,7 @@ jobs:
 
       - name: Publish the beta
         env:
-          NAME: ${{ steps.tag.outputs.name }}
+          NAME: ${{ needs.check-tag.outputs.name }}
         run: |
           zip="grammarfree-$NAME-chrome.zip"
           if ! gh release view "$TAG" > /dev/null 2>&1; then
