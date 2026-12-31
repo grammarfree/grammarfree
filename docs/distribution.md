@@ -65,9 +65,10 @@ pnpm beta             # tags origin/main with it and pushes only the tag
 The tag starts `.github/workflows/beta-release.yml`, which:
 
 1. Checks the tag is `vX.Y.Z-beta.N`, matches `package.json` and is on main.
-2. Runs typecheck and tests, then `pnpm zip` with `GF_VERSION_NAME=X.Y.Z-beta.N`. `wxt.config.ts` puts that in the manifest's `version_name`, which Chrome shows on the extensions page; `version` stays `X.Y.Z`.
-3. Publishes the pre-release `vX.Y.Z-beta.N` with `grammarfree-X.Y.Z-beta.N-chrome.zip`. The first beta of a version opens its notes with CHANGELOG.md's Unreleased section; every beta lists the pull requests merged since the previous one.
-4. Moves the `beta` tag and its release to the newest published beta and uploads that zip again as `grammarfree-beta-chrome.zip`. It never moves the link to an older beta, and a re-run leaves a published beta's zip and notes as they were. That fixed link, `releases/download/beta/grammarfree-beta-chrome.zip`, is the download button on /start.
+2. Runs the browser test (`ext-e2e.yml`, the same as `pnpm test:ext`) on the tagged commit. If it fails, nothing is built or published.
+3. Runs typecheck and tests, then `pnpm zip` with `GF_VERSION_NAME=X.Y.Z-beta.N`. `wxt.config.ts` puts that in the manifest's `version_name`, which Chrome shows on the extensions page; `version` stays `X.Y.Z`.
+4. Publishes the pre-release `vX.Y.Z-beta.N` with `grammarfree-X.Y.Z-beta.N-chrome.zip`. The first beta of a version opens its notes with CHANGELOG.md's Unreleased section; every beta lists the pull requests merged since the previous one.
+5. Moves the `beta` tag and its release to the newest published beta and uploads that zip again as `grammarfree-beta-chrome.zip`. It never moves the link to an older beta, and a re-run leaves a published beta's zip and notes as they were. That fixed link, `releases/download/beta/grammarfree-beta-chrome.zip`, is the download button on /start.
 
 A beta install checks GitHub once a day (`src/core/updates.ts`) and shows a quiet banner when a newer beta or a stable release is out. A stable install only hears about stable releases.
 
@@ -83,10 +84,11 @@ git push --follow-tags
 `pnpm version` raises the version in `package.json`, commits, and creates an annotated tag such as `v0.1.1`. The push triggers `.github/workflows/release.yml`, which:
 
 1. Fails if the tag differs from the `package.json` version, or if the version is not plain `x.y.z`. The store rejects pre-release suffixes.
-2. Installs from the lockfile, then runs typecheck and tests.
-3. Runs `pnpm zip`.
-4. Attaches `grammarfree-<version>-chrome.zip` to a GitHub Release for that tag.
-5. Submits the zip to the store with the credentials above.
+2. Runs the browser test (`ext-e2e.yml`, the same as `pnpm test:ext`) on the tagged commit. If it fails, nothing is built, released or submitted.
+3. Installs from the lockfile, then runs typecheck and tests.
+4. Runs `pnpm zip`.
+5. Attaches `grammarfree-<version>-chrome.zip` to a GitHub Release for that tag.
+6. Submits the zip to the store with the credentials above.
 
 Chrome shows the new version to testers after review. Follow progress with `pnpm submit:status` or in the dashboard.
 
