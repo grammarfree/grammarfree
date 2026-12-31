@@ -6,6 +6,7 @@
   The panels (panels.tsx) and the menus draw from what this returns.
 */
 
+import { creaseGroups } from '../playback';
 import { useRef, useState } from 'preact/hooks';
 import { POSES, useDraft, type LabPoseName as PoseName } from '../models';
 import { buildDef, type PoseDef } from '../../ui/buddy/origami';
@@ -15,17 +16,12 @@ import { loadDrafts, normalize, saveDrafts, toTypeScript } from './draft';
 import { formatNotation, stepText } from './notation';
 import { useNotationDoc } from './useNotationDoc';
 
-/** How far through its folds a model is after fold group `k` (0-based) has landed. */
+/** How far through its folds a model is once step or crease `k` (0-based) has landed. */
 export function progressAfter(def: PoseDef, k: number): number {
-  try {
-    const steps = buildDef(def).steps;
-    const groups = [...new Set(steps.map((s) => s.group))];
-    if (!groups.length) return 1;
-    const g = groups.indexOf(steps[Math.min(k, steps.length - 1)]!.group);
-    return (g + 1) / groups.length;
-  } catch {
-    return 1;
-  }
+  if (def.sculpt) return Math.min(k + 1, def.sculpt.steps.length) / (def.sculpt.steps.length || 1);
+  const groups = creaseGroups(def);
+  const g = groups.findIndex((row) => row.includes(k));
+  return g < 0 ? 1 : (g + 1) / groups.length;
 }
 
 interface Options {

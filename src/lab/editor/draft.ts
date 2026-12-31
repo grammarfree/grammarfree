@@ -57,8 +57,9 @@ const pt = (p: readonly number[]) => `[${p.map(num).join(', ')}]`;
 function creaseTs(c: Crease): string {
   const parts = [`from: ${pt(c.from)}`, `to: ${pt(c.to)}`, `toward: ${pt(c.toward)}`, `angle: ${num(c.angle)}`];
   if (c.with) parts.push('with: true');
-  if (c.only) parts.push(`only: ${str(c.only)}`);
+  if (c.only) parts.push(`only: ${typeof c.only === 'string' ? str(c.only) : `[${c.only.map(pt).join(', ')}]`}`);
   if (c.within) parts.push(`within: [${c.within.map(pt).join(', ')}]`);
+  if (c.roll) parts.push(`roll: ${num(c.roll)}`);
   if (c.note) parts.push(`note: ${str(c.note)}`);
   return `{ ${parts.join(', ')} }`;
 }
@@ -120,11 +121,12 @@ export function toTypeScript(name: string, def: PoseDef): string {
     lines.push('  ],');
   } else lines.push('  creases: [],');
   lines.push(`  view: ${viewTs(def.view as never)},`);
-  if (def.face) lines.push(`  face: ${viewTs(def.face as never)},`);
   lines.push(`  pad: ${num(def.pad)},`);
   if (def.flies !== undefined) lines.push(`  flies: ${def.flies},`);
   if (def.faceless) lines.push('  faceless: true,');
+  if (def.exit) lines.push('  exit: true,');
   if (def.pace !== undefined) lines.push(`  pace: ${num(def.pace)},`);
+  if (def.props?.length) lines.push(`  props: [${def.props.map(str).join(', ')}],`);
   lines.push('},');
   return lines.join('\n');
 }

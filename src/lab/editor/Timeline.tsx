@@ -1,8 +1,8 @@
 /*
-  The timeline of a sculpture as Play runs it: one row per step, as long as the step plays, with the
-  beats (hinges folding together) laid out inside it and the step's easing curve drawn behind them.
-  Click a step to select it; press on the ruler or on an empty stretch of a row and drag to scrub
-  (arrow keys nudge the playhead, Up and Down walk the steps). Below it, the selected step's motion:
+  The timeline of a model as Play runs it: one row per fold, as long as the fold plays, with the
+  beats (hinges or creases folding together) laid out inside it and the easing curve drawn behind them.
+  Click a fold to select it; press on the ruler or on an empty stretch of a row and drag to scrub
+  (arrow keys nudge the playhead, Up and Down walk the folds). Below it, a sculpture step's motion:
   a preset or your own cubic-bezier, and the bounce.
 */
 
@@ -17,30 +17,45 @@ const EASE_LABEL: Record<(typeof STEP_EASES)[number], string> = { settle: 'Settl
 const kindOf = (s: SculptStep): StepEase => s.ease ?? (s.pop ? 'pop' : 'settle');
 const samples = (curve: (t: number, f?: number) => number, n = 48) => Array.from({ length: n + 1 }, (_, i) => [i / n, curve(i / n, 0.75)] as const);
 
+/** One fold on the timeline. */
+export interface TimelineRow {
+  note: string;
+  /** How long it plays, in folds. */
+  span: number;
+  curve: (t: number, fallback?: number) => number;
+  beats: readonly { from: number; to: number }[];
+  /** The curve's name, read out with the bar. */
+  ease: string;
+}
+
+/** A sculpture's steps as timeline rows. */
+export const sculptRows = (built: BuiltSculpt, steps: readonly SculptStep[]): TimelineRow[] =>
+  steps.slice(0, built.beats.length).map((st, k) => {
+    const kind = kindOf(st);
+    return { note: st.note ?? 'Untitled step', span: built.span[k]!, curve: built.curves[k]!, beats: built.beats[k]!, ease: typeof kind === 'string' ? kind : 'custom curve' };
+  });
+
 interface TimelineProps {
-  built: BuiltSculpt;
-  steps: readonly SculptStep[];
+  rows: readonly TimelineRow[];
   sel: number;
   /** `reveal`: also take the step's lines into the code editor. */
   onSelect: (k: number, reveal: boolean) => void;
   fold: number;
   setFold: (t: number) => void;
-  /** The lab's transport, so the timeline can play what it shows. */
-  playing: boolean;
-  togglePlay: () => void;
-  restart: () => void;
 }
 
 const fmt = (s: number) => s.toFixed(2);
 
-export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playing, togglePlay, restart }: TimelineProps) {
+export function TimelineView({ rows, sel, onSelect, fold, setFold }: TimelineProps) {
   const track = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const tl = timelineOf(built.span);
+  const tl = timelineOf(rows.map((r) => r.span));
   const total = tl.total || 1;
   const pct = (s: number) => `${(s / total) * 100}%`;
   const now = timeAt(tl, fold);
   const ticks = Array.from({ length: Math.floor(tl.total) + 1 }, (_, i) => i);
+  // Half seconds, so the lines down the rows are the ruler's own.
+  const half = `${50 / total}%`;
   const at = (clientX: number) => {
     const r = track.current?.getBoundingClientRect();
     return r && r.width ? Math.min(tl.total, Math.max(0, ((clientX - r.left) / r.width) * tl.total)) : null;
@@ -66,7 +81,7 @@ export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playi
     const t = e.target as HTMLElement;
     const k = Number(t.closest<HTMLElement>('[data-k]')?.dataset.k);
     if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || Number.isNaN(k)) return;
-    const to = Math.min(steps.length - 1, Math.max(0, k + (e.key === 'ArrowUp' ? -1 : 1)));
+    const to = Math.min(rows.length - 1, Math.max(0, k + (e.key === 'ArrowUp' ? -1 : 1)));
     e.preventDefault();
     if (to === k) return;
     onSelect(to, true);
@@ -75,13 +90,8 @@ export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playi
   };
   return (
     <div class="tl" data-testid="timeline">
-      <div class="tl-bar-top" role="group" aria-label="Timeline transport">
-        <Button size="sm" variant={playing ? 'quiet' : 'primary'} onClick={togglePlay} data-testid="tl-play">{playing ? 'Pause timeline' : 'Play timeline'}</Button>
-        <Button size="sm" onClick={restart}>Restart</Button>
+      <div class="tl-grid" ref={grid} style={{ '--tl-half': half }} onKeyDown={walk}>
         <span class="tl-time" aria-live="off"><strong>{fmt(now)}</strong> / {fmt(tl.total)} s</span>
-      </div>
-      <div class="tl-grid" ref={grid} onKeyDown={walk}>
-        <div class="tl-corner" />
         <div
           class="tl-ruler"
           ref={track}
@@ -101,15 +111,13 @@ export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playi
           ))}
           <span class="tl-flag" style={{ left: pct(now) }} aria-hidden="true" />
         </div>
-        {steps.map((st, k) => {
-          const beats = built.beats[k]!;
-          const kind = kindOf(st);
-          const pts = samples(built.curves[k]!);
+        {rows.map(({ note, beats, curve, ease }, k) => {
+          const pts = samples(curve);
           const lo = Math.min(0, ...pts.map((p) => p[1])), hi = Math.max(1, ...pts.map((p) => p[1]));
           return [
-            <button key={`l${k}`} type="button" class="tl-label" data-k={k} data-kind="label" aria-pressed={k === sel} data-selected={k === sel || undefined} onClick={() => onSelect(k, true)} title={st.note}>
+            <button key={`l${k}`} type="button" class="tl-label" data-k={k} data-kind="label" aria-pressed={k === sel} data-selected={k === sel || undefined} onClick={() => onSelect(k, true)} title={note}>
               <span class="ed-n">{k + 1}</span>
-              <span class="ed-item-text">{st.note}</span>
+              <span class="ed-item-text">{note}</span>
             </button>,
             <div key={`t${k}`} class="tl-row" onPointerDown={(e) => e.target === e.currentTarget && grab(e)} onPointerMove={(e) => e.buttons && e.target === e.currentTarget && scrub(e)}>
               <button
@@ -119,7 +127,7 @@ export function TimelineView({ built, steps, sel, onSelect, fold, setFold, playi
                 data-kind="bar"
                 data-selected={k === sel || undefined}
                 aria-pressed={k === sel}
-                aria-label={`Step ${k + 1}: ${st.note}, ${typeof kind === 'string' ? kind : 'custom curve'}, plays ${beats.length} ${beats.length === 1 ? 'beat' : 'beats'}`}
+                aria-label={`Fold ${k + 1}: ${note}, ${ease}, plays ${beats.length} ${beats.length === 1 ? 'beat' : 'beats'}`}
                 style={{ left: pct(tl.starts[k]!), width: pct(tl.lens[k]!) }}
                 onClick={() => onSelect(k, true)}
               >
@@ -147,7 +155,7 @@ interface InspectorProps {
 }
 
 /** The curve box: x is time through the step, y is how far each hinge has turned; y may leave 0..1 to overshoot. */
-const BOX = { x0: 28, w: 150, y0: 150, h: 100, size: 200 } as const;
+const BOX = { x0: 28, w: 150, y0: 150, h: 100, size: 200, top: 28, tall: 144 } as const;
 
 export function MotionInspector({ built, step, k, edit }: InspectorProps) {
   const svg = useRef<SVGSVGElement>(null);
@@ -169,7 +177,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
       const r = svg.current?.getBoundingClientRect();
       if (!bezier || !r || !el.hasPointerCapture(e.pointerId)) return;
       const x = Math.min(1, Math.max(0, (((e.clientX - r.left) / r.width) * BOX.size - BOX.x0) / BOX.w));
-      const y = Math.min(2, Math.max(-1, (BOX.y0 - ((e.clientY - r.top) / r.height) * BOX.size) / BOX.h));
+      const y = Math.min(2, Math.max(-1, (BOX.y0 - BOX.top - ((e.clientY - r.top) / r.height) * BOX.tall) / BOX.h));
       const next = [...bezier];
       next[i * 2] = Math.round(x * 100) / 100;
       next[i * 2 + 1] = Math.round(y * 100) / 100;
@@ -184,7 +192,7 @@ export function MotionInspector({ built, step, k, edit }: InspectorProps) {
   return (
     <div class="mi" data-testid="motion">
       <div class="mi-plot">
-        <svg ref={svg} viewBox={`0 0 ${BOX.size} ${BOX.size}`} role="group" aria-label="Easing curve">
+        <svg ref={svg} viewBox={`0 ${BOX.top} ${BOX.size} ${BOX.tall}`} role="group" aria-label="Easing curve">
           <rect x={BOX.x0} y={py(1)} width={BOX.w} height={BOX.h} class="mi-unit" />
           <line x1={BOX.x0} x2={BOX.x0 + BOX.w} y1={py(1)} y2={py(1)} class="mi-guide" />
           <line x1={BOX.x0} x2={BOX.x0 + BOX.w} y1={py(0)} y2={py(0)} class="mi-guide" />

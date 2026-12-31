@@ -12,6 +12,7 @@ import { Buddy, type Mood } from '../ui/Buddy';
 import { Button, Segmented } from '../ui/components';
 import { FormsPanel, InspectorPanel, ModelPanel, NotationPanel, TimelinePanel, TypeScriptPanel } from './editor/panels';
 import type { EditorState } from './editor/useEditor';
+import { Icon } from './icons';
 import { MatrixPanel, ModelsPanel, MoodsPanel, SequencePanel, SizesPanel } from './Gallery';
 import { MOODS, MOTION, POSE_LABEL, POSES } from './params';
 import { defaultLayout, focusPreview, toggle, type PanelId } from './shell/layout';
@@ -49,6 +50,8 @@ export interface Lab {
   pinned: PoseName | null;
   groups: number;
   done: number;
+  /** What each fold of the held model does, in order. */
+  notes: string[];
   heading: PoseName;
   models: { value: string; label: string }[];
 }
@@ -56,41 +59,120 @@ export interface Lab {
 const OFFERED_BROWSE: PanelId[] = ['preview', 'sequence', 'moods', 'models', 'matrix', 'sizes'];
 const OFFERED_EDIT: PanelId[] = [...OFFERED_BROWSE, 'notation', 'typescript', 'inspector', 'model', 'forms', 'timeline'];
 
+/** A model folded along straight creases has no notation and no vertices: its creases are edited in the inspector. */
+const OFFERED_CREASES = OFFERED_EDIT.filter((id) => id !== 'notation' && id !== 'forms');
+
 /** True while a keypress belongs to a control or a text field rather than to the lab's shortcuts. */
 function ownsKey(t: EventTarget | null): boolean {
   return t instanceof Element && !!t.closest('input, textarea, select, button, a, [role=slider], [role=separator], [role=tab], [contenteditable=true]');
 }
 
-/** The buddy, drawn as large as its dock allows. */
-function PreviewPanel({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
+/** How far across the stage a drag travels to fold a model from flat to finished, as a share of its width. */
+const DRAG_SPAN = 0.6;
+
+/** The buddy, drawn as large as its dock allows. Drag across it to fold the held model by hand. */
+function Stage({ lab }: { lab: Lab }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(216);
+  const drag = useRef<{ x: number; fold: number; on: boolean } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setSize(Math.max(96, Math.min(520, Math.floor((Math.min(el.clientWidth, el.clientHeight) - 32) / 8) * 8)));
+    // The models reach a little past the note, and the plane loops above it: leave room round the drawing.
+    const measure = () => setSize(Math.max(96, Math.min(480, Math.floor((Math.min(el.clientWidth, el.clientHeight) * 0.84) / 8) * 8)));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const canFold = !!lab.pinned && lab.groups > 0;
+  const end = () => (drag.current = null);
+  return (
+    <div
+      class="pv-stage"
+      ref={box}
+      data-testid="stage"
+      data-folds={canFold || undefined}
+      onPointerDown={(e) => {
+        if (canFold && e.button === 0) drag.current = { x: e.clientX, fold: lab.fold ?? 1, on: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const moved = e.clientX - d.x;
+        if (!d.on) {
+          if (Math.abs(moved) < 3) return;
+          d.on = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }
+        lab.scrub(d.fold + moved / (e.currentTarget.clientWidth * DRAG_SPAN));
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <Buddy mood={lab.mood} pose={lab.pinned} scrub={lab.pinned ? (lab.edit && lab.fold === null ? 1 : lab.fold) : null} rev={lab.rev} size={size} count={lab.count} place={lab.place} react />
+    </div>
+  );
+}
+
+/** Under the stage while a model is held: play it, step it, or take the slider, with a tick where each fold lands. */
+function Transport({ lab }: { lab: Lab }) {
+  const fold = lab.fold ?? 1;
+  const at = Math.min(lab.groups, Math.ceil(fold * lab.groups - 1e-6));
+  const live = lab.fold === null && !lab.edit;
+  return (
+    <div class="tp" role="group" aria-label="Folds">
+      <div class="tp-row">
+        <Button size="sm" icon variant="ghost" disabled={lab.done <= 0} onClick={() => lab.stepBy(-1)} aria-label="Back a fold" title="Back a fold ([)"><Icon name="chevron-left" size={16} /></Button>
+        <button type="button" class="tp-play" onClick={lab.togglePlay} aria-label={lab.playing ? 'Pause' : 'Play'} title={`${lab.playing ? 'Pause' : 'Play'} (Space)`} data-testid="play"><Icon name={lab.playing ? 'pause' : 'play'} size={16} /></button>
+        <Button size="sm" icon variant="ghost" disabled={lab.done >= lab.groups} onClick={() => lab.stepBy(1)} aria-label="Next fold" title="Next fold (])"><Icon name="chevron-right" size={16} /></Button>
+        <div class="tp-track">
+          <input
+            class="tb-scrub"
+            type="range"
+            min="0"
+            max="1000"
+            value={Math.round(fold * 1000)}
+            aria-label="Fold progress"
+            aria-valuetext={at ? `Fold ${at} of ${lab.groups}: ${lab.notes[at - 1] ?? ''}` : 'Flat sheet'}
+            onInput={(e) => lab.scrub(Number((e.currentTarget as HTMLInputElement).value) / 1000)}
+          />
+          <div class="tp-ticks" aria-hidden="true">
+            {Array.from({ length: lab.groups + 1 }, (_, i) => (
+              <span key={i} data-past={i / lab.groups <= fold + 1e-6 || undefined} style={{ left: `${(i / lab.groups) * 100}%` }} />
+            ))}
+          </div>
+        </div>
+        {!lab.edit && <Button size="sm" variant="quiet" class="tp-live" aria-pressed={live} onClick={lab.letItFold} title="Let the buddy fold itself, as it does in the product">Live</Button>}
+      </div>
+      <p class="tp-note">
+        {live ? <strong>{POSE_LABEL[lab.pinned!]}, folding itself</strong> : at ? <><strong>{lab.notes[at - 1]}</strong><span> · fold {at} of {lab.groups}</span></> : <><strong>Flat sheet</strong><span> · {lab.groups} {lab.groups === 1 ? 'fold' : 'folds'} to go</span></>}
+      </p>
+    </div>
+  );
+}
+
+function PreviewPanel({ lab }: { lab: Lab }) {
   return (
     <div class="pv">
-      <div class="pv-stage" ref={box} data-testid="stage">
-        <Buddy mood={lab.mood} pose={lab.pinned} scrub={lab.pinned ? (lab.edit && lab.fold === null ? 1 : lab.fold) : null} rev={lab.rev} size={size} count={lab.count} place={lab.place} react />
-      </div>
+      <Stage lab={lab} />
       <div class="pv-bar">
-        <p class="lab-now" aria-live="polite">
-          <strong>{MOODS.find((m) => m.value === lab.mood)!.label}</strong>
-          <span> · {POSE_LABEL[lab.heading]}{lab.pinned ? ' (held)' : ''}</span>
-          {lab.pinned && <span> · {lab.done} of {lab.groups} {lab.groups === 1 ? 'fold' : 'folds'}</span>}
-        </p>
-        <div class="lab-row">
-          <Button size="sm" onClick={() => lab.setCount((n) => n + 1)}>New suggestion</Button>
-          <Button size="sm" onClick={() => lab.setCount((n) => Math.max(0, n - 1))} disabled={lab.count === 0}>Fix one</Button>
-          <Button size="sm" onClick={lab.togglePlace}>Move aside</Button>
-        </div>
-        {ed && <span class="lab-sub">{ed.isSculpt ? 'Select a step in the timeline to scrub to it.' : 'Straight creases, folded in order.'}</span>}
+        {lab.pinned && lab.groups > 0 ? (
+          <Transport lab={lab} />
+        ) : (
+          <>
+            <p class="lab-now" aria-live="polite">
+              <strong>{MOODS.find((m) => m.value === lab.mood)!.label}</strong>
+              <span> · {POSE_LABEL[lab.heading]}</span>
+            </p>
+            <div class="lab-row">
+              <Button size="sm" onClick={() => lab.setCount((n) => n + 1)}>New suggestion</Button>
+              <Button size="sm" onClick={() => lab.setCount((n) => Math.max(0, n - 1))} disabled={lab.count === 0}>Fix one</Button>
+              <Button size="sm" onClick={lab.togglePlace}>Move aside</Button>
+              <Button size="sm" aria-pressed={lab.cycling} onClick={lab.toggleCycle}>{lab.cycling ? 'Stop' : 'Play every mood'}</Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -98,7 +180,7 @@ function PreviewPanel({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
 
 export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
   const [layout, setLayout] = useLayout();
-  const offered = lab.edit ? OFFERED_EDIT : OFFERED_BROWSE;
+  const offered = !lab.edit ? OFFERED_BROWSE : ed && !ed.isSculpt ? OFFERED_CREASES : OFFERED_EDIT;
   const canPlay = !!lab.pinned && lab.groups > 0;
   const fold = lab.fold ?? 1;
 
@@ -175,9 +257,9 @@ export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
     return () => window.removeEventListener('keydown', on);
   }, []);
 
-  const gallery = { mood: lab.mood, pinned: lab.pinned, groups: lab.groups, fold: lab.fold, rev: lab.rev, choosePose: (p: PoseName) => lab.choosePose(p), setMood: lab.setMood, scrub: lab.scrub };
+  const gallery = { mood: lab.mood, pinned: lab.pinned, groups: lab.groups, notes: lab.notes, fold: lab.fold, rev: lab.rev, choosePose: (p: PoseName) => lab.choosePose(p), setMood: lab.setMood, scrub: lab.scrub };
   const panels: PanelView[] = [
-    { id: 'preview', body: <PreviewPanel lab={lab} ed={ed} /> },
+    { id: 'preview', body: <PreviewPanel lab={lab} /> },
     { id: 'sequence', body: <SequencePanel {...gallery} /> },
     { id: 'moods', body: <MoodsPanel {...gallery} /> },
     { id: 'models', body: <ModelsPanel {...gallery} /> },
@@ -185,14 +267,14 @@ export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
     { id: 'sizes', body: <SizesPanel {...gallery} /> },
   ];
   if (lab.edit) {
-    const none = <p class="panel-empty">{lab.pinned === 'flat' ? 'Flat has nothing to edit. Pick a model in the toolbar.' : 'Pick a model in the toolbar to edit it.'}</p>;
+    const none = <p class="panel-empty">Pick a model in the toolbar to edit it.</p>;
     panels.push(
       { id: 'notation', body: ed ? <NotationPanel ed={ed} /> : none },
       { id: 'typescript', body: ed ? <TypeScriptPanel ed={ed} /> : none },
       { id: 'inspector', body: ed ? <InspectorPanel ed={ed} /> : none },
       { id: 'model', body: ed ? <ModelPanel ed={ed} /> : none },
       { id: 'forms', body: ed ? <FormsPanel ed={ed} /> : none },
-      { id: 'timeline', body: ed ? <TimelinePanel ed={ed} fold={fold} setFold={lab.scrub} playing={lab.playing} togglePlay={lab.togglePlay} restart={lab.restart} /> : none },
+      { id: 'timeline', body: ed ? <TimelinePanel ed={ed} fold={fold} setFold={lab.scrub} /> : none },
     );
   }
 
@@ -205,30 +287,11 @@ export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
         onChange={(v) => lab.setEdit(v === 'edit')}
       />
       <span class="tb-sep" aria-hidden="true" />
-      <div class="tb-group" role="group" aria-label="Playback">
-        <Button size="sm" variant={lab.playing ? 'quiet' : 'primary'} disabled={!canPlay} onClick={lab.togglePlay} data-testid="play">{lab.playing ? 'Pause' : 'Play'}</Button>
-        <Button size="sm" disabled={!canPlay || lab.done <= 0} onClick={() => lab.stepBy(-1)} aria-label="Back a fold" title="Back a fold ([)">‹ Back</Button>
-        <Button size="sm" disabled={!canPlay || lab.done >= lab.groups} onClick={() => lab.stepBy(1)} aria-label="Next fold" title="Next fold (])">Next ›</Button>
-        <Button size="sm" disabled={!canPlay} onClick={() => lab.scrub(0)}>Flat</Button>
-        <Button size="sm" disabled={!canPlay || lab.fold === null} onClick={lab.letItFold} title="Let the buddy fold itself again">Auto</Button>
-      </div>
-      <input
-        class="lab-scrub tb-scrub"
-        type="range"
-        min="0"
-        max="1000"
-        value={Math.round(fold * 1000)}
-        disabled={!canPlay}
-        aria-label="Fold progress"
-        onInput={(e) => lab.scrub(Number((e.currentTarget as HTMLInputElement).value) / 1000)}
-      />
-      <span class="tb-count" aria-hidden="true">{lab.pinned ? `${lab.done} / ${lab.groups}` : ''}</span>
-      <span class="tb-sep" aria-hidden="true" />
       <label class="tb-field">
         <span>Model</span>
         <select class="tb-select" value={lab.pose} aria-label="Model" onChange={(e) => lab.choosePose(e.currentTarget.value as PoseName | 'auto')}>
-          {POSES.map((p) => (
-            <option key={p.value} value={p.value} disabled={lab.edit && p.value === 'auto'}>{p.label}</option>
+          {POSES.filter((p) => !lab.edit || (p.value !== 'auto' && p.value !== 'flat')).map((p) => (
+            <option key={p.value} value={p.value}>{p.label}</option>
           ))}
         </select>
       </label>
@@ -261,16 +324,15 @@ export function Workspace({ lab, ed }: { lab: Lab; ed: EditorState | null }) {
     <>
       <span class="st-main">
         <strong>{lab.pinned ? POSE_LABEL[lab.pinned] : 'Follow mood'}</strong>
-        {lab.pinned && <span> · fold {lab.done} of {lab.groups}</span>}
         {ed?.isSculpt && ed.step && <span> · step {ed.k + 1}: {ed.step.note}</span>}
         {ed?.edited && <span class="ed-badge st-badge">edited</span>}
       </span>
       <span class="st-note" data-bad={ed?.error || err ? '' : undefined}>
-        {ed?.error ? `This draft does not fold: ${ed.error}. The buddy keeps the last version that did.` : err ? `Notation, ${err.line ? `line ${err.line}: ` : ''}${err.message}` : (ed?.notice ?? (lab.edit ? 'Edits stay in this browser. Nothing is written to the repo.' : 'Choose Edit model to change the held model.'))}
+        {ed?.error ? `This draft does not fold: ${ed.error}. The buddy keeps the last version that did.` : err ? `Notation, ${err.line ? `line ${err.line}: ` : ''}${err.message}` : (ed?.notice ?? (lab.edit ? 'Edits stay in this browser. Nothing is written to the repo.' : lab.pinned ? 'Drag across the buddy to fold it by hand.' : 'Pick a model to hold it and fold it by hand.'))}
       </span>
-      <span class="st-keys">Space play · [ ] step · Home restart</span>
+      <span class="st-keys">Space plays · [ and ] step · Home restarts</span>
     </>
   );
 
-  return <Shell menus={menus} toolbar={toolbar} status={status} layout={layout} setLayout={setLayout} panels={panels} />;
+  return <Shell menus={menus} toolbar={toolbar} status={status} layout={layout} setLayout={setLayout} panels={panels.filter((p) => offered.includes(p.id))} />;
 }

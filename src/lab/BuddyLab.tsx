@@ -5,8 +5,8 @@
   (buddy-lab.html), and the site serves it unlinked and noindexed at /buddy-lab.
 
   It is an application, not a page: menus, a toolbar, docked panels and a status bar fill the
-  window (Workspace.tsx). Pick a model and watch the sheet fold into it, or take the scrubber and
-  step through the creases yourself; the gallery views sit in tabs beside the preview. Edit opens
+  window (Workspace.tsx). Pick a model and watch the sheet fold into it, or drag across the buddy to
+  fold it by hand; the gallery views sit in tabs beside the preview. Edit opens
   the editor's panels (src/lab/editor): notation, inspector, timeline and more.
 
   The query string sets the starting state, which helps screenshots, by id or by
@@ -17,9 +17,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { paperVars, type BuddyColor } from '../ui/buddy/palette';
 import { poseFor, type Liveliness, type Mood } from '../ui/buddy/character';
-import { HOLD_FOLD, PER_FOLD } from './playback';
+import { foldAtTime, foldNotes, timeAt, timelineOf } from './playback';
 import { POSE_NAMES, useDraft, type LabPoseName as PoseName } from './models';
-import { foldGroups, groupStretch } from '../ui/buddy/origami';
+import { foldGroups, groupStretch, poseDef } from '../ui/buddy/origami';
 import { setLiveliness } from '../ui/buddy/runner';
 import { loadDrafts } from './editor/draft';
 import { useEditor } from './editor/useEditor';
@@ -86,7 +86,7 @@ export function BuddyLab() {
   useEffect(() => {
     if (!edit) return;
     setCycling(false);
-    if (pose === 'auto') setPose('dogear');
+    if (pose === 'auto' || pose === 'flat') setPose('plane');
     setFold((f) => f ?? 1);
   }, [edit, pose]);
   useEffect(() => {
@@ -135,42 +135,32 @@ export function BuddyLab() {
   useEffect(() => {
     if (!playing || !pinned || groups === 0) return;
     const reduced = motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Each group takes PER_FOLD (longer for a step of several hinges), then rests for HOLD_FOLD.
-    const lens = groupStretch(pinned).map((x) => PER_FOLD * x);
-    const starts = lens.map((_, g) => lens.slice(0, g).reduce((a, l) => a + l + HOLD_FOLD, 0));
-    const total = starts[groups - 1]! + lens[groups - 1]!;
+    const tl = timelineOf(groupStretch(pinned));
     let raf = 0;
     let last = performance.now();
     let dir = 1;
     let hold = 0;
     // Seconds along the timeline.
-    const f0 = Math.min(1, Math.max(0, fold ?? 0)) * groups;
-    const g0 = Math.min(groups - 1, Math.floor(f0));
-    let s = Math.min(total, starts[g0]! + (f0 - g0) * lens[g0]!);
-    const at = (x: number) => {
-      let g = 0;
-      while (g + 1 < groups && x >= starts[g + 1]!) g++;
-      const local = Math.min(1, Math.max(0, (x - starts[g]!) / lens[g]!));
-      return (g + (reduced ? (local > 0 ? 1 : 0) : local)) / groups;
-    };
+    let s = timeAt(tl, fold ?? 0);
+    const jump = (f: number) => (reduced ? Math.ceil(f * groups - 1e-6) / groups : f);
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (hold > 0) hold -= dt;
       else {
         s += dir * dt;
-        if (s >= total || s <= 0) {
-          s = Math.min(total, Math.max(0, s));
+        if (s >= tl.total || s <= 0) {
+          s = Math.min(tl.total, Math.max(0, s));
           dir = -dir;
           hold = 0.9;
         }
-        setFold(s >= total ? 1 : at(s));
+        setFold(jump(foldAtTime(tl, s)));
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, pinned, groups, motion, restarts]);
+  }, [playing, pinned, groups, motion, restarts, rev]);
 
   const scrub = (t: number) => {
     setCycling(false);
@@ -207,7 +197,8 @@ export function BuddyLab() {
     pinned,
     groups,
     done,
-    // Still never puts the hat on, so the label names the fold it actually holds.
+    notes: pinned ? foldNotes(poseDef(pinned)) : [],
+    // Under Still the buddy holds a mood's resting fold, so the label names the one on show.
     heading: pinned ?? poseFor(mood, { reduced: motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches }),
     models: MODEL_OPTIONS,
   };

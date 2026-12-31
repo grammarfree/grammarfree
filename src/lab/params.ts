@@ -47,15 +47,15 @@ export const POSE_NOTE: Record<PoseName, string> = {
   grip: 'Checking: corner holds the magnifier',
   peek: 'Lab only: a corner lifts to look',
   tucked: 'Paused: the note pulled up like a blanket',
-  hat: 'Lab only: a sculpture has no face',
+  hat: 'Lab only: a newspaper hat',
   plane: `Done: a rewrite just landed, for ${CELEBRATION_FOR}s`,
   fan: 'All clear after fixes',
   droop: 'Error',
   crane: 'Lab only: folded bird',
-  boat: 'Lab only: a sculpture has no face',
-  helmet: 'Lab only: a sculpture has no face',
-  butterfly: 'Lab only: a sculpture has no face',
-  lotus: 'Lab only: a sculpture has no face',
+  boat: 'Lab only: a small sailing boat',
+  helmet: 'Lab only: a kabuto with its horns out',
+  butterfly: 'Lab only: wings spread from a folded body',
+  lotus: 'Lab only: four petals turned out of a small square',
 };
 
 export const POSES: Option<PoseName | 'auto'>[] = [
