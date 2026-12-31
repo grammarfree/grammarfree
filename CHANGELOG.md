@@ -27,6 +27,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 
 ### Improved
 
+- **Fix all does more, and undoes in one step**: Misspellings with several candidates now count when the first is clearly the word meant, and one undo takes the whole Fix all back in textareas, inputs and single runs of rich text.
 - **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
