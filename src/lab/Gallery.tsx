@@ -7,7 +7,6 @@ import { POSE_NAMES } from './models';
 
 import { MOODS, POSE_LABEL, POSE_NOTE } from './params';
 
-const FILM = [0, 0.2, 0.4, 0.6, 0.8, 1];
 const MODELS = POSE_NAMES.filter((p) => p !== 'flat');
 
 export interface GalleryProps {
@@ -15,6 +14,8 @@ export interface GalleryProps {
   /** The held model, or null while the buddy follows the mood. */
   pinned: PoseName | null;
   groups: number;
+  /** What each fold of the held model does. */
+  notes: readonly string[];
   fold: number | null;
   rev: number;
   /** What a click on a tile does: hold a model, set the mood, scrub the held model. */
@@ -23,20 +24,27 @@ export interface GalleryProps {
   scrub: (t: number) => void;
 }
 
-export function SequencePanel({ mood, pinned, groups, rev, fold, scrub }: GalleryProps) {
+export function SequencePanel({ mood, pinned, groups, notes, rev, fold, scrub }: GalleryProps) {
+  // One picture per fold; a model of one or two folds is shown part way through them as well.
+  const per = groups <= 2 ? 4 : 1;
+  const frames = Array.from({ length: groups * per + 1 }, (_, i) => i / per);
   return (
     <div class="gal">
-      <p class="lab-sub">{pinned ? `${POSE_LABEL[pinned]}, from flat to folded in ${groups} ${groups === 1 ? 'fold' : 'folds'}.` : 'Pick a model in the toolbar to see its folds laid out.'}</p>
+      <p class="lab-sub">{pinned ? `${POSE_LABEL[pinned]}, fold by fold. Click a picture to hold the paper there.` : 'Pick a model in the toolbar to see its folds laid out.'}</p>
       {pinned && (
         <ol class="lab-film">
-          {FILM.map((t) => (
-            <li key={`${pinned}-${t}`}>
-              <button type="button" class="tile" aria-pressed={fold !== null && Math.abs(fold - t) < 0.1} aria-label={`Scrub to ${Math.round(t * 100)}% folded`} onClick={() => scrub(t)}>
-                <Buddy mood={mood} pose={pinned} scrub={t} size={104} still rev={rev} />
-                <span>{Math.round(t * groups * 10) / 10 === Math.round(t * groups) ? `${Math.round(t * groups)} / ${groups}` : `${(t * groups).toFixed(1)} / ${groups}`}</span>
-              </button>
-            </li>
-          ))}
+          {frames.map((n) => {
+            const t = groups ? n / groups : 0;
+            const text = n === 0 ? 'Flat sheet' : Number.isInteger(n) ? `${n}. ${notes[n - 1] ?? 'Folded'}` : `Fold ${Math.ceil(n)}, ${Math.round((n % 1) * 100)}%`;
+            return (
+              <li key={`${pinned}-${n}`}>
+                <button type="button" class="tile" aria-pressed={fold !== null && Math.abs(fold * groups - n) < 0.5 / per} onClick={() => scrub(t)}>
+                  <Buddy mood={mood} pose={pinned} scrub={t} size={104} still rev={rev} />
+                  <span>{text}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>
@@ -84,7 +92,7 @@ export function ModelsPanel({ mood, pinned, choosePose }: GalleryProps) {
 export function MatrixPanel({ mood, pinned, choosePose, setMood }: GalleryProps) {
   return (
     <div class="gal">
-      <p class="lab-sub">The face is printed on one panel of the sheet and travels with it. Click a cell to hold that model in that mood.</p>
+      <p class="lab-sub">The face shows on the folds that keep the note's front: flat, dog-ear, grip, peek, tucked in and droop. The rest hide it. Click a cell to hold that model in that mood.</p>
       <div class="lab-matrix" role="table" aria-label="Moods by model">
         <div class="lab-matrix-row lab-matrix-head" role="row">
           <span role="columnheader" />

@@ -70,7 +70,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 ## Conventions
 
 - The buddy is one engine. A change to its face or rig also updates `src/ui/buddy/icon.ts`, `.output/site/buddy.js` (`pnpm build:site`) and the still buddies in the site's HTML (`pnpm site:buddies` and build-time staging), which show before `buddy.js` loads.
-- The buddy's paper is paper. The face is printed on the flat note and on the folds that keep one (grip, half, droop); a fold with no face (the crane, the fan, every sculpture) never shows one, not even for a frame. The pad never fades: it squares up under the note and is taken away there. The sheet is recut from one model to another only while it lies flat, and that frame changes nothing on screen. `tests/buddy-product.test.ts` enforces these.
+- The buddy's paper is paper. The face is printed on the front of the note, and shows on the flat note and the folds that keep it (grip, tucked, droop); a fold with no face (the crane, the fan, every model of the lab's) is made from the note's back and never shows one, not even for a frame. The pad never fades: it squares up under the note and is taken away there. The sheet is recut from one model to another only while it lies flat or, as it turns over, at the instant it is edge-on, and that frame changes nothing on screen. `tests/buddy-product.test.ts` enforces these.
 - Check UI changes in Chrome with the unpacked build; passing tests do not show that a page works.
 - The product name is always lowercase: grammarfree.
 

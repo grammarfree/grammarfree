@@ -2,7 +2,7 @@
   What the buddy looks like in each mood, and the little performances it gives.
 
   The face is a few solid shapes (face.ts): two soft-block eyes that a lid can cut,
-  bow or arch, a small mouth and, for checking, a pair of glasses. A mood is only a set of numbers for
+  bow or arch, a small mouth and, for checking, a magnifying glass. A mood is only a set of numbers for
   those shapes, so any mood morphs into any other on springs; no part ever pops in
   or out. Clips are hand-keyed timetables layered on top (a hop, a riffle of the pad,
   a pencil tick), each segment with its own bezier. Everything is in the 24-unit
@@ -31,7 +31,6 @@ export interface Look {
   // Mouth: centre, half-width, bow (positive smiles), wave (an unsure squiggle),
   // the right corner's lift and how far it opens.
   mx: number; my: number; mw: number; mb: number; mwave: number; mt: number; mo: number;
-  /** Glasses on, 0 to 1 (deprecated, kept for compatibility). */
   /** Magnifying glass on, 0 to 1: the checking prop. */
   magnifier: number;
   /** Thought doodles on, 0 to 1: playful icons burst during ideas. */
@@ -85,8 +84,8 @@ export const LOOKS: Record<Mood, Look> = {
   /** Paused: eyes shut into sleepy arcs. */
   asleep: {
     ...BASE,
-    ew: 1.95, elh: 1.45, erh: 1.45, ely: 11.6, ery: 11.6,
-    ltl: 0.2, ltr: 0.2, lbl: 1.15, lbr: 1.15,
+    ew: 1.9, elh: 1.25, erh: 1.25, ely: 11.4, ery: 11.4,
+    ltl: 0.2, ltr: 0.2, lbl: 1.32, lbr: 1.32,
     my: 15.6, mw: 0.8, mb: 0.12,
     zz: 1,
     rot: -1, sy: 0.98, by: 0.3,
@@ -132,15 +131,16 @@ export const OVERLAYS = {
  * `bl`/`br` lift a brow (negative is up); `fan` spreads the sheets of the pad
  * behind it and `riffle` flicks the next sheet up; `pen` is how far the pencil has
  * written, `pena` whether the pencil is out and `ink` whether its mark shows;
- * `spark` runs the sparkles; `mo` opens the mouth.
+ * `spark` runs the sparkles; `mo` opens the mouth; `flap` beats a crane's wings, down (over 0) or up, as a share of
+ * how far they were folded.
  */
 export type Channel =
   | 'x' | 'y' | 'rot' | 'sx' | 'sy' | 'gx' | 'gy' | 'lid' | 'bl' | 'br'
-  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo';
+  | 'fan' | 'riffle' | 'joy' | 'think' | 'pen' | 'pena' | 'ink' | 'spark' | 'mo' | 'flap';
 
 export const CHANNELS: readonly Channel[] = [
   'x', 'y', 'rot', 'sx', 'sy', 'gx', 'gy', 'lid', 'bl', 'br',
-  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo',
+  'fan', 'riffle', 'joy', 'think', 'pen', 'pena', 'ink', 'spark', 'mo', 'flap',
 ];
 
 /** What the pencil writes in a clip. */
@@ -235,14 +235,14 @@ export const CLIPS = {
       gy: [[0.2, 0, S], [0.5, 0.8, S], [0.9, 0.8, S], [1.2, 0]],
     },
   },
-  /** Done: it springs up and takes off. */
+  /** Done: the crane gathers itself, rises on three beats of its wings, a lift with each, and floats back down. */
   launch: {
-    dur: 1.4,
+    dur: 1.9,
     tracks: {
-      y: [[0, 0, I], [0.12, 0.4, O], [0.35, -1.6, O], [0.7, 0, S], [1.4, 0]],
-      sy: [[0, 0, S], [0.12, -0.1, O], [0.35, 0.1, S], [0.7, -0.03, S], [1.4, 0]],
-      sx: [[0, 0, S], [0.12, 0.07, O], [0.35, -0.06, S], [0.7, 0.02, S], [1.4, 0]],
-      spark: [[0.4, 0, S], [1.4, 1]],
+      flap: [[0, 0, S], [0.16, -0.4, I], [0.3, 0.32, O], [0.48, -0.4, I], [0.62, 0.3, O], [0.8, -0.34, I], [0.94, 0.24, O], [1.2, -0.16, S], [1.6, 0.06, S], [1.9, 0]],
+      y: [[0, 0, S], [0.16, 0.6, I], [0.34, -1.1, S], [0.48, -0.9, I], [0.66, -2.2, S], [0.8, -2, I], [0.98, -3, S], [1.2, -2.9, S], [1.9, 0]],
+      rot: [[0, 0, S], [0.16, -3, S], [0.5, 4, S], [1, 5, S], [1.9, 0]],
+      spark: [[0.5, 0, S], [1.6, 1]],
     },
   },
 
@@ -284,7 +284,7 @@ export const CLIPS = {
   },
   /** Nothing left to fix: a happy hop and a few sparkles. */
   cheer: {
-    dur: 1.5,
+    dur: 3.6,
     tracks: {
       y: [[0, 0, I], [0.1, 0.4, O], [0.3, -2.2, O], [0.5, 0, I], [0.6, 0.3, O], [0.8, -0.6, O], [0.95, 0, S], [1.5, 0]],
       sy: [[0, 0, S], [0.1, -0.1, O], [0.3, 0.1, S], [0.5, -0.1, O], [0.62, 0.03, S], [0.95, 0, S], [1.5, 0]],
@@ -384,10 +384,11 @@ export const CLIPS = {
       gy: [[0.6, 0, S], [1.3, 0.7, S], [2.2, 0]],
     },
   },
-  /** The plane rides a gust. */
+  /** The crane beats its wings once and hangs on the air. */
   glide: {
     dur: 2.4,
     tracks: {
+      flap: [[0, 0, S], [0.4, -0.25, S], [0.75, 0.16, O], [1.5, -0.05, S], [2.4, 0]],
       y: [[0, 0, S], [0.8, -0.9, S], [1.6, 0.4, S], [2.4, 0]],
       x: [[0, 0, S], [0.8, 0.5, S], [1.6, -0.2, S], [2.4, 0]],
       rot: [[0, 0, S], [0.8, -4, S], [1.6, 2.5, S], [2.4, 0]],

@@ -117,71 +117,90 @@ One animation frame drives every buddy on a page and writes only what changed.
   behind the note's corner. They fan out when the pointer is over it, riffle
   while a check runs, and give a small shake when something changes.
 - **Folds.** The models are data (`models.ts`): ordered creases, each a line
-  across the square (or across part of it, `within`) with a side that moves and
+  across the square (or across part of it, `only`) with a side that moves and
   an angle. Angles of 180 are flat folds that stack layers; smaller ones are
   hinges that stay open. The engine (`origami.ts`) cuts the square into facets
   along them and folds each facet in 3D, drawing SVG polygons: front in the paper
-  colour, back in `--gf-sticky-back`, lit by their tilt. Going from one model to
-  another unfolds the old one in reverse until the sheet is flat, then folds the
-  new one in order, so any model reaches any other and back.
-  **The face is printed on one panel.** Each model says where (`face`: a point on
-  the sheet, a scale and a turn). The face is drawn through that facet's own
-  affine map, so it tilts, hides and folds with the paper, and it slides there
-  from the middle as the sheet folds. Other facets lose it as soon as folding
-  starts.
-  To add a model: write its creases in `models.ts`, choose the `view` that turns
-  it to face you and the `face` panel, and name it in `src/lab/params.ts`. The
-  lab's sequence strip and mood grid show it at once; `tests/origami.test.ts`
-  checks that it folds, unfolds and keeps a face on a visible panel.
+  colour, back in `--gf-sticky-back`, lit by their tilt. The fan and the crane
+  cannot be folded along straight lines alone, so they are panels with shared
+  corners moved step by step (`sculpt.ts`).
+  - **Paper bends before it creases.** `roll` spreads a fold over a curved strip,
+    so a curled corner or a blanket is a bend, not a hinge, and its flap leads
+    with the free edge.
+  - **A crease is crisp.** A flap laid flat swings over gathering speed, stops
+    dead on the paper and is pressed there for a moment before the next one moves
+    (`crease` in `motion.ts`). Only paper left standing settles with a swing.
+  - **Models are folded the way they are taught.** One crease at a time, in the
+    order a person would make them, and each fold makes the paper smaller. The fan
+    is pleated blade by blade until it is one blade wide, then flicked open. The
+    subjects are Japanese, and each stands for one thing: the fan (sensu) for
+    nothing left to fix, the crane for a rewrite that is done.
+  - **Every model starts and ends as the note.** Going from one to another
+    unfolds the old one in reverse, then folds the new one in order.
+  - **The face is printed on the front.** It stays where it is while a corner
+    curls (grip, tucked, droop). A model with no face is folded from the back of
+    the note: the note turns over, and the sheet is swapped for the one that
+    folds at the instant it is edge-on, when there is nothing to see.
+  - **Which side shows is decided by perspective**, not by which way a panel
+    points: near the edge of the drawing the two differ by a few degrees.
+
+  To add a model: write its creases (`src/ui/buddy/models.ts` for the product,
+  `src/lab/folded.ts` for the lab), choose the `view` that turns it to you, and
+  name it in `src/lab/params.ts`. `tests/origami.test.ts` checks that it folds
+  and unfolds, and `tests/fold-continuity.test.ts` that nothing jumps on the way.
 
   | Model | When |
   | --- | --- |
-  | Dog-ear (bottom corner) | Ideas |
-  | Half fold, standing like a card | Paused |
-  | Hat | Checking, once a check has run for 1.2s |
+  | Flat, with a thought bubble | Ideas |
+  | Flat | Clear, and a mistake |
+  | Grip (a corner curls round the magnifier) | Checking |
+  | Tucked in (the bottom edge pulled up like a blanket) | Paused |
   | Droop (the top corner flops forward) | The AI check failed |
-  | Crane | A rewrite just landed (Lively and Calm) |
-  | Fan (pleats along the bottom) | The cheer when the last suggestion is fixed |
-  | Paper plane, corner peek, fortune teller | The lab only |
+  | Crane, which beats its wings and settles | A rewrite just landed |
+  | Fan | The cheer when the last suggestion is fixed |
+  | Dog-ear, corner peek, paper plane, boat, samurai helmet, Mount Fuji, butterfly, cup, cicada, cat, pinwheel, masu box, swan, the full crane | The lab only |
 
-- **Motion.** Springs throughout: it squashes and stretches, overshoots and
-  wobbles, and always settles back to a crisp square. A pencil jots notes while
-  it checks and ticks off a fix; thought bubbles rise while it ponders;
-  sparkles go off for the cheer and the crane.
+- **Motion.** Springs move the face and body: it squashes and stretches and
+  always settles back to a crisp square. Its breath deepens and fades with the
+  mood and never cuts out. A magnifier passes over the page while it checks and
+  makes the eye behind it bigger; a pencil jots notes and ticks off a fix;
+  sparks in the paper's colours go off for the cheer.
 - **Reactions.** A new suggestion is a nudge, a fix a tick, nothing left a
   cheer; hovering waves hello and fans the pad, pressing squashes it, and it
   hops when it moves. Its eyes follow the pointer, and the caret while the
   user types.
-- **Movement setting.** Lively (the default) idles, riffles its pad and puts on
-  the hat while checking. Calm moves only to tell the user something. Still
-  never moves: folds snap to their pose (no hat, no fan cheer), but the face
-  still changes. `prefers-reduced-motion` is Still.
+- **Movement setting.** Lively (the default) idles and riffles its pad. Calm
+  moves only to tell the user something. Still never moves: folds snap to their
+  pose (no crane, no fan), but the face still changes. `prefers-reduced-motion`
+  is Still.
+- **Depth is shadow, not tint.** A panel that stands clear above another casts a
+  soft two-part shadow onto it, clipped to the panels beneath so the page behind
+  is never shaded, plus a faint ground shadow for the whole sheet, which falls
+  away from it as it flies (only at 56px or larger). The shadow grows from
+  nothing with the panel's height, so a sheet folded flat has none, and one that
+  only meets another at a crease never bleeds across it. Creases are thin opaque
+  lines, thinner on a larger buddy than its size alone would make them; a panel's
+  outline is its crease width, so the line never breaks at a corner.
 - **The lab.** `buddy-lab.html` shows every mood, fold and reaction, with paper
   colours, movement levels and a cycle to play. It is in test and dev builds
   of the extension only (`pnpm build:test`), and on the site at `/buddy-lab`,
   unlinked and noindexed. Query parameters set the start state for
   screenshots, by id or by the name the lab shows (`src/lab/params.ts`):
-  `?mood=error&pose=hat&paper=sky&motion=still`, or `?mood=ideas`. The lab
-  has a model picker, play, scrub and step through each model's folds, a
-  sequence strip, and every mood on every model; `fold=0.5` starts part-folded.
-  The lab is an application, not a page: the window never scrolls. A menu bar
-  (File, Edit, View, Playback), a toolbar and a status bar frame four docks (left,
-  centre, right, bottom). Each view is a panel the View menu shows or hides, and
-  a dock with several panels offers them as tabs. Splitters between docks take
-  the pointer or the arrow keys (Shift for bigger steps), and the layout is
-  saved in the browser (`src/lab/shell/layout.ts`). `?edit=1&pose=crane` opens
-  the editor: the fold notation, the inspector (the selected step's markup, in
-  place, plus its motion), the model and forms, and a timeline of the steps.
-  Every tile in the gallery acts: a sequence frame scrubs to it, a mood or model
-  cell picks it. The timeline has a transport (play or pause, restart, the time),
-  a ruler that scrubs by pointer or arrow keys, and rows that scrub from empty space.
-  **Depth is shadow, not tint.** A panel that stands clear above another casts a
-  soft two-part shadow onto it, clipped to the panels beneath so the page behind
-  is never shaded, plus a faint ground shadow for the whole sheet (only at 56px or
-  larger). The shadow grows from nothing with the panel's height, so a sheet
-  folded flat has none and the first fold stays a flat face-on triangle. Creases
-  are thin opaque lines; a panel's outline is its crease width, so the line never
-  breaks at a corner. The blue back shows only where that face turns to the camera.
+  `?mood=error&pose=boat&paper=sky&motion=still`, or `?mood=ideas`;
+  `fold=0.5` starts part-folded.
+  - The lab is an application, not a page: the window never scrolls. A menu bar,
+    a toolbar and a status bar frame four docks. Each view is a panel the View
+    menu shows or hides, and a dock with several panels offers them as tabs.
+    Splitters take the pointer or the arrow keys (Shift for bigger steps), and
+    the layout is saved in the browser (`src/lab/shell/layout.ts`).
+  - With a model held, dragging across the buddy folds it by hand. Under it sit
+    play, back and next, and a slider with a tick where each fold lands and the
+    name of the fold in words. Live hands it back to its own timing.
+  - Every tile acts: a sequence frame moves to that fold, a mood or model cell
+    picks it.
+  - `?edit=1&pose=crane` opens the editor: the inspector for the selected fold,
+    the model's view and paper, the TypeScript to paste back, and a timeline of
+    the folds. The fan and the crane also have the fold notation and the forms.
 
 **It never covers the user's text.** It sits in the field's bottom-right corner
 (the right end of a single line) while that is clear, and moves when text comes

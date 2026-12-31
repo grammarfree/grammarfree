@@ -10,11 +10,13 @@
 */
 import { describe as suite, expect, it } from 'vitest';
 import { DONE_FOR } from '../src/content/mood';
-import { BuddyMotion, CELEBRATION_FOR, describe, FAN_FOR, GATHER, poseFor, scene, SETTLE, shade } from '../src/ui/buddy/character';
+import { BuddyMotion, CELEBRATION_FOR, describe, FAN_FOR, GATHER, poseFor, scene, shade, TURN_OVER } from '../src/ui/buddy/character';
 import { MOODS } from '../src/ui/buddy/clips';
+import { THOUGHT_DOODLES } from '../src/ui/buddy/face';
 import type { PoseName } from '../src/ui/buddy/origami';
+import { doubleArea } from '../src/ui/buddy/mat';
 import { apart, see } from './helpers/buddy-frame';
-import { DT, faceBackAfter, faceless, faceShown, folded, glintAstray, padOpacity, padShowing, propsShown, SCENARIOS, scenario, shift, shotsOf, timeline, type Shot } from './helpers/buddy-play';
+import { DT, faceBackAfter, faceless, faceShown, folded, glintAstray, padOpacity, padShowing, panels, propsShown, SCENARIOS, scenario, shift, shotsOf, timeline, type Shot } from './helpers/buddy-play';
 
 type Check = (shots: readonly Shot[]) => string[];
 const at = (s: Shot) => `${s.t.toFixed(3)}s`;
@@ -105,14 +107,13 @@ const swapsKeepTheShadows: Check = (shots) =>
   });
 
 /**
- * A faceless model lying flat is a blank square. It may be that for the frame in which the sheet is recut, never as a
- * pause: the rest that used to sit there was seven frames of a rigid, outline-less square before the note came back.
+ * A faceless model lying flat is a blank square: the note's back. It is seen as the note turns over, never as a pause: the rest that used to sit there was seven frames of a rigid, outline-less square before the note came back.
  */
 const noBlankRest: Check = (shots) => {
   const faults: string[] = [];
   let run = 0;
   for (const s of shots) {
-    run = faceless(s.current) && !folded(s) ? run + 1 : 0;
+    run = faceless(s.current) && !folded(s) && Math.abs(s.turn) < 1e-6 ? run + 1 : 0;
     if (run === 3) faults.push(`${at(s)}: the ${s.current} has lain flat and blank for 3 frames`);
   }
   return faults;
@@ -252,7 +253,7 @@ const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 
 suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000 }, () => {
   /** The folds with no face that the product plays, and the lab's that the sweep covers. */
-  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'hat', 'helmet', 'boat'];
+  const BLANK: readonly PoseName[] = ['fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'cup', 'cicada', 'cat', 'pinwheel', 'masu', 'swan', 'orizuru'];
 
   for (const name of BLANK) {
     it(`${name}: at the start of its folds it is a blank square in the note's own outline`, () => {
@@ -279,25 +280,22 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
     });
   }
 
-  it('the frame before the product recuts the note is that same square', () => {
-    for (const [scene, model] of [['done-held', 'plane'], ['mistake', 'fan']] as const) {
+  it('the product recuts the note only while it is turned edge-on, where nothing of it shows', () => {
+    for (const [scene, model] of [['done-held', 'crane'], ['mistake', 'fan']] as const) {
       const shots = shotsOf(scene);
-      const i = shots.findIndex((s) => s.current === model);
-      const before = shots[i - 1]!;
-      expect(before.current).toBe('flat');
-      // Taut, with its face put away, and its pad squared up underneath where none of it shows.
-      expect(shift(before.frame, atStart(model)), `${scene} outline`).toBeLessThan(0.005);
-      expect(apart(see(before.frame), see(atStart(model))).fill, `${scene} fill`).toBeLessThan(0.01);
-      expect([faceShown(before.frame), padShowing(before.frame)], scene).toEqual([0, 0]);
-      expect(styleOf(before.frame, 'p0:style', 'stroke')).toBe('rgb(0 0 0 / 0.1)');
-      // And on the way back: the model's last frame is that square, with the pad already back underneath it where
-      // none of it shows, and the note's first frame is the same square again.
-      const j = shots.findIndex((s, k) => k > i && s.current !== model);
-      const [last, after] = [shots[j - 1]!, shots[j]!];
-      expect([after.current, folded(last)]).toEqual(['flat', false]);
-      expect(shift(last.frame, atStart(model)), `${scene} outline before the recut back`).toBeLessThan(0.005);
-      expect(shift(after.frame, atStart(model)), `${scene} outline after it`).toBeLessThan(0.005);
-      expect([Math.max(...padOpacity(last.frame)), padShowing(last.frame), padShowing(after.frame)], `${scene} pad on the way back`).toEqual([1, 0, 0]);
+      const out = shots.findIndex((s) => s.current === model);
+      const home = shots.findIndex((s, k) => k > out && s.current !== model);
+      expect([shots[out - 1]!.current, shots[home]!.current], scene).toEqual(['flat', 'flat']);
+      for (const i of [out, home]) {
+        const [before, after] = [shots[i - 1]!, shots[i]!];
+        expect(Math.abs(after.turn), `${scene} turned`).toBeCloseTo(90, 6);
+        const area = panels(after.frame).reduce((sum, p) => sum + Math.abs(doubleArea(p)) / 2, 0);
+        expect(area, `${scene} paper seen in the frame of the recut`).toBeLessThan(0.5);
+        // The sheet is uncreased on both sides of it, and its pad is squared up underneath or already gone.
+        expect([folded(before) && faceless(before.current), folded(after) && faceless(after.current)], scene).toEqual([false, false]);
+      }
+      // It turns the whole way over: the face goes round with the paper and is not there on the back.
+      expect(faceShown(shots[out]!.frame), scene).toBe(0);
     }
   });
 
@@ -305,12 +303,13 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
     for (const name of ['grip', 'droop'] as const) {
       const f = atStart(name);
       const flat = describe(new BuddyMotion({ mood: 'clear', seed: 1, reduced: true }).step(0));
-      expect(shift(f, flat), name).toBeLessThan(0.02);
+      // The soft note's edge is drawn through the ends of its folds, so it may differ from the plain one by a hair.
+      expect(shift(f, flat), name).toBeLessThan(0.05);
       expect([f['rim:display'], f['rim:opacity']], name).toEqual(['inline', '1']);
       for (const i of slotsOf(f)) {
         expect(styleOf(f, `p${i}:style`, 'stroke'), name).toBe('none');
-        // Its cut is closed in the paper's own colour until the fold draws it.
-        expect(f[`q${i}:d`], name).not.toBe('');
+        // Its cut is closed by laying the panel a hair over its neighbour, a second loop in its outline.
+        expect(f[`p${i}:d`]!.match(/M/g)!.length, `${name} panel ${i}`).toBeGreaterThan(1);
       }
       expect(faceShown(f), name).toBe(1);
     }
@@ -318,17 +317,19 @@ suite('the product buddy: a cut sheet lying flat is the note', { timeout: 30_000
 
   it('the beats before and after a fold are short, and the pad is there for all of them but the fold', () => {
     const shots = shotsOf('done-held');
-    const cut = shots.find((s) => s.current === 'plane')!;
-    const back = shots.find((s) => s.t > cut.t && s.current === 'flat')!;
-    // The note gathers itself in about an eighth of a second before the first fold.
+    const cut = shots.find((s) => s.current === 'crane')!;
+    // The note gathers itself in about an eighth of a second and is half way over a fifth of a second later.
     expect(cut.t).toBeGreaterThan(GATHER - 0.02);
-    expect(cut.t).toBeLessThan(GATHER + 0.06);
-    // The pad is gone exactly while the plane is folded: it goes in the frame the sheet is recut and is back, under
-    // the sheet, in the frame the last fold has opened.
-    for (const s of shots) expect(Math.max(...padOpacity(s.frame)), at(s)).toBe(s.current === 'plane' && folded(s) ? 0 : 1);
-    // And the face is fully back within a quarter of a second of the sheet lying flat again.
-    const faced = shots.find((s) => s.t > back.t && faceShown(s.frame) >= 0.99)!;
-    expect(faced.t - back.t).toBeLessThan(SETTLE + 0.06);
+    expect(cut.t).toBeLessThan(GATHER + TURN_OVER / 2 + 0.06);
+    // The pad is there or gone, and only gone from when the note has gathered over it until it is home again.
+    const gone = shots.filter((s) => Math.max(...padOpacity(s.frame)) === 0);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(gone[0]!.t).toBeGreaterThan(GATHER - 0.02);
+    for (const s of shots) if (s.current === 'crane') expect(Math.max(...padOpacity(s.frame)), at(s)).toBe(0);
+    // Turning home, the note has its face again by the time it is flat, and the pad right after.
+    const open = shots.findLast((s) => s.current === 'crane' && folded(s))!;
+    const home = shots.find((s) => s.t > open.t && s.current === 'flat' && faceShown(s.frame) === 1 && Math.min(...padOpacity(s.frame)) === 1)!;
+    expect(home.t - open.t).toBeLessThan(TURN_OVER + 0.1);
   });
 });
 
@@ -365,7 +366,7 @@ suite('the checking and Ideas props', () => {
     expect(describe(motion.pose)['idea0:transform']).toBeUndefined();
     expect(scene(motion.pose).ideas.doodles).toEqual([]);
     motion.setMood('curious');
-    const first = Array<number>(8).fill(-1);
+    const first = Array<number>(THOUGHT_DOODLES.doodles.length).fill(-1);
     for (let i = 0; i < 60; i++) {
       const { doodles } = scene(motion.step(DT)).ideas;
       first.forEach((started, j) => {
@@ -375,7 +376,7 @@ suite('the checking and Ideas props', () => {
       });
     }
     expect(first.every((at) => at >= 0)).toBe(true);
-    expect(first[0]).toBeLessThan(first[7]!);
+    expect(first[0]).toBeLessThan(first[first.length - 1]!);
   });
 });
 
@@ -412,8 +413,8 @@ suite('the product buddy: highlights stay in the eyes', () => {
 // --- Timing ----------------------------------------------------------------------------------------------------------
 
 suite('the product buddy: a state is shown for as long as its animation takes', { timeout: 30_000 }, () => {
-  const held = () => timeline(shotsOf('done-held'), 'plane');
-  const product = () => timeline(shotsOf('done'), 'plane');
+  const held = () => timeline(shotsOf('done-held'), 'crane');
+  const product = () => timeline(shotsOf('done'), 'crane');
 
   it('the done fold finishes when it is left alone', () => {
     const t = held();
@@ -430,7 +431,8 @@ suite('the product buddy: a state is shown for as long as its animation takes', 
   it('a rewrite in the product ends with the finished fold on screen', () => {
     const t = product();
     expect(t.furthest).toBe(t.steps);
-    expect(t.folded!).toBeLessThanOrEqual(1.2);
+    // The note turns over first (about 0.4 s), then five folds.
+    expect(t.folded!).toBeLessThanOrEqual(1.9);
     expect(t.held).toBeGreaterThanOrEqual(1.5);
   });
 
@@ -443,15 +445,18 @@ suite('the product buddy: a state is shown for as long as its animation takes', 
   });
 
   it('the everyday folds land well inside a second', () => {
-    expect(timeline(shotsOf('checking'), 'grip').folded!).toBeLessThan(0.5);
-    expect(timeline(shotsOf('paused'), 'half').folded!).toBeLessThan(0.8);
+    // The corner is curled up, not hinged: it takes a little over half a second.
+    expect(timeline(shotsOf('checking'), 'grip').folded!).toBeLessThan(0.6);
+    expect(timeline(shotsOf('paused'), 'tucked').folded!).toBeLessThan(0.85);
+    // From one fold to another: the curled corner springs open first.
     const error = scenario('error').actions.find(([, mood]) => mood === 'error')![0];
-    expect(timeline(shotsOf('error'), 'droop').folded! - error).toBeLessThan(1);
+    expect(timeline(shotsOf('error'), 'droop').folded! - error).toBeLessThan(1.1);
   });
 
-  it('a state that needs the face gets it within half a second', () => {
+  it('a state that needs the face gets it within three quarters of a second', () => {
+    // The longest way round: the crane has to open and the note turn back over before there is a face to show.
     const arrives = scenario('done-then-mistake').actions[1]![0];
-    expect(faceBackAfter(shotsOf('done-then-mistake'), arrives)).toBeLessThanOrEqual(0.5);
+    expect(faceBackAfter(shotsOf('done-then-mistake'), arrives)).toBeLessThanOrEqual(0.75);
   });
 
   it('every scenario runs long enough to come back to the note', () => {
@@ -474,7 +479,7 @@ function scrubbed(name: PoseName, n: number) {
 }
 
 /** The folds the product plays and the lab models the pixel sweep covers (`pnpm buddy:sweep`). */
-const SWEPT: readonly PoseName[] = ['grip', 'half', 'droop', 'fan', 'crane', 'plane', 'hat', 'helmet'];
+const SWEPT: readonly PoseName[] = ['grip', 'tucked', 'droop', 'fan', 'crane', 'plane', 'helmet', 'fuji', 'boat', 'butterfly', 'cup', 'cicada', 'cat', 'pinwheel', 'masu', 'swan', 'orizuru'];
 const STEPS = 500;
 /** The most a whole-drawing opacity may change in 1/500 of a model's folds: 0.004 per 1/1000 of the scrubber. */
 const TICK = 0.008;

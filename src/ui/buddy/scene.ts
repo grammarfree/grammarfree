@@ -8,11 +8,11 @@
 
 import type { Mark } from './clips';
 import type { Pose } from './character';
-import { eyePath, glint, mouthPath, THOUGHT_DOODLES, type Eye } from './face';
+import { eyePath, glint, mouthPath, MAGNIFIER, THOUGHT_DOODLES, type Eye } from './face';
 import { n2 as n, n3, n4 } from './format';
 import { doubleArea } from './mat';
 import { clamp, EASE, ease, lerp } from './motion';
-import { build, cutsIn, poseDef, render, rimOf, SHEET, type Folded, type Piece, type PoseDef, type PoseName } from './origami';
+import { build, cutsIn, bendsIn, poseDef, render, rimOf, SHEET, type Folded, type Piece, type PoseName } from './origami';
 
 /** The smallest buddy, in pixels, that holds up its magnifier. */
 export const MAGNIFIER_MIN = 24;
@@ -36,7 +36,7 @@ export const PENCIL = {
 
 /** The marks the pencil makes, as points along the stroke. */
 const MARKS: Record<Mark, readonly (readonly [number, number])[]> = {
-  // A cursive scribble low on the note: on the brim, when it wears its hat.
+  // A cursive scribble low on the note: at the foot of the sheet.
   jot: Array.from({ length: 33 }, (_, i) => {
     const t = i / 32;
     const a = Math.PI * 2 * 4 * t;
@@ -67,12 +67,12 @@ function along(m: Mark, t: number): [number, number] {
   return [pts[0]![0], pts[0]![1]];
 }
 
-/** Where the sparkles burst from, their size and when each one goes off. */
-const SPARKS = [
-  { x: 2.1, y: 5.4, s: 1.05, at: 0 },
-  { x: 22, y: 9.8, s: 0.85, at: 0.15 },
-  { x: 2.3, y: 16, s: 0.75, at: 0.32 },
-  { x: 21.4, y: 2.4, s: 1.15, at: 0.45 },
+/** Where the sparkles burst from, their size, when each one goes off and its colour: scraps of the pad's papers. */
+export const SPARKS = [
+  { x: 2.1, y: 5.4, s: 1.05, at: 0, color: 'var(--gf-sticky-back)' },
+  { x: 22, y: 9.8, s: 0.85, at: 0.15, color: 'var(--gf-sticky-pad-a)' },
+  { x: 2.3, y: 16, s: 0.75, at: 0.32, color: 'var(--gf-sticky-pad-b)' },
+  { x: 21.4, y: 2.4, s: 1.15, at: 0.45, color: 'var(--gf-sticky-blush)' },
 ] as const;
 
 /** The thought bubbles, smallest first, rising off the top-right corner. */
@@ -90,6 +90,9 @@ export const PAPER = 'var(--gf-buddy-paper, var(--gf-sticky))';
 export const BACK = 'var(--gf-sticky-back)';
 /** The contrasting face a folded model shows where the paper turns over, so its layers read apart. */
 export const FLIP = 'var(--gf-sticky-flip, var(--gf-sticky-back))';
+
+/** The back of a fold that keeps the face: the note's own back, thin enough for the light to come through. */
+const UNDER = `color-mix(in srgb, ${BACK} 55%, ${PAPER})`;
 
 /**
  * A facet's fill, lit: brighter towards white as it turns to the light, darker as it turns away. The mix moves a
@@ -165,8 +168,8 @@ function bendPiece(piece: Piece, warp: Warp): Piece {
  * as blotches. One colour for every panel also keeps a crease even where the lit shade of its neighbours steps.
  * A folded crease stays visible after its hinge settles flat, because it is a line of paper, not a faint overlay.
  */
-export const CREASE = `color-mix(in srgb, ${BACK} 55%, #000)`;
-const CREASE_WIDTH = '0.1';
+export const CREASE = `color-mix(in srgb, ${BACK} 68%, #000)`;
+const CREASE_WIDTH = 0.1;
 /** A crease this strong (of 1) is drawn as a full line; a weaker one is still forming and is drawn thinner. */
 const CREASE_FULL = 0.98;
 /** Below this a crease is not there yet: the cut is closed in the panel's own colour. */
@@ -234,9 +237,36 @@ export function formingOf(pts: readonly (readonly [number, number])[], seams: re
   return d;
 }
 
+/** How far a panel lies over a neighbour it is not creased from. */
+const LAP = 0.06;
+/**
+ * A flap along each of the panel's edges, as far out as `reach` says, wound as `outlineOf` winds the panel, so together
+ * they are a union. Each is cut back where it starts and stops: a square end would stick out past the paper's rim where
+ * the next strip of a curl sets off at another angle. (A bowed panel's edge is several points long; it is one flap.)
+ */
+function lapsOf(pts: readonly (readonly [number, number])[], reach: readonly number[]): string {
+  let d = '';
+  const k = pts.length;
+  const wind = doubleArea(pts) < 0 ? -1 : 1;
+  for (const [e, a] of pts.entries()) {
+    const r = reach[e]!;
+    if (!(r > 0.001)) continue;
+    const b = pts[(e + 1) % pts.length]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1e-6) continue;
+    const [ux, uy] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const [ox, oy] = [uy * r * wind, -ux * r * wind];
+    const back = Math.min(r * 1.5, len / 2);
+    const [from, to] = [reach[(e + k - 1) % k]! > 0.001 ? 0 : back, reach[(e + 1) % k]! > 0.001 ? 0 : back];
+    const flap = [a, [a[0] + ox + ux * from, a[1] + oy + uy * from], [b[0] + ox - ux * to, b[1] + oy - uy * to], b] as const;
+    d += pathOf(doubleArea(flap) < 0 ? flap.slice().reverse() : flap);
+  }
+  return d;
+}
+
 type Pts = readonly (readonly [number, number])[];
 /** A panel and its hinge strips as one path, every loop wound the same way so that joined together they are a union, not a knot. */
-const outlineOf = (piece: Piece, dx = 0, dy = 0) =>
+const outlineOf = (piece: Pick<Piece, 'points' | 'bridges'>, dx = 0, dy = 0) =>
   [piece.points, ...(piece.bridges ?? [])]
     .map((loop) => {
       const moved = loop.map(([x, y]) => [x + dx, y + dy] as const);
@@ -257,21 +287,13 @@ const SHEETS = [
   { a: 2.8, d: 0.55, fan: 18, flick: 0 },
 ] as const;
 
-/** Where the face sits on the paper's sheet when folded, in the sheet's own space, and how far it has slid there. */
-export function facePlace(name: PoseName, amount: number) {
-  const def = poseDef(name) as PoseDef;
-  const at = def.face ?? { u: 0.5, v: 0.5 };
-  const w = clamp(amount, 0, 1);
-  return {
-    x: lerp(12, SHEET.x + SHEET.size * at.u, w),
-    y: lerp(12, SHEET.y + SHEET.size * at.v, w),
-    s: lerp(1, at.s ?? 1, w),
-    r: lerp(0, at.r ?? 0, w),
-  };
-}
-
 /** The note's own outline: a soft, translucent line half on the paper and half off it. Buddy.tsx and still.ts draw the flat note's with the same two numbers. */
 export const HALO = { stroke: 'rgb(0 0 0 / 0.1)', width: 0.26 };
+/**
+ * Lines are drawn at the width that reads at the sizes the product shows. Past that they thin out, slower than the
+ * buddy grows, so a large buddy is a finer drawing of the same paper and not a small one under a magnifying glass.
+ */
+export const lineScale = (size: number) => Math.min(1, Math.pow(96 / Math.max(1, size), 0.6));
 /** The outline of each panel of a fold that keeps its face, once it is folded: a little darker, so a flap reads against the sheet under it. */
 const PANEL_LINE = 0.14;
 
@@ -335,7 +357,7 @@ export interface PaperSlot {
   /** The edges of the layers beneath it, pressed through (`r`). */
   ridges: string;
   /** Its uncreased cuts, closed in its own colour (`q`). */
-  cuts: { d: string; style: string };
+  cuts: { d: string; width: number; style: string };
   /** Its creases as they form (`w`), and the ones fully made (`e`). */
   forming: { d: string; style: string };
   seams: { d: string; width: number; style: string };
@@ -350,8 +372,8 @@ export interface Paper {
   slots: PaperSlot[];
   /** The note's soft outline round a sheet that is cut but still (nearly) flat. */
   rim: { d: string; opacity: number } | null;
-  /** The model's own blurred shadow on the page. */
-  ground: { d: string; opacity: number } | null;
+  /** The model's own blurred shadow on the page: its outline, and where the light throws it. */
+  ground: { d: string; opacity: number; t: Transform } | null;
 }
 
 interface PaperDrawing {
@@ -364,6 +386,8 @@ interface Geometry {
   folded: Folded;
   depth: boolean;
   amount: number;
+  turn: number;
+  flap: number;
   angles: number[];
   pieces: Piece[];
   drawing?: PaperDrawing;
@@ -375,11 +399,12 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
   const folded = build(p.paper.name);
   const rigid = !!folded.def.faceless;
   const depth = size >= 56;
-  const { angles, amount } = p.paper;
+  const { angles, amount, flap = 0 } = p.paper;
+  const { turn } = p;
   let memo = geometry.get(p);
-  if (!memo || memo.folded !== folded || memo.depth !== depth || memo.amount !== amount ||
+  if (!memo || memo.folded !== folded || memo.depth !== depth || memo.amount !== amount || memo.turn !== turn || memo.flap !== flap ||
       memo.angles.length !== angles.length || angles.some((angle, i) => angle !== memo!.angles[i])) {
-    memo = { folded, depth, amount, angles: [...angles], pieces: render(folded, angles, amount, depth) };
+    memo = { folded, depth, amount, turn, flap, angles: [...angles], pieces: render(folded, angles, amount, depth, turn, flap) };
     geometry.set(p, memo);
   }
   if (rigid && memo.drawing?.size === size) return memo.drawing;
@@ -397,10 +422,13 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
   const crisp = many ? (rigid ? ink : folding) : 0;
   const compact = rigid && size < 40;
   const seamsByPanel = compact ? compactSeams(pieces) : null;
-  const edgeWidth = compact ? 24 / Math.max(1, size) : Number(CREASE_WIDTH);
+  const fine = lineScale(size);
+  const edgeWidth = compact ? 24 / Math.max(1, size) : CREASE_WIDTH * fine;
+  // A stroke has to be a pixel wide to hide the hairline between two antialiased edges, however thin the creases are.
+  const cutWidth = Math.max(CREASE_WIDTH * fine, 24 / Math.max(1, size));
   let silhouette: Paper['silhouette'] = null;
   if (rigid && many && ink > 0) {
-    silhouette = { d: pieces.map(piece => outlineOf(piece)).join(''), opacity: ink, width: compact ? edgeWidth * 2 : HALO.width * 2 };
+    silhouette = { d: pieces.map(piece => outlineOf(piece)).join(''), opacity: ink, width: compact ? edgeWidth * 2 : HALO.width * 2 * fine };
     if (compact) {
       const points = pieces.flatMap(piece => piece.points);
       const xs = points.map(q => q[0]), ys = points.map(q => q[1]);
@@ -411,6 +439,9 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
     }
   }
   const cuts = many && !rigid ? cutsIn(folded) : null;
+  const soft = cuts ? bendsIn(folded) : null;
+  const facing = soft ? new Map(pieces.map((q) => [q.facet, q.front])) : null;
+  const area = soft ? new Map(pieces.map((q) => [q.facet, Math.abs(doubleArea(q.points)) / 2])) : null;
   const slots = pieces.map((piece, i): PaperSlot => {
     const facet = folded.facets[piece.facet]!;
     // Depth: the shadows other panels throw on this one, drawn on the panel itself and clipped to it, and the edges of
@@ -423,7 +454,7 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
     }, 0);
     const width = 2 * Math.abs(doubleArea(piece.points)) / Math.max(0.001, perimeter);
     const ridges = many && !compact ? (piece.ridges ?? []) : [];
-    const fill = shade(piece.front ? PAPER : rigid ? FLIP : BACK, piece.light);
+    const fill = piece.front || rigid ? shade(piece.front ? PAPER : FLIP, piece.light) : shade(UNDER, piece.light * 0.6);
     // A folded model's panel is outlined in its own colour (no hairline between flat neighbours), and only the edges
     // that are creased (or the sheet's own) are drawn on top as a seam.
     const outlined = piece.seams && piece.seams.length === piece.points.length;
@@ -440,7 +471,21 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
     // The cuts that are not creased are closed in the panel's own colour. In a fold that keeps its face those are
     // its cuts while it lies flat, and the closing line lets go as the panels' own outlines arrive.
     const runs = piece.points.length / facet.poly.length;
-    const closed = outlined ? seams.map((s) => s > CREASE_NONE) : cuts && crisp < 1 ? piece.points.map((_, k) => !cuts[piece.facet]![Math.floor(k / runs)]) : null;
+    // Where the paper only bends there is no line at all, except where the bend itself is the paper's outline: between a
+    // strip that faces you and one that has turned its back.
+    const edge = piece.points.map((_, k) => Math.floor(k / runs));
+    const bent = soft && edge.map((e) => { const other = soft[piece.facet]![e]!; return other >= 0 && facing!.get(other) === piece.front; });
+    // Those cuts, and every cut of a sheet that still lies flat, are closed by laying the panel a hair over its
+    // neighbour: paper, its shadow and its print all carry on across the line, so a curl is one surface.
+    // Never past the neighbour's middle: one turned edge-on is a sliver, and what is beyond it is the curl's outline.
+    const lap = cuts
+      ? edge.map((e, k) => {
+          if (!cuts[piece.facet]![e]! || (crisp >= 1 && !bent![k]!)) return 0;
+          const [a, b] = [piece.points[e * runs]!, piece.points[((e + 1) * runs) % piece.points.length]!];
+          return Math.min(LAP, (0.5 * (area!.get(soft![piece.facet]![e]!) ?? Infinity)) / Math.max(0.01, Math.hypot(b[0] - a[0], b[1] - a[1])));
+        })
+      : [];
+    const over = lapsOf(piece.points, lap);
     // A model's own lines are not there while it lies flat; they come in as the rim's soft line goes out.
     const on = crisp >= 1 ? '' : `;opacity:${n4(crisp)}`;
     // The face is printed on one panel; on the rest it fades as the sheet folds, so it is never left hanging off a
@@ -449,17 +494,20 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
     const strength = onPanel ? 1 : clamp(1 - p.paper.amount * 3, 0, 1);
     const printed = !rigid && piece.front && (onPanel || facet.face) && strength > 0.02;
     return {
-      d: pathOf(piece.points) + (piece.bridges ?? []).map(pathOf).join(''),
-      style: outlined ? `fill:${fill};stroke:none` : `fill:${fill};stroke:${many ? (line >= PANEL_LINE ? `rgb(0 0 0 / ${PANEL_LINE})` : line <= 0 ? 'none' : `rgb(0 0 0 / ${n4(line)})`) : HALO.stroke}`,
-      cast: cast ? { outline: outlineOf(piece), wide: cast.wide.map(pathOf).join(''), opacity: CAST_OPACITY * cast.lit * clamp(p.paper.amount * 3, 0, 1) } : null,
-      ridges: ridges.map(([a, b, weight]) => stripOf(a, b, weight * RIDGE.width * clamp(width - 0.8, 0, 1))).join(''),
+      d: cuts ? outlineOf(piece) + over : pathOf(piece.points) + (piece.bridges ?? []).map(pathOf).join(''),
+      style: `fill:${fill};stroke:${many ? 'none' : HALO.stroke}`,
+      cast: cast ? { outline: outlineOf(piece) + over, wide: cast.wide.map(pathOf).join(''), opacity: CAST_OPACITY * cast.lit * clamp(p.paper.amount * 3, 0, 1) } : null,
+      ridges: ridges.map(([a, b, weight]) => stripOf(a, b, weight * RIDGE.width * fine * clamp(width - 0.8, 0, 1))).join(''),
       cuts: {
-        d: closed ? cutsOf(piece.points, closed, Number(CREASE_WIDTH)) : '',
-        style: `fill:none;stroke:${fill}${outlined || crisp <= 0 ? '' : `;stroke-opacity:${n4(1 - crisp)}`}`,
+        d: outlined ? cutsOf(piece.points, seams.map((s) => s > CREASE_NONE), cutWidth) : '',
+        width: cutWidth,
+        style: `fill:none;stroke:${fill}`,
       },
       forming: { d: outlined ? formingOf(piece.points, seams, edgeWidth) : '', style: `fill:${seam};stroke:none${on}` },
-      seams: { d: outlined ? seamsOf(piece.points, seams.map((s) => s >= CREASE_FULL)) : '', width: edgeWidth, style: `fill:none;stroke:${seam}${on}` },
-      print: printed ? { opacity: strength, clip: facet.d, m: piece.m } : null,
+      seams: outlined
+        ? { d: seamsOf(piece.points, seams.map((s) => s >= CREASE_FULL)), width: edgeWidth, style: `fill:none;stroke:${seam}${on}` }
+        : { d: bent && line > 0 ? seamsOf(piece.points, bent.map((b) => !b)) : '', width: HALO.width * fine, style: `fill:none;stroke:rgb(0 0 0 / ${n4(line)});stroke-linecap:butt` },
+      print: printed ? { opacity: strength, clip: outlineOf({ points: facet.poly }) + lapsOf(facet.poly, facet.poly.map((_, e) => (cuts?.[piece.facet]![e] ? LAP * 2 : 0))), m: piece.m } : null,
     };
   });
 
@@ -473,11 +521,27 @@ function drawPaper(p: Pose, size: number): PaperDrawing {
       silhouette,
       slots,
       rim: rim ? { d: rim, opacity: 1 - crisp } : null,
-      ground: ground >= 0.005 ? { d: pieces.map((q) => outlineOf(q, 0.45, 0.8)).join(''), opacity: ground } : null,
+      ground: ground >= 0.005 ? { d: pieces.map((q) => outlineOf(q)).join(''), opacity: ground, t: [] } : null,
     },
   };
   if (rigid) memo.drawing = drawing;
   return drawing;
+}
+
+/**
+ * Where the light throws the model's shadow: down and to the right on the page, however the model is turned. Higher
+ * off the page it falls further away and thins out, which is what makes a flying crane fly.
+ */
+function castOn(ground: Paper['ground'], p: Pose): Paper['ground'] {
+  if (!ground) return null;
+  const height = clamp(-p.y, 0, 8) + (poseDef(p.paper.name).flies ? p.paper.amount * 1.2 : 0);
+  const [dx, dy] = [0.45 + height * 0.22, 0.8 + height * 0.75];
+  const r = (-p.rot * Math.PI) / 180;
+  return {
+    d: ground.d,
+    opacity: ground.opacity / (1 + height * 0.16),
+    t: [['translate', dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)]],
+  };
 }
 
 /** The map that prints the face on a panel, as an attribute. */
@@ -527,7 +591,6 @@ export function scene(p: Pose, size = 88): Scene {
   // Below MAGNIFIER_MIN pixels the lens is a smudge over the mouth: the face does the checking on its own.
   const lens = size < MAGNIFIER_MIN ? 0 : clamp(p.magnifier, 0, 1);
   const squash = clamp(1 - 0.9 * p.blink, 0.08, 1.3);
-  const put = facePlace(p.paper.name, p.paper.amount);
   // 3D lean simulated with shear and scale: yaw tilts left/right, pitch tilts forward/back, z pops/recedes.
   const zScale = 1 + p.z * 0.015;
   const paper = drawPaper(p, size);
@@ -540,15 +603,17 @@ export function scene(p: Pose, size = 88): Scene {
   const glints = {} as Scene['glint'];
   for (const side of [-1, 1] as const) {
     const k = side < 0 ? 'L' : 'R';
+    // The eye behind the lens looks bigger.
     const e = eyeOf(p, side);
+    if (side === MAGNIFIER.eye) [e.w, e.h] = [e.w * (1 + 0.28 * lens), e.h * (1 + 0.22 * lens)];
     const g = glint(e, side, p.gx, p.gy, squash);
     eye[k] = { t: at(e.x, e.y), d: eyePath(e, side, squash) };
     glints[k] = { t: at(e.x + g.x, e.y + g.y), r: g.r, opacity: g.opacity };
   }
 
-  const ideas = p.ideas > 0 ? THOUGHT_DOODLES.positions.map((pos, i): Transform => {
+  const ideas = p.ideas > 0 ? THOUGHT_DOODLES.doodles.map((pos, i): Transform => {
     const phase = p.time * (1 + i * 0.09) + i * 2.4;
-    const appear = clamp((p.ideas - i * 0.075) / 0.45, 0, 1);
+    const appear = ease(EASE.pop, clamp((p.ideas - i * 0.15) / 0.5, 0, 1));
     return [['translate', pos.x + Math.cos(phase) * 0.25, pos.y + Math.sin(phase) * 0.2], ['scale', pos.scale * appear], ['rotate', pos.rot + Math.sin(phase) * 7]];
   }) : [];
 
@@ -597,16 +662,19 @@ export function scene(p: Pose, size = 88): Scene {
     rig,
     // The face's frame is the sheet's: slid, scaled and turned to where this fold prints it, then drifting with the gaze.
     look: {
-      t: [['translate', put.x, put.y], ['rotate', put.r], ['scale', put.s], BACK_MID, ['translate', p.gx * 0.3, p.gy * 0.25]],
+      t: [['translate', p.gx * 0.3, p.gy * 0.25]],
       opacity: clamp(p.face, 0, 1),
     },
     eyes: at(p.gx * 0.55, p.gy * 0.45),
     mouth: { t: at(p.mx, p.my), d: mouthPath(p.mw, p.mb, p.mwave, p.mt, clamp(p.mo, 0, 1)) },
     eye,
     glint: glints,
-    // The lens drifts with the gaze, but no further than the eyes can look, so its handle stays on the note.
-    magnifier: { opacity: lens, t: lens > 0 ? at(clamp(p.gx, -1, 1) * 0.65, clamp(p.gy, -1, 1) * 0.35) : null },
-    ideas: { opacity: clamp(p.ideas, 0, 1), doodles: ideas },
+    // The lens is held over one eye and goes where it looks. Picked up, it rises to the eye from the folded corner.
+    magnifier: {
+      opacity: clamp(lens * 2.5, 0, 1),
+      t: lens > 0 ? at(clamp(p.gx, -1, 1) * 0.8 + (1 - lens) * 2.2, clamp(p.gy, -1, 1) * 0.65 + (1 - lens) * 3.4) : null,
+    },
+    ideas: { opacity: size < MAGNIFIER_MIN ? 0 : clamp(p.ideas, 0, 1), doodles: ideas },
     sheets,
     zz,
     dots,
@@ -614,7 +682,7 @@ export function scene(p: Pose, size = 88): Scene {
     marks: [['translate', v.x * w, v.y * w], ['rotate', v.rz * w, 12, 12], MID, ['scale', lerp(1, v.s, w)], BACK_MID],
     ink: { d: markPath(p.mark), offset: 1 - p.pen, opacity: p.ink * 0.7 },
     pencil: { t: [['translate', tx - away * 0.6, ty + away * 0.8], ['rotate', -140 + wobble]], opacity: clamp(p.pena * 1.5, 0, 1) },
-    paper: paper.paper,
+    paper: { ...paper.paper, ground: castOn(paper.paper.ground, p) },
   };
 }
 
@@ -653,7 +721,7 @@ export function toAttrs(s: Scene): Frame {
   if (silhouette) {
     f['silhouette:d'] = silhouette.d;
     f['silhouette:opacity'] = n4(silhouette.opacity);
-    f['silhouette:stroke-width'] = String(silhouette.width);
+    f['silhouette:stroke-width'] = n4(silhouette.width);
   }
   for (const [i, slot] of slots.entries()) {
     f[`s${i}:display`] = 'inline';
@@ -668,11 +736,11 @@ export function toAttrs(s: Scene): Frame {
     f[`p${i}:style`] = slot.style;
     f[`q${i}:d`] = slot.cuts.d;
     f[`q${i}:style`] = slot.cuts.style;
-    f[`q${i}:stroke-width`] = CREASE_WIDTH;
+    f[`q${i}:stroke-width`] = n4(slot.cuts.width);
     f[`w${i}:d`] = slot.forming.d;
     f[`w${i}:style`] = slot.forming.style;
     f[`e${i}:d`] = slot.seams.d;
-    f[`e${i}:stroke-width`] = String(slot.seams.width);
+    f[`e${i}:stroke-width`] = n4(slot.seams.width);
     f[`e${i}:style`] = slot.seams.style;
     f[`f${i}:display`] = slot.print ? 'inline' : 'none';
     if (slot.print) {
@@ -689,6 +757,7 @@ export function toAttrs(s: Scene): Frame {
   f['ground:display'] = ground ? 'inline' : 'none';
   if (ground) {
     f['ground:d'] = ground.d;
+    f['ground:transform'] = t2(ground.t);
     f['ground:opacity'] = n4(ground.opacity);
   }
   for (const [i, sh] of s.sheets.entries()) {

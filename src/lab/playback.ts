@@ -1,5 +1,26 @@
 /* How the lab plays a model: each group of folds takes PER_FOLD seconds (longer for a many-hinge step), then rests. */
 
+import type { PoseDef } from '../ui/buddy/origami';
+
+/** The creases of a straight-crease model that fold together, as indices, one row per fold. */
+export function creaseGroups(def: PoseDef): number[][] {
+  const groups: number[][] = [];
+  for (const [i, c] of def.creases.entries()) {
+    if (c.with && groups.length) groups[groups.length - 1]!.push(i);
+    else groups.push([i]);
+  }
+  return groups;
+}
+
+/** What each fold of a model does, in order; a fold nobody described is named by its angle. */
+export function foldNotes(def: PoseDef): string[] {
+  if (def.sculpt) return def.sculpt.steps.map((s) => s.note ?? 'Fold');
+  return creaseGroups(def).map((g) => {
+    const first = def.creases[g[0]!]!;
+    return first.note ?? `${first.angle > 0 ? 'Valley' : 'Mountain'} fold, ${Math.abs(first.angle)}°`;
+  });
+}
+
 /** Seconds a model takes to play, per group of folds. */
 export const PER_FOLD = 0.85;
 /** And the rest between one fold and the next, so each reads as its own move. */

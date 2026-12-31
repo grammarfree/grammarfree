@@ -19,7 +19,7 @@ export const totalOf = (counts: KindCounts) => CATEGORIES.reduce((n, c) => n + c
 export const DONE_FOR = CELEBRATION_FOR * 1000;
 
 /**
- * The buddy's face. Done (a paper plane) just after a rewrite lands; asleep when
+ * The buddy's face. Done (a paper crane) just after a rewrite lands; asleep when
  * nothing can check this field right now; checking while a check runs; upset when
  * the last AI check failed; surprised by mistakes; curious about other ideas;
  * else clear.

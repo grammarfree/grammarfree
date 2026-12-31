@@ -29,8 +29,7 @@ export const POSE_LABEL: Record<PoseName, string> = {
   dogear: 'Dog-ear',
   grip: 'Grip',
   peek: 'Corner peek',
-  half: 'Half fold',
-  hat: 'Hat',
+  tucked: 'Tucked in',
   plane: 'Paper plane',
   fan: 'Fan',
   droop: 'Droop',
@@ -38,7 +37,14 @@ export const POSE_LABEL: Record<PoseName, string> = {
   boat: 'Boat',
   helmet: 'Samurai helmet',
   butterfly: 'Butterfly',
-  lotus: 'Lotus',
+  fuji: 'Mount Fuji',
+  cup: 'Cup',
+  cicada: 'Cicada',
+  cat: 'Cat',
+  pinwheel: 'Pinwheel',
+  masu: 'Masu box',
+  swan: 'Swan',
+  orizuru: 'Crane, step by step',
 };
 
 export const POSE_NOTE: Record<PoseName, string> = {
@@ -46,16 +52,22 @@ export const POSE_NOTE: Record<PoseName, string> = {
   dogear: 'Lab only: a folded corner',
   grip: 'Checking: corner holds the magnifier',
   peek: 'Lab only: a corner lifts to look',
-  half: 'Paused',
-  hat: 'Lab only: a sculpture has no face',
-  plane: `Done: a rewrite just landed, for ${CELEBRATION_FOR}s`,
+  tucked: 'Paused: the note pulled up like a blanket',
+  plane: 'Lab only: a dart, ready to throw',
   fan: 'All clear after fixes',
   droop: 'Error',
-  crane: 'Lab only: folded bird',
-  boat: 'Lab only: a sculpture has no face',
-  helmet: 'Lab only: a sculpture has no face',
-  butterfly: 'Lab only: a sculpture has no face',
-  lotus: 'Lab only: a sculpture has no face',
+  crane: `Done: a rewrite just landed, for ${CELEBRATION_FOR}s`,
+  boat: 'Lab only: a small sailing boat',
+  helmet: 'Lab only: a kabuto with its horns out',
+  butterfly: 'Lab only: wings spread from a folded body',
+  fuji: 'Lab only: the snow is the back of the paper',
+  cup: 'Lab only: a cup that holds water',
+  cicada: 'Lab only: its wings folded back',
+  cat: 'Lab only: a cat with its muzzle in the other colour',
+  pinwheel: 'Lab only: four sails from a windmill base',
+  masu: 'Lab only: a measuring box with its walls stood up',
+  swan: 'Lab only: a swan with its neck reversed',
+  orizuru: 'Lab only: the orizuru, every fold from the square',
 };
 
 export const POSES: Option<PoseName | 'auto'>[] = [
@@ -91,7 +103,7 @@ export interface LabStart {
   edit: boolean;
 }
 
-/** The lab's starting state from a query string such as `?mood=ideas&pose=hat&paper=sky&motion=still`. */
+/** The lab's starting state from a query string such as `?mood=ideas&pose=boat&paper=sky&motion=still`. */
 export function readParams(search: string): LabStart {
   const q = new URLSearchParams(search);
   const paper = q.get('paper')?.toLowerCase() ?? null;

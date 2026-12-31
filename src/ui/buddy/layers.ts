@@ -7,7 +7,9 @@
   properly: for every pair of panels that overlap on screen, one is entirely on the
   eye's side of the other's plane (so it draws after it); those facts make a graph,
   drawn in topological order. Panels that give no usable fact (they cross, or lie in
-  one plane) fall back to depth, and a cycle is broken at its deepest panel.
+  one plane) fall back to depth. Stacked layers a hair apart can still end in a ring
+  beside a crease: it is broken where the panels overlap least, so a sliver at the
+  hinge gives way and never a whole wing.
 
   Panels that only touch along an edge are ordered too, so the lines of the one behind
   do not show over the one in front, but only as a preference. Two panels hinged at a
@@ -16,7 +18,7 @@
   the ring buried a panel under the one it lies on for a few frames.
 */
 
-import { doubleArea, EYE, type V3 } from './mat';
+import { facesYou, doubleArea, EYE, type V3 } from './mat';
 
 type V2 = readonly [number, number];
 
@@ -29,6 +31,8 @@ export interface Sheetlet {
   screen: readonly V2[];
   /** Centre in 3D. */
   c: V3;
+  /** How strongly each edge shows as a line, 0 to 1, where that is known. */
+  seams?: readonly number[];
 }
 
 const EPS = 5e-3;
@@ -36,7 +40,9 @@ const EPS = 5e-3;
 /** How far past a panel's edge its lines reach: neighbours closer than this paint over each other's edges. */
 const REACH_OF_LINES = 0.08;
 
-function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02) {
+/** How far two panels reach over each other on screen (with `apart` < 0, how far they are within that reach): 0 when they do not. */
+export function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02): number {
+  let least = Infinity;
   // Separating axis on convex polygons; touching edges do not count as overlap (`apart` > 0), or panels that only
   // come within reach of each other do (`apart` < 0).
   for (const poly of [a, b]) {
@@ -45,7 +51,9 @@ function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02) {
       const q = poly[(i + 1) % poly.length]!;
       const ax = -(q[1] - p[1]);
       const ay = q[0] - p[0];
-      const len = Math.hypot(ax, ay) || 1;
+      const len = Math.hypot(ax, ay);
+      // Two corners in one place (a fan's pinched foot) have no edge between them to separate anything.
+      if (len < 1e-9) continue;
       let [lo1, hi1, lo2, hi2] = [Infinity, -Infinity, Infinity, -Infinity];
       for (const v of a) {
         const d = (v[0] * ax + v[1] * ay) / len;
@@ -57,14 +65,22 @@ function overlap(a: readonly V2[], b: readonly V2[], apart = 0.02) {
         lo2 = Math.min(lo2, d);
         hi2 = Math.max(hi2, d);
       }
-      if (hi1 <= lo2 + apart || hi2 <= lo1 + apart) return false;
+      const reach = Math.min(hi1 - lo2, hi2 - lo1);
+      if (reach <= apart) return 0;
+      least = Math.min(least, reach);
     }
   }
-  return true;
+  return least - Math.min(apart, 0);
 }
 
-/** +1 when `a` lies on the eye's side of `b`'s plane, -1 on the far side, 0 when it straddles or lies in it. */
-function side(a: Sheetlet, b: Sheetlet): number {
+/** A panel lies on one side of a plane when it reaches this many times further out there than on the other side. */
+const MOSTLY = 6;
+
+/**
+ * +1 when `a` lies on the eye's side of `b`'s plane, -1 on the far side, 0 when it straddles or lies in it. With
+ * `mostly`, a panel that only dips through the plane by a hair (a flap at its own crease) goes by where the rest is.
+ */
+function side(a: Sheetlet, b: Sheetlet, mostly = false): number {
   const o = b.pts[0]!;
   const eye = (EYE - o[2]) * b.n[2] + (12 - o[0]) * b.n[0] + (12 - o[1]) * b.n[1];
   const toward = eye >= 0 ? 1 : -1;
@@ -72,21 +88,39 @@ function side(a: Sheetlet, b: Sheetlet): number {
   let far = 0;
   for (const p of a.pts) {
     const d = ((p[0] - o[0]) * b.n[0] + (p[1] - o[1]) * b.n[1] + (p[2] - o[2]) * b.n[2]) * toward;
-    if (d > EPS) near++;
-    else if (d < -EPS) far++;
+    if (d > EPS) near = Math.max(near, d);
+    else if (d < -EPS) far = Math.max(far, -d);
   }
-  if (near && !far) return 1;
-  if (far && !near) return -1;
+  const least = mostly ? MOSTLY : Infinity;
+  if (near && (!far || near > far * least)) return 1;
+  if (far && (!near || far > near * least)) return -1;
   return 0;
+}
+
+/** How strongly the edge of `a` that runs along its neighbour `b` shows as a line. */
+function lineAgainst(a: Sheetlet, b: Sheetlet): number {
+  const wind = doubleArea(a.screen) < 0 ? -1 : 1;
+  let line = 0;
+  for (const [e, p] of a.screen.entries()) {
+    const seam = a.seams?.[e] ?? 0;
+    const q = a.screen[(e + 1) % a.screen.length]!;
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (seam <= line || len < 1e-9) continue;
+    const apart = Math.min(...b.screen.map((v) => (((v[0] - p[0]) * (q[1] - p[1]) - (v[1] - p[1]) * (q[0] - p[0])) / len) * wind));
+    if (Math.abs(apart) < REACH_OF_LINES) line = seam;
+  }
+  return line;
 }
 
 /** The order to draw `items` in, back to front, as indices. */
 export function paintOrder(items: readonly Sheetlet[]): number[] {
   const n = items.length;
-  const after: [to: number, firm: boolean][][] = Array.from({ length: n }, () => []);
+  const after: [to: number, reach: number][][] = Array.from({ length: n }, () => []);
   // How many panels must still be drawn before each one: `firm` where they overlap, `loose` where they only touch.
   const firm = new Array<number>(n).fill(0);
   const loose = new Array<number>(n).fill(0);
+  // How much of each panel those firm ones cover, in all.
+  const under = new Array<number>(n).fill(0);
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       const A = items[i]!;
@@ -98,16 +132,23 @@ export function paintOrder(items: readonly Sheetlet[]): number[] {
       const edge = (from: number, to: number) => {
         after[from]!.push([to, over]);
         (over ? firm : loose)[to]!++;
+        under[to]! += over;
       };
       // Is A in front of B's plane, or B in front of A's?
       let s = side(A, B);
       if (s === 0) s = -side(B, A);
+      if (s === 0) s = side(A, B, true) || -side(B, A, true);
       if (s > 0) edge(j, i);
       else if (s < 0) edge(i, j);
-      else if (!over) continue;
+      // Side by side in one layer. A folded edge lying against flat paper goes on top, or half its line is painted over
+      // for as long as the rest of the pile happens to put it first, and comes back at once when that changes.
+      else if (!over) {
+        const more = lineAgainst(A, B) - lineAgainst(B, A);
+        if (Math.abs(more) > 0.5) more > 0 ? edge(j, i) : edge(i, j);
+      }
       // No plane separates them (they lie together or cross): the one whose face looks at the eye goes on top, so a
       // reverse side never covers a front side it only touches; two facing the same way go by depth.
-      else if (A.n[2] >= 0 !== B.n[2] >= 0) A.n[2] >= 0 ? edge(j, i) : edge(i, j);
+      else if (facesYou(A.n, A.c) !== facesYou(B.n, B.c)) facesYou(A.n, A.c) ? edge(j, i) : edge(i, j);
       else if (Math.abs(A.c[2] - B.c[2]) > 1e-6) A.c[2] > B.c[2] ? edge(j, i) : edge(i, j);
     }
   }
@@ -123,11 +164,16 @@ export function paintOrder(items: readonly Sheetlet[]): number[] {
     let pick = deepest((i) => firm[i] === 0 && loose[i] === 0);
     // Only panels that touch disagree: the overlaps decide.
     if (pick < 0) pick = deepest((i) => firm[i] === 0);
-    // A cycle: break it at the deepest panel left.
-    if (pick < 0) pick = deepest(() => true);
+    // A ring of overlaps: the panel the others cover least goes first.
+    if (pick < 0) {
+      for (let i = 0; i < n; i++) if (!done[i] && (pick < 0 || under[i]! < under[pick]! - 1e-6)) pick = i;
+    }
     done[pick] = true;
     out.push(pick);
-    for (const [t, isFirm] of after[pick]!) (isFirm ? firm : loose)[t]!--;
+    for (const [t, reach] of after[pick]!) {
+      (reach ? firm : loose)[t]!--;
+      under[t]! -= reach;
+    }
   }
   return out;
 }
@@ -145,6 +191,8 @@ const CONTACT = 0.08;
 const CONTACT_AT = 0.03;
 /** The furthest a shadow is thrown, in the buddy's units, however low the light falls on its panel. */
 const REACH = 2.2;
+/** How far the blur carries a shadow past its own edge. */
+const BLEED = 0.9;
 
 /** The shadows that fall on one panel. */
 export interface Shade {
@@ -169,10 +217,28 @@ const boxOf = (pts: readonly V2[]) => {
   return [x0, y0, x1, y1] as const;
 };
 /** The panel's side that faces the eye, as a unit normal. */
-const visible = (b: Sheetlet): V3 => {
-  const eye = (EYE - b.c[2]) * b.n[2] + (12 - b.c[0]) * b.n[0] + (12 - b.c[1]) * b.n[1];
-  return eye >= 0 ? b.n : [-b.n[0], -b.n[1], -b.n[2]];
-};
+const visible = (b: Sheetlet): V3 => (facesYou(b.n, b.c) ? b.n : [-b.n[0], -b.n[1], -b.n[2]]);
+
+/**
+ * A shadow as it lands on a panel. Shadows are blurred, so one that only touches the panel's edge (two panels side by
+ * side, a degree out of flat) would bleed a dark band onto it that is there one frame and not the last. Such a
+ * shadow is held off the edge by as much as the blur carries, and comes in as far as it truly reaches onto the panel.
+ */
+function landing(shadow: V2[], poly: readonly V2[]): V2[] {
+  const wind = doubleArea(poly) < 0 ? -1 : 1;
+  // The edge that comes nearest to parting the two, and how far the shadow reaches in over it.
+  let [reach, ox, oy] = [Infinity, 0, 0];
+  for (const [k, p] of poly.entries()) {
+    const q = poly[(k + 1) % poly.length]!;
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 1e-6) continue;
+    const [nx, ny] = [((q[1] - p[1]) / len) * wind, (-(q[0] - p[0]) / len) * wind];
+    const inside = -Math.min(...shadow.map(([x, y]) => (x - p[0]) * nx + (y - p[1]) * ny));
+    if (inside < reach) [reach, ox, oy] = [inside, nx, ny];
+  }
+  const off = BLEED * (1 - ramp(reach, 0, BLEED));
+  return off < 1e-3 || reach === Infinity ? shadow : shadow.map(([x, y]) => [x + ox * off, y + oy * off]);
+}
 
 /**
  * The shadows on every panel: each other panel's corners that stand clear of this one's visible side, thrown along
@@ -227,7 +293,7 @@ export function shadesOf(items: readonly Sheetlet[], order: readonly number[] = 
         });
         return doubleArea(out) < 0 ? out.reverse() : out;
       };
-      out.wide.push(thrown());
+      out.wide.push(landing(thrown(), B.screen));
     }
     return out;
   });

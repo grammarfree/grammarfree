@@ -10,6 +10,7 @@ import { useRef } from 'preact/hooks';
 import { Button, Segmented } from '../../ui/components';
 import { buildDef, render, SHEET, type Crease, type PoseDef, type V2 } from '../../ui/buddy/origami';
 import { moveItem, NEW_CREASE, roundTo, snap } from './draft';
+import { Icon } from '../icons';
 import { Check, dragger, Num, Row, Slider } from './fields';
 
 const VIEW = [-0.08, -0.08, 1.16] as const;
@@ -27,10 +28,10 @@ export function lyingBefore(def: PoseDef, k: number): V2[][] {
   }
 }
 
-/** Each crease as a segment on the unfolded sheet, for the map. */
+/** Each crease as a segment on the unfolded sheet, for the map. The soft lines a roll adds beside its crease are left out. */
 function unfolded(def: PoseDef): ([V2, V2] | null)[] {
   try {
-    return buildDef(def).steps.map((s) => [[toUnit(s.a[0]), toUnit(s.a[1])], [toUnit(s.b[0]), toUnit(s.b[1])]] as [V2, V2]);
+    return buildDef(def).steps.filter((s) => !s.soft).map((s) => [[toUnit(s.a[0]), toUnit(s.a[1])], [toUnit(s.b[0]), toUnit(s.b[1])]] as [V2, V2]);
   } catch {
     return def.creases.map(() => null);
   }
@@ -137,10 +138,10 @@ export function CreaseEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
                 <span class="ed-angle">{x.angle}°</span>
               </button>
               <span class="ed-item-tools">
-                <Button size="sm" icon aria-label={`Move crease ${i + 1} up`} disabled={i === 0} onClick={() => put(i, moveItem(creases, i, i - 1), i - 1)}>↑</Button>
-                <Button size="sm" icon aria-label={`Move crease ${i + 1} down`} disabled={i === creases.length - 1} onClick={() => put(i, moveItem(creases, i, i + 1), i + 1)}>↓</Button>
-                <Button size="sm" icon aria-label={`Duplicate crease ${i + 1}`} onClick={() => put(i + 1, [...creases.slice(0, i + 1), { ...x, with: false }, ...creases.slice(i + 1)])}>⧉</Button>
-                <Button size="sm" icon aria-label={`Delete crease ${i + 1}`} onClick={() => put(Math.max(0, i - 1), creases.filter((_, j) => j !== i), Math.max(0, i - 1))}>×</Button>
+                <Button size="sm" icon aria-label={`Move crease ${i + 1} up`} disabled={i === 0} onClick={() => put(i, moveItem(creases, i, i - 1), i - 1)}><Icon name="chevron-up" /></Button>
+                <Button size="sm" icon aria-label={`Move crease ${i + 1} down`} disabled={i === creases.length - 1} onClick={() => put(i, moveItem(creases, i, i + 1), i + 1)}><Icon name="chevron-down" /></Button>
+                <Button size="sm" icon aria-label={`Duplicate crease ${i + 1}`} onClick={() => put(i + 1, [...creases.slice(0, i + 1), { ...x, with: false }, ...creases.slice(i + 1)])}><Icon name="copy" /></Button>
+                <Button size="sm" icon aria-label={`Delete crease ${i + 1}`} onClick={() => put(Math.max(0, i - 1), creases.filter((_, j) => j !== i), Math.max(0, i - 1))}><Icon name="trash" /></Button>
               </span>
             </li>
           ))}
@@ -157,14 +158,25 @@ export function CreaseEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
                 <Button size="sm" onClick={() => edit({ angle: 0 })}>Open</Button>
               </div>
             </Row>
+            <Row label="Paper">
+              <Check label="Bends as it folds" checked={c.roll !== undefined} disabled={c.only !== undefined || !!c.within} onChange={(v) => edit({ roll: v ? 0.4 : undefined })} />
+              {c.roll !== undefined && <Slider label="Curl left once folded" value={c.roll} min={0} max={0.8} step={0.05} onChange={(roll) => edit({ roll }, false)} />}
+            </Row>
             <Row label="Folds">
               <Check label="With the crease before it" checked={!!c.with} disabled={k === 0} onChange={(v) => edit({ with: v || undefined })} />
-              <Segmented
-                label="Only"
-                value={c.only ?? 'both'}
-                options={[{ value: 'both', label: 'Both halves' }, { value: 'left', label: 'Left only' }, { value: 'right', label: 'Right only' }]}
-                onChange={(v) => edit({ only: v === 'both' ? undefined : v })}
-              />
+              {typeof c.only === 'object' ? (
+                <>
+                  <span class="lab-sub">Only the layers in a region of {c.only.length} points, kept as written.</span>
+                  <Button size="sm" onClick={() => edit({ only: undefined })}>Fold every layer</Button>
+                </>
+              ) : (
+                <Segmented
+                  label="Only"
+                  value={c.only ?? 'both'}
+                  options={[{ value: 'both', label: 'Both halves' }, { value: 'left', label: 'Left only' }, { value: 'right', label: 'Right only' }]}
+                  onChange={(v) => edit({ only: v === 'both' ? undefined : v })}
+                />
+              )}
             </Row>
             <Row label="Points">
               {(['from', 'to', 'toward'] as const).map((f) => (

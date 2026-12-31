@@ -3,6 +3,7 @@
   the arrow keys. Enter or a click runs an item; Escape closes the menu and returns to where you were.
 */
 
+import { Icon } from '../icons';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatHint, nextEnabled, type Menu } from './menus';
 
@@ -140,7 +141,7 @@ export function MenuBar({ menus }: { menus: Menu[] }) {
                       it.run();
                     }}
                   >
-                    <span class="mb-check" aria-hidden="true">{it.checked ? '✓' : ''}</span>
+                    <span class="mb-check" aria-hidden="true">{it.checked && <Icon name="check" size={12} />}</span>
                     <span class="mb-text">{it.label}</span>
                     {it.hint && <span class="mb-hint">{formatHint(it.hint, MAC)}</span>}
                   </button>

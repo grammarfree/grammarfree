@@ -6,6 +6,7 @@
   3D. "Pick" lets you click vertices on the sheet to fill a list.
 */
 
+import { Icon } from '../icons';
 import { useRef, useState } from 'preact/hooks';
 import { Button } from '../../ui/components';
 import type { PoseDef, V2 } from '../../ui/buddy/origami';
@@ -137,9 +138,9 @@ export function SculptEditor({ def, set, sel, setSel }: { def: PoseDef; set: (d:
                 <span class="ed-angle">{s.ops.length} {s.ops.length === 1 ? 'op' : 'ops'}</span>
               </button>
               <span class="ed-item-tools">
-                <Button size="sm" icon aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => putStep(moveItem(sc.steps, i, i - 1), i - 1)}>↑</Button>
-                <Button size="sm" icon aria-label={`Move step ${i + 1} down`} disabled={i === sc.steps.length - 1} onClick={() => putStep(moveItem(sc.steps, i, i + 1), i + 1)}>↓</Button>
-                <Button size="sm" icon aria-label={`Delete step ${i + 1}`} onClick={() => putStep(sc.steps.filter((_, j) => j !== i), Math.min(i, sc.steps.length - 2))}>×</Button>
+                <Button size="sm" icon aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => putStep(moveItem(sc.steps, i, i - 1), i - 1)}><Icon name="chevron-up" /></Button>
+                <Button size="sm" icon aria-label={`Move step ${i + 1} down`} disabled={i === sc.steps.length - 1} onClick={() => putStep(moveItem(sc.steps, i, i + 1), i + 1)}><Icon name="chevron-down" /></Button>
+                <Button size="sm" icon aria-label={`Delete step ${i + 1}`} onClick={() => putStep(sc.steps.filter((_, j) => j !== i), Math.min(i, sc.steps.length - 2))}><Icon name="trash" /></Button>
               </span>
             </li>
           ))}
