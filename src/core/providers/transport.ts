@@ -22,6 +22,42 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
   });
 }
 
+/** Holds `closable`'s rule. Session rules live in memory, and Chrome drops them when it restarts. */
+const CLOSABLE_RULE = 1;
+let closing = 0;
+
+const setClosableRule = async (on: boolean) => {
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [CLOSABLE_RULE],
+    addRules: on ? [{
+      id: CLOSABLE_RULE,
+      action: { type: 'modifyHeaders', requestHeaders: [{ header: 'x-grammarfree', operation: 'remove' }] },
+      condition: { initiatorDomains: [chrome.runtime.id], resourceTypes: ['xmlhttprequest'] },
+    }] : [],
+  });
+};
+
+/**
+ * Runs `work` so that aborting a request it starts also closes the connection.
+ * From Chromium 161, a request an extension aborts before the response headers
+ * arrive stays open, and the provider keeps working (issue #36). While any
+ * extension has a header rule, Chromium gives each new request one more internal
+ * link to the extension, and losing that one does close it. This rule is only there for that: it removes a
+ * header nobody sends, from grammarfree's own requests. It goes away after the
+ * last request, because it adds a little work to every request in the browser.
+ * See docs/decisions/0007-close-cancelled-requests.md.
+ */
+export async function closable<T>(work: () => Promise<T>): Promise<T> {
+  closing++;
+  try {
+    // Without the rule a cancelled request may stay open, but it still works.
+    await setClosableRule(true).catch(() => {});
+    return await work();
+  } finally {
+    if (!--closing) void setClosableRule(false).catch(() => {});
+  }
+}
+
 export async function requestJson(url: string, init: RequestInit = {}): Promise<any> {
   const timeout = AbortSignal.timeout(DEADLINE_MS);
   const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;

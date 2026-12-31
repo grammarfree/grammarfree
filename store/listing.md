@@ -103,6 +103,12 @@ Adds one item, "Check with grammarfree", to the right-click menu in editable tex
 When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes the extension at that time so the toolbar button shows it is on again. No data is involved.
 ```
 
+`declarativeNetRequestWithHostAccess`
+
+```text
+Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. While an AI request is running, the extension holds one temporary rule, limited to its own requests, that removes a header it never sends. The rule blocks, redirects and changes nothing, and does not apply to web pages.
+```
+
 Host permissions `http://localhost/*`, `http://127.0.0.1/*`, `https://auth.openai.com/*` and `https://api.openai.com/*`
 
 ```text

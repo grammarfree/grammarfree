@@ -184,6 +184,37 @@ describe('reply schema and settings a server may refuse', () => {
   });
 });
 
+describe('closing cancelled requests (issue #36)', () => {
+  const ask = () => createProvider({ kind: 'ollama', baseUrl: 'http://localhost:1', model: 'm' }).complete('s', 'u');
+  const answer = () => new Response(JSON.stringify({ message: { content: 'hi' } }));
+
+  it('holds a header rule for its own requests from before the first is sent until the last is over', async () => {
+    let on = false;
+    const updateSessionRules = vi.fn(async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; });
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules } });
+    const replies: ((r: Response) => void)[] = [];
+    vi.stubGlobal('fetch', vi.fn(() => {
+      expect(on).toBe(true);
+      return new Promise<Response>((ok) => replies.push(ok));
+    }));
+    const [first, second] = [ask(), ask()];
+    await vi.waitFor(() => expect(replies).toHaveLength(2));
+    expect(updateSessionRules.mock.calls[0]![0].addRules).toMatchObject([{ action: { type: 'modifyHeaders' }, condition: { initiatorDomains: ['own-id'] } }]);
+    replies[0]!(answer());
+    await first;
+    expect(on).toBe(true);
+    replies[1]!(answer());
+    await second;
+    expect(on).toBe(false);
+  });
+
+  it('still asks when Chrome refuses the rule', async () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async () => { throw new Error('no'); } } });
+    vi.stubGlobal('fetch', vi.fn(async () => answer()));
+    expect(await ask()).toBe('hi');
+  });
+});
+
 describe('deadline', () => {
   /** Chrome's model hangs and never looks at its signal. */
   const hang = () => vi.stubGlobal('LanguageModel', { availability: () => new Promise(() => {}), create: () => new Promise(() => {}) });
