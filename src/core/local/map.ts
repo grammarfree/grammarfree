@@ -108,6 +108,22 @@ export function titleForKind(kind: string): string {
   return KIND_TITLE[kind] ?? 'Fix this issue';
 }
 
+/** Rule ids that don't read well split into words. */
+const RULE_NAMES: Record<string, string> = { SpellCheck: 'Spelling', AnA: 'A or an', ToTo: 'Doubled “to”', The: 'Misspelled “the”' };
+
+/** A name for a Harper rule: "SentenceCapitalization" reads as "Sentence capitalization". */
+export function ruleName(rule: string): string {
+  if (RULE_NAMES[rule]) return RULE_NAMES[rule];
+  const words = rule.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').split(' ');
+  return words.map((w, i) => (i && /^[A-Z][a-z0-9]*$|^A$/.test(w) ? w.toLowerCase() : w)).join(' ');
+}
+
+/** Harper's description of a rule as plain text, or '' when it only says the rule groups others. */
+export function plainDescription(text: string): string {
+  if (/^A collection of linters/i.test(text)) return '';
+  return stripMarkdown(text.replace(/`([^`]+)`/g, '“$1”'));
+}
+
 export function stripMarkdown(s: string): string {
   return s
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -144,6 +160,8 @@ export interface RawLint {
   kind: string;
   message: string;
   suggestions: RawSuggestion[];
+  /** The Harper rule that raised it. */
+  rule?: string;
 }
 
 const MAX_REPLACEMENTS = 3;
@@ -175,6 +193,7 @@ export function mapLint(text: string, lint: RawLint, offsets: number[] | null): 
     category: categoryForKind(lint.kind),
     source: 'local',
     lint: lint.kind,
+    ...(lint.rule ? { rule: lint.rule } : {}),
   };
 }
 

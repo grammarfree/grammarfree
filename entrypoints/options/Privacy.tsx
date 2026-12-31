@@ -53,7 +53,7 @@ function Reports() {
 
 export function Privacy() {
   const erase = async () => {
-    if (!confirm('Erase all grammarfree data? This removes your settings, API key, styles, dictionary and reports from this browser.')) return;
+    if (!confirm('Erase all grammarfree data? This removes your settings, API key, styles, dictionary, dismissed suggestions and reports from this browser.')) return;
     await chrome.storage.local.clear();
     location.reload();
   };

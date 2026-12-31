@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, CATEGORY_LABEL, CategoryMark, Proof } from '../../ui/components';
 import {
   accept, addToDictionary, alike, canLearn, dismiss, dismissAllLike, hideKind, openInAssistant, reportFalsePositive, reveal, stepCard,
-  undoFromPill,
+  turnOffRule, undoFromPill,
 } from '../actions';
-import { isUnknownWord, labelForKind } from '../../core/local/map';
+import { isUnknownWord, labelForKind, ruleName } from '../../core/local/map';
 import { placeAtWord } from '../layout';
 import { isConfigured, send } from '../../core/storage';
 import { store } from '../store';
@@ -185,6 +185,11 @@ export function Card({ id }: { id: string }) {
       <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => hideKind(s.category))}>
         Hide {label.toLowerCase()} suggestions on this page
       </button>
+      {s.rule && (
+        <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => turnOffRule(id))}>
+          Turn off the “{ruleName(s.rule)}” rule everywhere
+        </button>
+      )}
       <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={fromMenu(() => reportFalsePositive(id))}>
         Report as wrong
       </button>

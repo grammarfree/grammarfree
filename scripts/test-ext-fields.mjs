@@ -122,3 +122,92 @@ export async function testFields({ context, worker, base, record, log }) {
   // One at a time: a page in the background does not draw.
   for (const test of [ckeditor, growingFrame, searchBox, otherLanguage]) await test();
 }
+
+// A dismissal outlives a reload, for the same text on the same site; a rule turned off stays off
+// until Settings turns it back on. Issue #29.
+export async function testRemembered({ context, worker, base, record, log }) {
+  const page = await context.newPage();
+  page.on('pageerror', (e) => record('pageerror', page.url(), e.message, e.stack));
+  page.on('console', (m) => m.type() === 'error' && record('console.error', m.location().url, m.text()));
+  await page.route('**/__fields/*', (route) => route.fulfill({ contentType: 'text/html', body: PAGES.text }));
+  const marks = page.locator('grammarfree-ui .mark');
+  const card = page.locator('grammarfree-ui .card');
+  const TEXT = 'We will recieve the parcel on Friday. Please confrim the address.';
+
+  const typed = async (text) => {
+    await page.locator('textarea').click();
+    await page.locator('textarea').fill(text);
+  };
+  const visit = async (text, origin = base) => {
+    await page.goto(`${origin}/__fields/text`);
+    await typed(text);
+  };
+  // Waits for the marks to reach `n` and stay there, so late results can't slip past.
+  const marked = async (n, what) => {
+    for (let i = 0, held = 0; i < 100; i++) {
+      held = (await marks.count()) === n ? held + 1 : 0;
+      if (held === 8) return;
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`${what}: ${await marks.count()} underlines, not ${n}`);
+  };
+  const openFirst = async () => {
+    const box = await marks.first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y - 6);
+    await card.waitFor({ timeout: 5000 });
+  };
+  const stored = () => worker.evaluate(async () => JSON.stringify((await chrome.storage.local.get('dismissals')).dismissals ?? null));
+
+  await visit(TEXT);
+  await marked(2, 'two typos');
+  await openFirst();
+  await card.locator('.dismiss').click();
+  await marked(1, 'after Dismiss');
+  await visit(TEXT);
+  await marked(1, 'the same text after a reload');
+  for (const word of ['recieve', 'parcel', '127.0.0.1']) {
+    if ((await stored()).includes(word)) throw new Error(`the remembered dismissals hold ${JSON.stringify(word)}`);
+  }
+  await typed('They recieve the post at noon.');
+  await marked(1, 'the same typo in other text');
+  await visit(TEXT, 'http://elsewhere.test');
+  await marked(2, 'the same text on another site');
+  log('a dismissal outlives a reload, for that text on that site only');
+
+  await visit('Our freinds are late.');
+  await marked(1, 'one typo');
+  await openFirst();
+  await card.locator('.dismiss').click();
+  await page.locator('grammarfree-ui .pill-undo').click();
+  await marked(1, 'after Undo');
+  await visit('Our freinds are late.');
+  await marked(1, 'an undone dismissal after a reload');
+  log('Undo forgets the dismissal');
+
+  await visit(TEXT);
+  await marked(1, 'before turning the rule off');
+  await openFirst();
+  await card.getByRole('button', { name: 'More actions' }).click();
+  await card.getByRole('menuitem', { name: 'Turn off the “Spelling” rule everywhere' }).click();
+  await marked(0, 'with the Spelling rule off');
+  await visit('Our freinds are late.');
+  await marked(0, 'with the Spelling rule off, after a reload');
+
+  const settings = await context.newPage();
+  settings.on('pageerror', (e) => record('pageerror', settings.url(), e.message, e.stack));
+  settings.on('console', (m) => m.type() === 'error' && record('console.error', m.location().url, m.text()));
+  await settings.goto(new URL('options.html#writing', worker.url()).href);
+  const back = settings.getByRole('button', { name: 'Turn the Spelling rule back on' });
+  await settings.getByRole('list', { name: 'Rules you turned off' }).getByText(/misspelled words/).waitFor({ timeout: 10000 });
+  await back.focus();
+  await back.press('Enter');
+  await back.waitFor({ state: 'detached', timeout: 5000 });
+  await settings.close();
+  await page.bringToFront();
+  await page.locator('textarea').click();
+  await marked(1, 'with the rule back on, without a reload');
+  log('a rule turned off from a card stays off until Settings turns it back on');
+
+  await worker.evaluate(() => chrome.storage.local.remove('dismissals'));
+  await page.close();
+}

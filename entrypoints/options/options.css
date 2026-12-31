@@ -92,6 +92,9 @@ h3 { font: 750 var(--gf-fs-md)/1.4 var(--gf-ui); letter-spacing: -0.01em; }
 .site-list { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-control); }
 .site-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 4px 4px 12px; overflow-wrap: anywhere; }
 .site-list li + li { border-top: 1px solid var(--gf-rule); }
+.rule-list li > div { padding: 6px 0; }
+.site-list.rule-list .desc { margin: 2px 0 0; }
+.rule-list .gf-btn { flex: none; }
 #privacy .gf-btn { margin-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
