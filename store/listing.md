@@ -6,7 +6,7 @@ Copy for each field in the developer dashboard. Paste the text inside the code b
 
 - The name and the 132-character summary come from the manifest in `wxt.config.ts`, not from the dashboard. Name: `grammarfree`. Summary, 85 characters: `Grammar, clarity and tone suggestions from the AI you choose. No account, no server.`
 - Google's guidance for test versions asks for a beta label at the end of the name and a beta notice in the description. The description below has the notice. To label the name, change `name` in `wxt.config.ts` to `grammarfree beta` before the first upload, and change it back for the public release.
-- Keep provider and product names out of the description. The store rejected 0.1.0 for keyword stuffing (Yellow Argon) over a list of AI providers. Name a provider only where the privacy text needs it, and link to https://grammarfree.co/docs/providers for the full list.
+- Keep provider and product names out of the description. The store rejected 0.1.0 for keyword stuffing (Yellow Argon) over a list of AI providers. Name a provider only where the privacy text needs it (ChatGPT sign-in and the Gemini free tier). The full list lives in the extension's settings (Connection, Supported providers), at https://grammarfree.co/docs/providers and in the README; link to the docs page instead of listing names here or in the manifest summary.
 - Visibility is not part of the listing. Set it to Private in the Distribution tab (see [docs/distribution.md](../docs/distribution.md)).
 
 ## Store listing tab
@@ -26,7 +26,7 @@ What it does
 - Lets you set audience, formality and intent for each page, choose your English dialect, keep a personal dictionary, and turn checking off per site from the toolbar popup.
 
 Your AI, your choice
-Sign in with your own ChatGPT plan and skip the API key, paste a key from an AI service you already use, or run a model on your own computer. See https://grammarfree.co/docs/providers for the supported providers. Spelling and grammar checks keep working with no AI connected.
+Works with the AI provider you choose: cloud providers with your own API key or account sign-in, or local models that run on your own computer. The supported providers are listed in the extension's settings and at https://grammarfree.co/docs/providers. Spelling and grammar checks keep working with no AI connected.
 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
@@ -106,7 +106,7 @@ When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes t
 Host permissions `http://localhost/*`, `http://127.0.0.1/*`, `https://auth.openai.com/*` and `https://api.openai.com/*`
 
 ```text
-localhost and 127.0.0.1 let the extension send requests to AI models the user runs on their own computer, such as Ollama or LM Studio; those requests never leave the user's machine. They also let the extension see OpenAI's sign-in redirect to http://127.0.0.1 in the sign-in tab it opened, so it can finish Sign in with ChatGPT. Nothing listens on that address and nothing is sent to it. auth.openai.com and api.openai.com are used only when the user chooses Continue with ChatGPT: the first to sign in and refresh the sign-in, the second to send the text they are checking to OpenAI on their own ChatGPT plan.
+localhost and 127.0.0.1 let the extension send requests to AI models the user runs on their own computer, such as a local model server; those requests never leave the user's machine. They also let the extension see OpenAI's sign-in redirect to http://127.0.0.1 in the sign-in tab it opened, so it can finish Sign in with ChatGPT. Nothing listens on that address and nothing is sent to it. auth.openai.com and api.openai.com are used only when the user chooses Continue with ChatGPT: the first to sign in and refresh the sign-in, the second to send the text they are checking to OpenAI on their own ChatGPT plan.
 ```
 
 Content script on `https://*/*` and `http://*/*` (the install warning about reading data on all websites)
@@ -118,7 +118,7 @@ The extension has to run on the pages where people write. Its content script fin
 Optional host permissions `https://*/*` and `http://*/*`
 
 ```text
-The user chooses their own AI provider in settings: Google Gemini, Anthropic, an OpenAI-compatible service, or a server of their own. Chrome asks the user to allow that one provider address when they connect it. The extension cannot reach any other address until the user allows it.
+The user chooses their own AI provider in settings, either a cloud service or a server of their own. Chrome asks the user to allow that one provider address when they connect it. The extension cannot reach any other address until the user allows it.
 ```
 
 If a reviewer asks about the other manifest entries:
