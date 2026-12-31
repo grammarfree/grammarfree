@@ -1,4 +1,4 @@
-import { abortable, DEADLINE_MS, ProviderError, requestJson } from './transport';
+import { abortable, closable, DEADLINE_MS, ProviderError, requestJson } from './transport';
 export { ProviderError } from './transport';
 import { ChatGptError } from '../chatgpt/oauth';
 import { complete as completeChatGpt, DEFAULT_CHATGPT_MODEL, listChatGptModels } from '../chatgpt/inference';
@@ -309,7 +309,10 @@ function bounded(c: ProviderConfig, p: Provider): Provider {
       const deadline = AbortSignal.timeout(DEADLINE_MS);
       const signal = opts?.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       try {
-        return await abortable(p.complete(system, user, { ...opts, signal }), signal);
+        return await closable(async () => {
+          signal.throwIfAborted();
+          return abortable(p.complete(system, user, { ...opts, signal }), signal);
+        });
       } catch (e) {
         opts?.signal?.throwIfAborted();
         if (deadline.aborted || (e instanceof DOMException && e.name === 'TimeoutError')) {
