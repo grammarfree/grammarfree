@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { MOODS } from '../src/ui/buddy/clips';
+import { build } from '../src/ui/buddy/origami';
 import { POSES, type LabPoseName } from '../src/lab/models';
 import { SCENARIOS, shotsOf, type Scenario } from '../tests/helpers/buddy-play';
 
@@ -50,8 +51,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const KNOWN: Record<string, string> = {
   // Package 2 (honest hand-offs) emptied its entries: no face on a folding sculpture (audit V1), no ghost of the
   // pad (V2), no blank square held before the note comes back and no pop at the recut (V3).
-  // The boat reorders its flat layers as the hull opens at 504 in the lab scrub.
-  'scrub-pops:scrub boat': 'package 6',
+  // Package 6 emptied its own: the boat no longer reorders its flat layers as the hull opens.
 };
 
 // --- Arguments -------------------------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ const PARTS = ['scrub', 'product', 'moods', 'ext'] as const;
 type Part = (typeof PARTS)[number];
 const only = (list('only') as Part[] | undefined) ?? [...PARTS];
 /** The lab models the audit swept, and the folds the product plays. */
-const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['plane', 'hat', 'crane', 'helmet', 'fan', 'boat', 'grip', 'half', 'droop'];
+const MODELS = (list('models') as LabPoseName[] | undefined) ?? ['plane', 'hat', 'crane', 'helmet', 'fan', 'boat', 'butterfly', 'lotus', 'grip', 'tucked', 'droop'];
 const STEP = Number(value('step') ?? 4);
 const PRODUCT = list('scenarios') ?? ['arrive', 'checking', 'mistake', 'error', 'paused', 'done', 'done-held', 'done-then-checking'];
 const outRoot = resolve(root, value('out') ?? '.output/buddy-sweep');
@@ -246,7 +246,7 @@ async function clipOf(page: Page, selector: string, pad: number): Promise<Clip> 
 
 /** What the buddy's own SVG says about a frame: enough to know which pictures are worth taking, and what state the paper is in. */
 interface Probe {
-  /** Panels drawn: 1 for the flat note, 2 for an everyday fold, more for a sculpture. */
+  /** Panels drawn: 1 for the flat note, a few for a fold that keeps its face, more for a sculpture. */
   slots: number;
   /** How strongly a face is printed, 0 if none. */
   face: number;
@@ -273,8 +273,10 @@ const probe = (page: Page, selector: string): Promise<Probe> =>
     return { slots: slots.length, face, pad: [0, 1].map((i) => num(svg.querySelector(`[data-part="sheet${i}"]`), 'opacity')), off };
   }, selector);
 
-/** A model with no face, by how many panels it is drawn in (the note is one, an everyday fold two). */
-const sculpture = (p: Probe) => p.slots > 2;
+/** How many panels the note and each fold that keeps its face are drawn in. No faceless model the product folds has as few. */
+const FACED = new Set((['flat', 'grip', 'tucked', 'droop'] as const).map((name) => build(name).facets.length));
+/** A model with no face, by how many panels it is drawn in. */
+const sculpture = (p: Probe) => !FACED.has(p.slots);
 /** Folding: some panel has left the flat square. */
 const OFF = 0.05;
 
@@ -410,6 +412,8 @@ async function scrub(browser: Browser, base: string) {
 
 /** One frame of the page's clock, in milliseconds: the runner steps the buddy once per animation frame. */
 const FRAME = 16;
+/** How many frames running a blank square may be flat before it counts as held. */
+const REST = 6;
 
 interface Surface {
   name: string;
@@ -544,12 +548,13 @@ async function film(browser: Browser, base: string, surface: Surface, sc: Scenar
   }
   check('handoff-pop', subject, pops);
 
-  // A sculpture lying flat for more than the frame it is recut in: a blank square held on screen.
+  // A sculpture lying flat for more than a tenth of a second: a blank square held on screen. (The note passes flat and
+  // blank as it turns over to be folded, and is within `OFF` of square for a few frames as it does.)
   const rests: string[] = [];
   let run = 0;
   for (const r of rows) {
     run = r.dense && sculpture(r.m.probe) && r.m.probe.off <= OFF ? run + 1 : 0;
-    if (run === 3) rests.push(`${at(r)}: flat and blank for 3 frames`);
+    if (run === REST) rests.push(`${at(r)}: flat and blank for ${REST} frames`);
   }
   check('blank-rest', subject, rests);
 
