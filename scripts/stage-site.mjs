@@ -162,6 +162,7 @@ const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 const ORIGIN = 'https://grammarfree.co';
+const SHARE_ALT = "grammarfree's yellow sticky-note buddy above the words: Clear writing. Still your voice.";
 
 /** The shared head around a page's own title, description and extra lines. */
 function head(inner, page, route) {
@@ -198,7 +199,11 @@ function head(inner, page, route) {
           canonical ? `<meta property="og:url" content="${canonical}">` : undefined,
           `<meta property="og:title" content="${attr(titleText)}">`,
           `<meta property="og:description" content="${descText}">`,
-          '<meta name="twitter:card" content="summary">',
+          `<meta property="og:image" content="${ORIGIN}/images/share.png">`,
+          '<meta property="og:image:width" content="1200">',
+          '<meta property="og:image:height" content="630">',
+          `<meta property="og:image:alt" content="${attr(SHARE_ALT)}">`,
+          '<meta name="twitter:card" content="summary_large_image">',
         ]),
   ]
     .filter(Boolean)
