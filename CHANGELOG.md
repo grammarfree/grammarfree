@@ -37,6 +37,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 
 ### Fixed
 
+- **OpenAI connections work with the default model again**: requests using `gpt-5-mini` failed after OpenAI shut it down. New and saved OpenAI setups using the default now use `gpt-6-luna`. To roll this back, revert the pull request that added this line.
 - **Nothing from incognito in your stats**: checks, fixes and dismissed words in incognito windows are no longer recorded, and the privacy page now says which counts and words are kept, and how to clear them.
 - **Accept reaches Slate editors**: a fix in a Slate editor used to change the page only, and the next keystroke put the misspelling back. Slate's own text now changes, and Fix all and undo work there too.
 - **Fixes stick in CKEditor**: accepting a suggestion in a CKEditor 5 field used to change nothing; it now applies, and undo takes it back.

@@ -2,7 +2,7 @@ import { abortable, closable, DEADLINE_MS, ProviderError, requestJson } from './
 export { ProviderError } from './transport';
 import { ChatGptError } from '../chatgpt/oauth';
 import { complete as completeChatGpt, DEFAULT_CHATGPT_MODEL, listChatGptModels } from '../chatgpt/inference';
-import { GEMINI_DEFAULT_MODEL } from '../storage';
+import { GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MODEL } from '../storage';
 import type { CompleteOptions, Provider, ProviderConfig, ProviderKind } from '../types';
 
 export interface ProviderInfo {
@@ -55,7 +55,7 @@ export const PROVIDERS: Record<ProviderKind, ProviderInfo> = {
     label: 'OpenAI-compatible',
     blurb: 'An OpenAI API key, or OpenRouter, Groq, Together and others. This is an API key, not a ChatGPT sign-in. OpenRouter has free models.',
     baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-5-mini',
+    model: OPENAI_DEFAULT_MODEL,
     needsKey: true,
   },
   anthropic: {

@@ -13,6 +13,8 @@ export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 /** Defaults this build once shipped, which stored settings may still hold. */
 const RETIRED_GEMINI_DEFAULTS = ['gemini-2.5-flash-lite'];
 
+export const OPENAI_DEFAULT_MODEL = 'gpt-6-luna';
+
 /**
  * Version of the stored settings shape. Bump it with a step in `migrateSettings`
  * whenever stored data needs more than new defaults.
@@ -58,6 +60,19 @@ export const DEFAULT_SETTINGS: Settings = {
 const migrateGemini = <T extends ProviderConfig | undefined>(p: T): T =>
   p?.kind === 'gemini' && p.model && RETIRED_GEMINI_DEFAULTS.includes(p.model) ? { ...p, model: GEMINI_DEFAULT_MODEL } : p;
 
+/** Only OpenAI's own service shut down this model. Other servers may still offer it. */
+function migrateOpenAi(p: ProviderConfig): ProviderConfig {
+  if (p.kind !== 'openai-compatible' || p.model !== 'gpt-5-mini') return p;
+  if (p.baseUrl !== undefined) {
+    try {
+      if (new URL(p.baseUrl).host !== 'api.openai.com') return p;
+    } catch {
+      return p;
+    }
+  }
+  return { ...p, model: OPENAI_DEFAULT_MODEL };
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim()))] : []);
 const stringMap = (v: unknown): Record<string, string> =>
@@ -77,6 +92,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
   const s = (isRecord(raw) ? raw : {}) as Partial<Settings> & Record<string, unknown>;
   const from = typeof s.version === 'number' ? s.version : 1;
   const saved = isRecord(s.savedProviders) ? (s.savedProviders as Settings['savedProviders']) : DEFAULT_SETTINGS.savedProviders;
+  const savedOpenAi = saved['openai-compatible'];
 
   const styles = cleanStoredStyles(s.styles);
   const ids = new Set(styles.map((x) => x.id));
@@ -91,8 +107,12 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     ...s,
     // A newer build's settings keep their version, so this build doesn't claim them.
     version: Math.max(from, SETTINGS_VERSION),
-    ...(s.provider ? { provider: migrateGemini(s.provider) } : {}),
-    savedProviders: saved.gemini ? { ...saved, gemini: migrateGemini(saved.gemini) } : saved,
+    ...(s.provider ? { provider: migrateOpenAi(migrateGemini(s.provider)) } : {}),
+    savedProviders: {
+      ...saved,
+      ...(saved.gemini ? { gemini: migrateGemini(saved.gemini) } : {}),
+      ...(savedOpenAi ? { 'openai-compatible': migrateOpenAi(savedOpenAi) } : {}),
+    },
     fallbackProviders: cleanFallbacks(s.fallbackProviders, s.provider?.kind ?? DEFAULT_SETTINGS.provider.kind),
     goals: { ...DEFAULT_SETTINGS.goals, ...(isRecord(s.goals) ? s.goals : {}) },
     categories: { ...DEFAULT_SETTINGS.categories, ...(isRecord(s.categories) ? s.categories : {}) },
