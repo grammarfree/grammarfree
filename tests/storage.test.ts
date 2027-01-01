@@ -63,6 +63,35 @@ describe('updateSettings', () => {
     expect((await loadSettings()).provider.model).toBe('gemini-2.5-flash-lite');
   });
 
+  it.each([
+    ['the OpenAI address', { baseUrl: 'https://api.openai.com/v1' }],
+    ['no saved address', {}],
+    ['an OpenAI address with a trailing slash', { baseUrl: 'https://api.openai.com/v1/' }],
+  ])('moves active and saved OpenAI setups off the retired default with %s', async (_label, address) => {
+    const active = { kind: 'openai-compatible', apiKey: 'active-key', model: 'gpt-5-mini', ...address };
+    const saved = { ...active, apiKey: 'saved-key' };
+    stored.settings = { provider: active, savedProviders: { 'openai-compatible': saved } };
+
+    const s = await loadSettings();
+    expect(s.provider).toEqual({ ...active, model: 'gpt-6-luna' });
+    expect(s.savedProviders['openai-compatible']).toEqual({ ...saved, model: 'gpt-6-luna' });
+  });
+
+  it.each([
+    ['another host', { baseUrl: 'https://openrouter.ai/api/v1' }],
+    ['a lookalike host', { baseUrl: 'https://api.openai.com.example.org/v1' }],
+    ['another OpenAI model', { model: 'gpt-6.1-terra' }],
+    ['a malformed address', { baseUrl: 'api.openai.com/v1' }],
+    ['another provider kind', { kind: 'lmstudio' }],
+  ])('keeps the stored model for %s', async (_label, fields) => {
+    const provider = { kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', apiKey: 'k', model: 'gpt-5-mini', ...fields };
+    stored.settings = { provider, savedProviders: { 'openai-compatible': provider } };
+
+    const s = await loadSettings();
+    expect(s.provider).toEqual(provider);
+    expect(s.savedProviders['openai-compatible']).toEqual(provider);
+  });
+
   it('defaults new installs to Gemini 3.5 Flash-Lite', async () => {
     expect((await loadSettings()).provider.model).toBe('gemini-3.5-flash-lite');
   });

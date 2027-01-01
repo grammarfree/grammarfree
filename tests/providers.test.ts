@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createProvider, mayContact } from '../src/core/providers';
+import { createProvider, mayContact, PROVIDERS } from '../src/core/providers';
 import { clearClosableRule } from '../src/core/providers/transport';
 
 const mockFetch = (body: unknown, ok = true) => {
@@ -148,10 +148,12 @@ describe('reply schema and settings a server may refuse', () => {
 
   it('asks OpenAI-compatible servers for the schema, and sends a temperature only where it is allowed', async () => {
     const f = mockFetch(said());
-    await openai('gpt-5-mini').complete('s', 'u', { schema });
+    const { baseUrl, model } = PROVIDERS['openai-compatible'];
+    await createProvider({ kind: 'openai-compatible', baseUrl, model }).complete('s', 'u', { schema });
     await openai('openai/gpt-6.1').complete('s', 'u');
     await openai('llama-4').complete('s', 'u');
     const [strict, routed, other] = bodies(f);
+    expect(strict.model).toBe('gpt-6-luna');
     expect(strict.response_format).toEqual({ type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } });
     expect(strict).not.toHaveProperty('temperature');
     expect(routed).not.toHaveProperty('temperature');
