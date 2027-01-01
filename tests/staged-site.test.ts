@@ -47,6 +47,27 @@ describe('staged pages', () => {
     }
   });
 
+  it('gives every page with a link preview the share picture, once', () => {
+    const tags = [
+      '<meta property="og:image" content="https://grammarfree.co/images/share.png">',
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
+      '<meta property="og:image:alt" content="grammarfree\'s yellow sticky-note buddy above the words: Clear writing. Still your voice.">',
+      '<meta name="twitter:card" content="summary_large_image">',
+    ];
+    const previewed = pages.filter((p) => p.html.includes('property="og:title"'));
+    expect(previewed.map((p) => p.route)).toEqual(expect.arrayContaining(['/', '/start', '/try', '/privacy', '/docs/privacy', '/changelog']));
+    for (const { file, html } of previewed) {
+      for (const tag of tags) {
+        expect(count(html, tag), `${file} ${tag}`).toBe(1);
+        expect(count(html, tag.slice(0, tag.indexOf(' content='))), `${file} ${tag}`).toBe(1);
+      }
+    }
+    // The size in the tags is the size in the PNG's header.
+    const picture = readFileSync(join(site.dir, 'images/share.png'));
+    expect([picture.readUInt32BE(16), picture.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+
   it('marks where you are in the header and the docs menu', () => {
     const at = (route: string) => pages.find((p) => p.route === route)!.html;
     const current = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`);
