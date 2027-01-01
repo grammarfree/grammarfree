@@ -239,13 +239,15 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     try {
       await persist(draft);
       const res = await send({ type: 'test' });
-      if (mine === gen.current) {
+      // A test the worker never answered says nothing about the connection.
+      const answered = res.ok || res.code !== 'no-answer';
+      if (mine === gen.current && answered) {
         const t: LastTest = { sig: signature(draft), ok: res.ok, message: res.ok ? undefined : res.error, at: Date.now() };
         setLast(t);
         void saveLastTest(t);
       }
       if (res.ok) show({ status: 'ok', suggestions: res.data });
-      else show({ status: 'error', message: res.error, hint: hintFor(kind, res.error) });
+      else show({ status: 'error', message: res.error, hint: answered ? hintFor(kind, res.error) : undefined });
     } catch (e) {
       show({ status: 'error', message: e instanceof Error ? e.message : String(e) });
     }
