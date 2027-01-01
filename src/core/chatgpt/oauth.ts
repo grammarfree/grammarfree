@@ -174,9 +174,10 @@ export interface TokenSet {
 
 type Fetch = typeof fetch;
 
-async function postForm(f: Fetch, url: string, body: Record<string, string>): Promise<Response> {
+async function postForm(f: Fetch, url: string, body: Record<string, string>, init: RequestInit = {}): Promise<Response> {
   try {
     return await f(url, {
+      ...init,
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body),
@@ -247,7 +248,7 @@ export async function refreshTokens(f: Fetch, i: { clientId: string; refreshToke
 /** An empty 200 means revoked, including when the token was already dead. Returns whether OpenAI confirmed. */
 export async function revokeRefreshToken(f: Fetch, i: { clientId: string; refreshToken: string }): Promise<boolean> {
   try {
-    const res = await postForm(f, REVOKE_URL, { token: i.refreshToken, token_type_hint: 'refresh_token', client_id: i.clientId });
+    const res = await postForm(f, REVOKE_URL, { token: i.refreshToken, token_type_hint: 'refresh_token', client_id: i.clientId }, { redirect: 'error' });
     return res.ok;
   } catch {
     return false;
@@ -271,15 +272,17 @@ export interface Jwks {
   keys: (JsonWebKey & { kid?: string })[];
 }
 
+export const JWKS_TIMEOUT_MS = 15_000;
+
 /** Fetches OpenAI's signing keys. Kept for the life of the worker, and fetched again when a token names an unknown key. */
 export function jwksLoader(f: Fetch): (refresh?: boolean) => Promise<Jwks> {
   let cached: Jwks | undefined;
   return async (refresh = false) => {
     if (cached && !refresh) return cached;
-    const res = await f(JWKS_URL).catch(() => null);
-    if (!res?.ok) throw new ChatGptError('network', "grammarfree couldn't load OpenAI's signing keys to check the sign-in.");
-    cached = (await res.json()) as Jwks;
-    return cached;
+    // The limit covers the body too. Signing out waits for an open sign-in, so this may not stall.
+    const keys: Jwks | null = await f(JWKS_URL, { signal: AbortSignal.timeout(JWKS_TIMEOUT_MS) }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+    if (!keys) throw new ChatGptError('network', "grammarfree couldn't load OpenAI's signing keys to check the sign-in.");
+    return (cached = keys);
   };
 }
 

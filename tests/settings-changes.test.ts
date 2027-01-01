@@ -85,7 +85,7 @@ const close = (page: string) => {
   free((l) => l.name === 'grammarfree:settings');
   setTimeout(() => free(() => true), 20);
 };
-vi.stubGlobal('chrome', { storage: { local } });
+vi.stubGlobal('chrome', { storage: { local, session: { get: async () => ({}), set: async () => {} } } });
 vi.stubGlobal('navigator', { locks });
 
 /** A page that shows `seen` and makes a change, as useSettings does. */
@@ -101,6 +101,9 @@ const settle = () => vi.waitFor(() => { if (held.length || pending.length) throw
 /** Holds the settings lock until called, so that whatever comes next has to wait. */
 const block = () => { let free!: () => void; void locks.request('grammarfree:settings', () => new Promise<void>((done) => (free = done))); return () => free(); };
 const waiting = () => Object.keys(stored).filter((k) => k.startsWith('change:'));
+
+/** All that is left after an erase: a mark that says it happened. */
+const ERASED = { settings: { version: SETTINGS_VERSION, erased: expect.any(String) } };
 
 const add = (word: string) => (s: Settings) => ({ dictionary: withWord(s.dictionary, word) });
 const style = (id: string, more = {}) => ({ ...blankStyle(), id: `style:${id}`, name: id, ...more });
@@ -420,7 +423,28 @@ describe('erasing everything', () => {
     close('three');
     await pages.run('options', eraseAll);
     await settle();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
+  });
+
+  it.each([true, false])('drops a change made on a page that has not heard of the erase, which then closes: %s', async (closes) => {
+    await updateSettings({ provider: gemini });
+    const seen = await loadSettings();
+    await pages.run('options', eraseAll);
+    if (closes) await changeAndClose(seen, { styles: [style('back', { instructions: 'made-up' })] }, { provider: gemini });
+    else await change(seen, { provider: gemini });
+    await settle();
+    expect(stored).toEqual(ERASED);
+    // Once it has, its changes count again.
+    await change(await loadSettings(), { dialect: 'british' });
+    expect(stored.settings.dialect).toBe('british');
+  });
+
+  it('tells one erase from the next', async () => {
+    await pages.run('options', eraseAll);
+    const seen = await loadSettings();
+    await pages.run('options', eraseAll);
+    await change(seen, { provider: gemini });
+    expect(stored).toEqual(ERASED);
   });
 
   it('drops a change still waiting for its turn', async () => {
@@ -433,7 +457,7 @@ describe('erasing everything', () => {
     free();
     await Promise.all([erased, late]);
     await settle();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('drops a waiting change that had no room for its copy, but not the first one ever', async () => {
@@ -450,7 +474,7 @@ describe('erasing everything', () => {
       free();
       await Promise.all([erased, late]);
       await settle();
-      if (settings) expect(stored).toEqual({});
+      if (settings) expect(stored).toEqual(ERASED);
       else expect(stored.settings.provider).toEqual(other);
     }
   });

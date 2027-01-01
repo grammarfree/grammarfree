@@ -58,7 +58,8 @@ export function App() {
   const saver = useCallback(
     (section: string) => (patch: SettingsPatch) => {
       const done = update(patch);
-      return done.then(() => {
+      return done.then((saved) => {
+        if (saved === false) return;
         setSavedId(section);
         clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setSavedId(null), 1500);
@@ -96,7 +97,7 @@ export function App() {
         </div>
         <UpdateBanner />
         <Section id="connection" title={title('connection')} saved={on('connection')}>
-          <Connection settings={settings} update={saver('connection')} />
+          <Connection key={settings.erased} settings={settings} update={saver('connection')} />
           <p class="desc guide">
             <a href="/welcome.html">Open the setup guide</a> to try grammarfree on a practice note.
           </p>
@@ -105,7 +106,7 @@ export function App() {
           <Writing settings={settings} update={saver('writing')} />
         </Section>
         <Section id="styles" title={title('styles')} saved={on('styles')}>
-          <Styles settings={settings} update={saver('styles')} />
+          <Styles key={settings.erased} settings={settings} update={saver('styles')} />
         </Section>
         <Section id="stats" title={title('stats')} saved={on('stats')}>
           <Stats settings={settings} update={saver('stats')} />

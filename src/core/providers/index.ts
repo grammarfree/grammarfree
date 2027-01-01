@@ -116,6 +116,9 @@ export function toGeminiSchema(s: any): any {
 const withSchema = (system: string, schema?: object) =>
   schema ? `${system}\n\nReply with only a JSON value that matches this JSON Schema, and nothing else:\n${JSON.stringify(schema)}` : system;
 
+/** Throws once a request may no longer go out. Asked right before each one. */
+type Confirm = () => Promise<void>;
+
 /** Servers and models that refused the optional settings, so each is asked only once while the worker lives. */
 const plainOnly = new Set<string>();
 
@@ -124,13 +127,14 @@ const plainOnly = new Set<string>();
  * once more without them when the server refuses it: many servers that copy
  * these APIs, and older models, reject settings they don't know.
  */
-async function withFallback(c: ProviderConfig, request: (plain: boolean) => Promise<any>): Promise<any> {
+async function withFallback(c: ProviderConfig, request: (plain: boolean) => Promise<any>, confirm?: Confirm): Promise<any> {
   const key = JSON.stringify([c.kind, c.baseUrl, c.model]);
   if (plainOnly.has(key)) return request(true);
   try {
     return await request(false);
   } catch (e) {
     if (!(e instanceof ProviderError && (e.status === 400 || e.status === 422))) throw e;
+    await confirm?.();
     const reply = await request(true);
     plainOnly.add(key);
     return reply;
@@ -149,7 +153,7 @@ function requireWhole(c: ProviderConfig, stop: unknown) {
 /** OpenAI's reasoning models (GPT-5 and later, o-series), which refuse any temperature but their own. */
 const fixedTemperature = (model = '') => /(^|\/)(gpt-([5-9]|\d\d)|o\d)/.test(model);
 
-function openaiCompatible(c: ProviderConfig): Provider {
+function openaiCompatible(c: ProviderConfig, confirm?: Confirm): Provider {
   return {
     async complete(system, user, opts) {
       const schema = opts?.schema;
@@ -163,7 +167,7 @@ function openaiCompatible(c: ProviderConfig): Provider {
           ...(schema && !plain ? { response_format: { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } } } : {}),
           messages: [{ role: 'system', content: plain ? withSchema(system, schema) : system }, { role: 'user', content: user }],
         }),
-      }));
+      }), confirm);
       const choice = data.choices?.[0];
       requireWhole(c, choice?.message?.refusal ? 'refusal' : choice?.finish_reason);
       return choice?.message?.content ?? '';
@@ -192,7 +196,7 @@ function ollama(c: ProviderConfig): Provider {
   };
 }
 
-function anthropic(c: ProviderConfig): Provider {
+function anthropic(c: ProviderConfig, confirm?: Confirm): Provider {
   return {
     async complete(system, user, opts) {
       const schema = opts?.schema;
@@ -213,7 +217,7 @@ function anthropic(c: ProviderConfig): Provider {
           system: plain ? withSchema(system, schema) : system,
           messages: [{ role: 'user', content: user }],
         }),
-      }));
+      }), confirm);
       requireWhole(c, data.stop_reason);
       return (data.content ?? []).map((b: { text?: string }) => b.text ?? '').join('');
     },
@@ -255,12 +259,12 @@ function gemini(c: ProviderConfig): Provider {
   };
 }
 
-function chatgpt(c: ProviderConfig): Provider {
+function chatgpt(c: ProviderConfig, confirm?: Confirm): Provider {
   return {
     async complete(system, user, opts) {
       try {
         // The plan flow takes no response-format setting, so the schema goes in the instructions.
-        return await completeChatGpt(c.model, withSchema(system, opts?.schema), user, { signal: opts?.signal });
+        return await completeChatGpt(c.model, withSchema(system, opts?.schema), user, { signal: opts?.signal, confirm });
       } catch (e) {
         if (e instanceof ChatGptError) throw new ProviderError(e.message, e.status, e.retryAfterSec);
         throw e;
@@ -287,15 +291,15 @@ function chromeAi(): Provider {
   };
 }
 
-export function createProvider(c: ProviderConfig): Provider {
+export function createProvider(c: ProviderConfig, confirm?: Confirm): Provider {
   switch (c.kind) {
-    case 'chatgpt': return bounded(c, chatgpt(c));
-    case 'chrome-ai': return bounded(c, chromeAi());
-    case 'ollama': return bounded(c, ollama(c));
+    case 'chatgpt': return bounded(c, chatgpt(c, confirm), confirm);
+    case 'chrome-ai': return bounded(c, chromeAi(), confirm);
+    case 'ollama': return bounded(c, ollama(c), confirm);
     case 'lmstudio':
-    case 'openai-compatible': return bounded(c, openaiCompatible(c));
-    case 'anthropic': return bounded(c, anthropic(c));
-    case 'gemini': return bounded(c, gemini(c));
+    case 'openai-compatible': return bounded(c, openaiCompatible(c, confirm), confirm);
+    case 'anthropic': return bounded(c, anthropic(c, confirm), confirm);
+    case 'gemini': return bounded(c, gemini(c), confirm);
   }
 }
 
@@ -303,13 +307,14 @@ export function createProvider(c: ProviderConfig): Provider {
  * Every provider answers in time or fails, whatever it does with the signal, and
  * the failure names the provider: fetch only says "Failed to fetch" or "signal timed out".
  */
-function bounded(c: ProviderConfig, p: Provider): Provider {
+function bounded(c: ProviderConfig, p: Provider, confirm?: Confirm): Provider {
   return {
     async complete(system, user, opts) {
       const deadline = AbortSignal.timeout(DEADLINE_MS);
       const signal = opts?.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       try {
         return await closable(async () => {
+          if (confirm) await confirm();
           signal.throwIfAborted();
           return abortable(p.complete(system, user, { ...opts, signal }), signal);
         });

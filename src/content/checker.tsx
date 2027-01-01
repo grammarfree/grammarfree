@@ -153,7 +153,9 @@ async function reloadSettings() {
   store.settings = next;
   if (host) applyBuddyPrefs(host, next.buddy);
   wakeLater(next);
-  if (siteOn(prev) !== siteOn(next) || prev.buddy.color !== next.buddy.color) paintButton();
+  // The worker repaints the tabs it knows by itself. It is told this site only when it is switched off or paused,
+  // and not when an erase has just switched it back on.
+  if (siteOn(prev) && !siteOn(next)) paintButton();
   if (!siteOn(next)) return stop();
   if (!listening) return start();
   const changed = (k: keyof Settings) => JSON.stringify(prev[k]) !== JSON.stringify(next[k]);

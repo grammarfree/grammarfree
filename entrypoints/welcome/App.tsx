@@ -335,7 +335,7 @@ export function App() {
         <h1 id="screen-h" ref={heading} tabIndex={-1}>{TITLES[step]}</h1>
         {step === 'hello' && <Hello settings={settings} update={(p) => void update(p)} note={note} setNote={setNote} field={field} />}
         {step === 'ai' && (
-          <AiStep settings={settings} update={update} onTry={() => go('hello')} onNext={() => go('anywhere')} />
+          <AiStep key={settings.erased} settings={settings} update={update} onTry={() => go('hello')} onNext={() => go('anywhere')} />
         )}
         {step === 'anywhere' && <Anywhere configured={configured} shortcut={shortcut} />}
         {step === 'done' && <Done configured={configured} />}

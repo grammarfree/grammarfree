@@ -1,4 +1,3 @@
-import { STORAGE_KEY, withLock } from './chatgpt/store';
 import { cleanStatsStore, ignoreLearnedWord, localDayKey, recordEvent, type StatsEvent } from './stats';
 import { cleanStoredStyles } from './styles';
 import type { FalsePositive, ProviderConfig, Settings, Stats, StatsStore, WritingStyle } from './types';
@@ -73,6 +72,9 @@ function migrateOpenAi(p: ProviderConfig): ProviderConfig {
   return { ...p, model: OPENAI_DEFAULT_MODEL };
 }
 
+/** A setup as it is saved: with the model that replaced a retired default. */
+export const migrateProvider = (p: ProviderConfig): ProviderConfig => migrateOpenAi(migrateGemini(p));
+
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim()))] : []);
 const stringMap = (v: unknown): Record<string, string> =>
@@ -107,7 +109,7 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
     ...s,
     // A newer build's settings keep their version, so this build doesn't claim them.
     version: Math.max(from, SETTINGS_VERSION),
-    ...(s.provider ? { provider: migrateOpenAi(migrateGemini(s.provider)) } : {}),
+    ...(s.provider ? { provider: migrateProvider(s.provider) } : {}),
     savedProviders: {
       ...saved,
       ...(saved.gemini ? { gemini: migrateGemini(saved.gemini) } : {}),
@@ -213,7 +215,7 @@ export function updateSettings(patch: SettingsPatch, needs?: string): Promise<Se
 
 /** What an open page is changing, one key per change, in the order they were made. It is null once saved. */
 const LEFT = 'change:';
-type Left = { before: Partial<Settings>; after: Partial<Settings> };
+type Left = { before: Partial<Settings>; after: Partial<Settings>; erased?: string };
 
 /** Whether a storage event says that a page left a change to save. */
 export const leftChange = (changes: Record<string, { newValue?: unknown }>) => Object.keys(changes).some((k) => k.startsWith(LEFT) && changes[k]!.newValue);
@@ -236,20 +238,19 @@ const place = () => `${LEFT}${(last = Math.max(Date.now(), last + 1))}:${crypto.
  * Saving takes a read and then a write, and a page that closes in between loses it. So what changed
  * on screen is also left in storage with one write, sent before this returns: that lands even if the
  * page closes, and wakes the worker (a message to a sleeping worker is dropped with its page). The
- * worker saves it if the page is gone by its turn.
+ * worker saves it if the page is gone by its turn. Once everything was erased, a change to settings
+ * `shown` from before that is dropped, wherever it waits.
  */
 export function changeSettings(shown: Settings, patch: SettingsPatch): Promise<Settings> {
   const after = typeof patch === 'function' ? patch(shown) : patch;
   const before = Object.fromEntries(Object.keys(after).map((k) => [k, shown[k as keyof Settings]]));
   const key = place();
   // Both locks are asked for before the write, so the worker it wakes queues behind this page (see warmLocks).
-  const saved = locked(async () => write(patch, key, await leaving));
+  const saved = locked(async () => write(patch, key, await leaving, [], shown));
   // Held until the change is saved or the page is gone. It tells others whose change this is.
   void globalThis.navigator?.locks?.request(key, () => saved.catch(() => {}));
-  // Storage too full for the copy may still have room for the change itself. The settings, if there
-  // are any yet, then tell whether everything was erased before this page's turn.
-  const leaving = chrome.storage.local.set({ [key]: { before, after } }).then(() => key, () => had);
-  const had = chrome.storage.local.get('settings').then((all) => (all.settings ? 'settings' : undefined), () => undefined);
+  // Storage too full for the copy may still have room for the change itself.
+  const leaving = chrome.storage.local.set({ [key]: { before, after, erased: shown.erased } }).then(() => key, () => undefined);
   return saved;
 }
 
@@ -267,12 +268,18 @@ export async function saveLeftChanges(): Promise<void> {
 
 /**
  * Only inside the lock. `at` is the patch's place, and where a page left its copy of it. `needs` is what
- * must still be stored for the patch to count. `orphans` are known to have no page to save them.
+ * must still be stored for the patch to count. `orphans` are known to have no page to save them. `shown` is
+ * what the patch's page showed.
  */
-async function write(patch?: SettingsPatch, at = '', needs?: string, orphans: string[] = []): Promise<Settings> {
+async function write(patch?: SettingsPatch, at = '', needs?: string, orphans: string[] = [], shown?: Settings): Promise<Settings> {
   const all = await chrome.storage.local.get(null);
   const raw: unknown = all.settings;
   const cur = migrateSettings(raw);
+  // Changes from before an erase go too, even those left in storage after it.
+  const ended = waitingIn(all).filter((k) => (all[k] as Left).erased !== cur.erased);
+  if (ended.length) await chrome.storage.local.remove(ended).catch(() => {});
+  for (const k of ended) delete all[k];
+  if (shown && shown.erased !== cur.erased) return cur;
   // Already saved for this page, or erased.
   if (needs && !all[needs]) return cur;
   // Changes whose page is gone are saved here too, each in its place. An open page saves its own.
@@ -339,16 +346,27 @@ function mergeEntries(before: object, after: object, now: object): object {
   return [...new Set([...(moved ? mine.keys() : []), ...out.keys()])].filter((id) => out.has(id)).map((id) => out.get(id));
 }
 
-/** Erases everything. Under each writer's lock, so none of them puts back what it had read before. */
+/**
+ * Erases everything. Under each writer's lock, so none of them puts back what it had read before. A new
+ * mark (Settings.erased) stays, so that what was read before is known to be from then, however late it comes.
+ */
 export async function eraseAll(): Promise<void> {
   // An open ChatGPT sign-in lives in the worker's memory, so the worker is told to stop it. Erasing doesn't wait
-  // for the answer, which may never come: a sign-in that goes on finds its host id (signIn) or its tokens
+  // for the answer, which may never come: a sign-in that goes on finds another mark (signIn) or its tokens
   // (startChatGptSignIn) gone and saves nothing.
   void send({ type: 'chatgpt-cancel-sign-in' });
-  const clear = (): Promise<unknown> => chrome.storage.local.clear();
+  // Both are sent at once, so the mark lands even if this page closes.
+  const clear = (): Promise<unknown> => Promise.all([
+    chrome.storage.local.clear(),
+    chrome.storage.local.set({ settings: { version: SETTINGS_VERSION, erased: crypto.randomUUID() } }),
+  ]);
+  // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for its lock. What it gets is written under
+  // the settings lock (writeState), by which time the sign-in is gone and nothing is stored.
   await ['grammarfree:stats', 'grammarfree:reports', 'grammarfree:dismissals', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
-  // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for it: a sign-in saved meanwhile goes after.
-  await withLock(() => chrome.storage.local.remove(STORAGE_KEY));
+  // The worker keeps the site of each tab whose toolbar button it painted. The tabs stay known, so their buttons
+  // still follow the settings, but not their sites.
+  const painted = await chrome.storage.session.get(null);
+  await chrome.storage.session.set(Object.fromEntries(Object.keys(painted).map((tab) => [tab, ''])));
 }
 
 /** Adds a word unless it is already there in any case. */
@@ -357,6 +375,12 @@ export const withWord = (dictionary: string[], word: string) =>
 
 export const isProviderConfigured = (p: ProviderConfig | undefined) =>
   !!p && (p.kind === 'chatgpt' ? !!p.account : p.kind === 'chrome-ai' || p.kind === 'ollama' || p.kind === 'lmstudio' || !!p.apiKey);
+
+export const sameProvider = (a: ProviderConfig, b: ProviderConfig) =>
+  a.kind === b.kind && (a.baseUrl ?? '') === (b.baseUrl ?? '') && (a.apiKey ?? '') === (b.apiKey ?? '') && (a.model ?? '') === (b.model ?? '') && (a.account ?? '') === (b.account ?? '');
+
+/** Why a request was refused: the setup it was for is no longer the stored one. */
+export const SETUP_CHANGED = "Your AI setup was changed in another window. Check what's shown here, then try again.";
 
 export const isConfigured = (s: Settings & { configured?: boolean }) =>
   s.configured ?? (isProviderConfigured(s.provider) || (s.fallbackProviders ?? []).some((k) => isProviderConfigured(s.savedProviders?.[k])));

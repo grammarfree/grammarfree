@@ -12,7 +12,7 @@ const CONTROLS = [
 ];
 
 /** Run this last: it closes the other pages and stops the worker they talk to. */
-export async function testClosing({ context, worker, record, log }) {
+export async function testClosing({ context, worker, base, record, log }) {
   const url = (path) => new URL(path, worker.url()).href;
   const open = async (path) => {
     const page = await context.newPage();
@@ -43,6 +43,10 @@ export async function testClosing({ context, worker, record, log }) {
     await other.waitForFunction(async () => !(await chrome.runtime.getContexts({ contextTypes: ['BACKGROUND'] })).length, null, { timeout: 5000 });
   };
   const everything = () => other.evaluate(() => chrome.storage.local.get(null));
+  const erase = (when) => Promise.all([
+    other.waitForEvent('load', { timeout: 30000 }),
+    other.getByRole('button', { name: 'Erase all grammarfree data' }).click({ timeout: 30000 }),
+  ]).catch((e) => { throw new Error(`${when}: Settings did not erase and reload within 30s: ${e.message}`); });
 
   for (const [asleep, controls] of [[false, CONTROLS], [true, CONTROLS.slice(-2)]]) {
     for (const { what, on, prepare, press, saved } of controls) {
@@ -98,11 +102,84 @@ export async function testClosing({ context, worker, record, log }) {
   await stale.getByRole('switch', { name: 'Instant checks on this device' }).click();
   await stale.waitForTimeout(100);
   other.on('dialog', (d) => d.accept());
-  await Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
+  await erase('erasing during a save');
   await other.waitForTimeout(1000);
-  const back = Object.keys(await everything()).filter((k) => k === 'settings' || k.startsWith('change:'));
-  if (back.length) throw new Error(`erasing during a save left ${back.join(', ')} behind`);
+  // What an erase leaves: the mark that it happened (Settings.erased), and nothing else.
+  const onlyMark = async (when) => {
+    const { settings, ...rest } = await everything();
+    const { version, erased, ...kept } = settings ?? {};
+    const back = [...Object.keys(rest), ...Object.keys(kept)];
+    if (back.length || typeof erased !== 'string') throw new Error(`${when} left ${back.join(', ') || 'no mark'} behind`);
+  };
+  await onlyMark('erasing during a save');
   log('erasing during a save leaves nothing behind');
   await stale.close();
+
+  // A web page and an Undo are open in other tabs while everything is erased, once with the site on and once with it off.
+  const site = await context.newPage();
+  await site.goto(`${base}/try`);
+  const tab = () => other.evaluate(async (match) => {
+    const [{ id }] = await chrome.tabs.query({ url: match });
+    return { host: (await chrome.storage.session.get(null))[`painted:${id}`], badge: await chrome.action.getBadgeText({ tabId: id }) };
+  }, `${new URL(base).origin.replace(/:\d+$/, '')}/*`);
+  const tabIs = async (when, want) => {
+    let now;
+    for (let i = 0; i < 50; i++) {
+      now = await tab();
+      if (Object.entries(want).every(([k, v]) => now[k] === v)) return;
+      await other.waitForTimeout(100);
+    }
+    throw new Error(`${when}: expected ${JSON.stringify(want)} for the web page's tab, got ${JSON.stringify(now)}`);
+  };
+  const { hostname } = new URL(base);
+  await tabIs('a page that opened', { host: hostname, badge: '' });
+  // Keys typed in two more tabs: one saved and still in its field, one not saved yet.
+  const welcome = await open('welcome.html#ai');
+  await welcome.locator('summary').first().click();
+  await welcome.getByRole('button', { name: 'Create an OpenAI API key' }).click();
+  const typed = await context.newPage();
+  await typed.addInitScript(() => {
+    const later = window.setTimeout;
+    window.setTimeout = (f, ms, ...rest) => later(f, ms === 400 ? 4000 : ms, ...rest);
+  });
+  await typed.goto(url('options.html'));
+  await typed.locator('.provider-card', { hasText: 'Claude' }).click();
+  await typed.locator('.provider-setup').getByLabel('API key').fill('made-up-typed');
+  const undoing = await open('options.html');
+  await undoing.getByRole('button', { name: 'New style', exact: true }).click();
+  await undoing.getByRole('button', { name: 'Delete New style' }).click();
+  await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+  const key = welcome.getByLabel('API key').first();
+  await key.evaluate((el) => {
+    // Typed, and the page's own timer has not run yet.
+    const later = window.setTimeout;
+    window.setTimeout = (f, ms, ...rest) => later(f, ms === 600 ? 4000 : ms, ...rest);
+    el.value = 'made-up-welcome';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  });
+  await erase('erasing with a typed key still to save');
+  await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'detached', timeout: 5000 });
+  await tabIs('after an erase', { host: '', badge: '' });
+  await typed.waitForFunction(() => !document.querySelector('.provider-setup input')?.value, null, { timeout: 5000 });
+  // Erased with the key still in the field: leaving the field must not save it.
+  if (await key.count()) {
+    await key.focus();
+    await key.blur();
+  }
+  await typed.waitForTimeout(4200);
+  await onlyMark('an erase with a typed key still to save');
+  await typed.close();
+  await welcome.close();
+  await other.evaluate((host) => chrome.storage.local.set({ settings: { disabledSites: [host] } }), hostname);
+  await tabIs('a site switched off after an erase', { badge: 'off' });
+  // The page that was off is busy, so it hears of the erase only after it. Its site stays forgotten.
+  const busy = site.evaluate(() => { for (const end = Date.now() + 1500; Date.now() < end;); });
+  await erase('erasing while the site is off');
+  await busy;
+  await other.waitForTimeout(1000);
+  await tabIs('erasing while the site is off', { host: '', badge: '' });
+  log('an erase takes away Undo and typed keys in other tabs, and the sites of open tabs, whose buttons still follow the settings');
+  await undoing.close();
+  await site.close();
   await other.close();
 }

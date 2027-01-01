@@ -126,6 +126,11 @@ export interface WritingHelpers {
 export interface Settings {
   /** Schema version of the stored settings (SETTINGS_VERSION in storage.ts). */
   version: number;
+  /**
+   * Which erase was the last one, if there was any: a random value left by eraseAll that says nothing else.
+   * Whoever read the settings before an erase has another one than is stored, so what they still have to save is dropped.
+   */
+  erased?: string;
   provider: ProviderConfig;
   enabled: boolean;
   disabledSites: string[];
@@ -221,7 +226,8 @@ export type Request =
   | { type: 'synonyms'; word: string; sentence: string }
   | { type: 'tone'; text: string }
   | { type: 'compose'; prompt: string; goals?: Goals; styleId?: string | null }
-  | { type: 'test' }
+  // Tests the stored provider, and only if it is the one named here: the one the page showed.
+  | { type: 'test'; provider: ProviderConfig }
   // Sign in with ChatGPT. Only extension pages may send these (see handle in the worker); none carries or returns a token.
   | { type: 'chatgpt-status' }
   | { type: 'chatgpt-sign-in' }

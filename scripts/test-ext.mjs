@@ -26,7 +26,8 @@ const siteDir = join(root, '.output/site');
 const port = Number(process.env.GF_EXT_PORT ?? 0);
 let base = '';
 const errors = [];
-const log = (m) => process.stdout.write(`test:ext ${m}\n`);
+let step = 'none';
+const log = (m) => process.stdout.write(`test:ext ${(step = m)}\n`);
 
 // Noise that is not grammarfree's: favicon/network misses and the browser's own messages.
 const NOISE = [/favicon/i, /Failed to load resource/i, /ERR_BLOCKED_BY_CLIENT/i, /DevTools/i];
@@ -45,9 +46,9 @@ function fail(msg) {
 
 function run(cmd, args) {
   try {
-    execFileSync(cmd, args, { cwd: root, stdio: 'pipe', encoding: 'utf8' });
+    execFileSync(cmd, args, { cwd: root, stdio: 'pipe', encoding: 'utf8', timeout: 5 * 60_000 });
   } catch (e) {
-    throw new Error(`${cmd} ${args.join(' ')} failed:\n${e.stdout ?? ''}${e.stderr ?? ''}`);
+    throw new Error(`${cmd} ${args.join(' ')} ${e.code === 'ETIMEDOUT' ? 'did not finish in 5 minutes' : 'failed'}:\n${e.stdout ?? ''}${e.stderr ?? ''}`);
   }
 }
 
@@ -72,6 +73,15 @@ function findBrowser() {
 let server;
 let context;
 let profile;
+// Some browser calls wait for ever on a browser that stopped answering, closing it included.
+const LIMIT_MIN = 10;
+const limit = setTimeout(() => {
+  fail(`not finished after ${LIMIT_MIN} minutes. The last step it logged: ${step}`);
+  server?.kill();
+  // Playwright kills its browser as this process exits, and this runs after that.
+  process.on('exit', () => profile && rmSync(profile, { recursive: true, force: true, maxRetries: 5 }));
+  process.exit();
+}, LIMIT_MIN * 60_000);
 try {
   if (!process.env.GF_EXT_DIR && !(process.env.GF_EXT_SKIP_BUILD && existsSync(extDir))) {
     log('building the test extension (pnpm build:test)');
@@ -204,7 +214,7 @@ try {
   await testAi({ context, worker, base, record, log });
   await testEditors({ context, base, record, log });
 
-  await testClosing({ context, worker, record, log });
+  await testClosing({ context, worker, base, record, log });
   await testUpdated({ context, worker, base, record, log });
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
   else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');
@@ -218,4 +228,5 @@ try {
     await stopped;
   }
   if (profile) rmSync(profile, { recursive: true, force: true });
+  clearTimeout(limit);
 }

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { OTHER_WAYS } from '../../src/core/chatgpt/copy';
 import { mayContact, PROVIDERS } from '../../src/core/providers';
-import { isProviderConfigured, send, type SettingsPatch } from '../../src/core/storage';
+import { isProviderConfigured, locked, migrateProvider, sameProvider, send, SETUP_CHANGED, type SettingsPatch } from '../../src/core/storage';
 import type { ProviderConfig, ProviderKind, Settings, Suggestion } from '../../src/core/types';
-import { clearLastTest, CONN_LABEL, connState, loadLastTest, sameProvider, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
+import { clearLastTest, CONN_LABEL, connState, isStored, loadLastTest, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
 import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
 import { ensureOrigin } from '../../src/pages/permissions';
 import { ConnectionResult } from '../../src/pages/ConnectionResult';
@@ -40,6 +40,9 @@ type TestState =
   | { status: 'ok'; suggestions: Suggestion[] }
   | { status: 'error'; message: string; hint?: string };
 
+/** A test ended because the setup it was for is no longer the stored one. */
+const DROPPED: TestState = { status: 'error', message: SETUP_CHANGED };
+
 function hintFor(kind: ProviderKind, message: string): string | undefined {
   if (/\b(401|403)\b|api key|invalid|unauthori[sz]ed|permission_denied|forbidden/i.test(message)) {
     return kind === 'gemini' ? 'Check your key in Google AI Studio.' : 'Double-check your API key.';
@@ -50,6 +53,10 @@ function hintFor(kind: ProviderKind, message: string): string | undefined {
   if (/fetch|network|cors|failed|couldn't reach/i.test(message)) return 'Check the address and your internet connection.';
   return undefined;
 }
+
+/** Has what its provider needs before it can list its models. */
+const listable = (p: ProviderConfig) =>
+  p.kind === 'chatgpt' ? !!p.account : p.kind !== 'chrome-ai' && !!(PROVIDERS[p.kind].needsKey ? p.apiKey : p.baseUrl);
 
 function insecure(baseUrl?: string) {
   try {
@@ -99,9 +106,12 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     void clearLastTest();
   };
 
-  const persist = (next: ProviderConfig) => {
+  const persist = (typed: ProviderConfig) => {
     clearTimeout(timer.current);
     unsaved.current = null;
+    // Shown as it is saved, or the page would take its own change for another window's.
+    const next = migrateProvider(typed);
+    if (next !== typed) setDraft(next);
     return update((s) => ({ provider: next, savedProviders: { ...s.savedProviders, [next.kind]: next } }));
   };
   const flush = () => {
@@ -141,7 +151,8 @@ export function Connection({ settings, update }: { settings: Settings; update: (
       setModels([]);
       setModelsNote('');
     }
-    setTest({ status: 'idle' });
+    // The worker may have refused the test before this page heard why.
+    setTest((t) => (t.status === 'pending' || t === DROPPED ? DROPPED : { status: 'idle' }));
     setDraft(settings.provider);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.provider]);
@@ -186,30 +197,42 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     return copy;
   });
 
-  const ready = kind === 'chatgpt' ? !!draft.account : kind !== 'chrome-ai' && (info.needsKey ? !!draft.apiKey : !!draft.baseUrl);
+  const ready = listable(draft);
+  // The list is for the stored setup, which the worker checks: a draft may still be unsaved, or change as it is saved.
+  const saved = settings.provider;
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const savedReady = listable(saved);
   useEffect(() => {
-    if (!ready) return setModels([]);
+    if (!savedReady) return setModels([]);
     let stale = false;
     const t = setTimeout(async () => {
-      if (!(await mayContact(draft)) || stale) return;
-      const res = await send({ type: 'models', provider: draft });
+      if (!(await mayContact(saved)) || stale) return;
+      // Another model doesn't change the list, so it isn't asked for again, but the worker refuses an old one.
+      const res = await send({ type: 'models', provider: savedRef.current });
       if (!stale && res.ok) setModels(res.data);
     }, 600);
     return () => { stale = true; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, draft.baseUrl, draft.apiKey, draft.account, ready, granted]);
+  }, [saved.kind, saved.baseUrl, saved.apiKey, saved.account, savedReady, granted]);
 
   const refresh = async () => {
     const mine = gen.current;
+    const setup = migrateProvider(draft);
     const note = (text: string) => mine === gen.current && setModelsNote(text);
+    // Saved before Chrome asks for access, as in runTest.
+    flush();
     try {
-      const access = await ensureOrigin(draft.baseUrl);
+      const access = await ensureOrigin(setup.baseUrl);
       if (!access.ok) return note(`Chrome didn't allow access to ${access.host}.`);
     } catch {
       return note("That server address doesn't look right.");
     }
+    // Erased or changed elsewhere while Chrome asked: this setup's key goes nowhere. The lock lets earlier saves land first.
+    if (!(await locked(() => isStored(setup)))) return note(SETUP_CHANGED);
+    if (mine !== gen.current) return;
     setLoadingModels(true);
-    const res = await send({ type: 'models', provider: draft });
+    const res = await send({ type: 'models', provider: setup });
     setLoadingModels(false);
     if (mine !== gen.current) return;
     if (res.ok) {
@@ -222,6 +245,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
 
   const runTest = async () => {
     const mine = gen.current;
+    const setup = migrateProvider(draft);
     const show = (t: TestState) => mine === gen.current && setTest(t);
     setTest({ status: 'pending' });
     // Saved before Chrome asks for access, and never after: everything may be erased while it asks. Not awaited
@@ -230,7 +254,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     const saved = Promise.resolve(unsaved.current ? persist(unsaved.current) : update({}));
     saved.catch(() => {});
     try {
-      const access = await ensureOrigin(draft.baseUrl);
+      const access = await ensureOrigin(setup.baseUrl);
       if (!access.ok) {
         return show({ status: 'error', message: `Chrome didn't allow access to ${access.host}.`, hint: 'Choose Allow when Chrome asks, then test again.' });
       }
@@ -240,15 +264,17 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     }
     try {
       await saved;
-      // The worker tests the provider in use. Once that changed, this test is no longer wanted.
+      // The worker tests the provider in use. Once that changed here, this test is no longer wanted, and if another
+      // window changed it, the worker refuses.
       if (mine !== gen.current) return;
-      const res = await send({ type: 'test' });
+      const res = await send({ type: 'test', provider: setup });
+      if (!res.ok && res.error === SETUP_CHANGED) return show(DROPPED);
       // A test the worker never answered says nothing about the connection.
       const answered = res.ok || res.code !== 'no-answer';
       if (mine === gen.current && answered) {
-        const t: LastTest = { sig: signature(draft), ok: res.ok, message: res.ok ? undefined : res.error, at: Date.now() };
+        const t: LastTest = { sig: signature(setup), ok: res.ok, message: res.ok ? undefined : res.error, at: Date.now() };
         // Erased or changed elsewhere meanwhile: the result says nothing about what is set up now.
-        if (!(await saveLastTest(t, draft))) return show({ status: 'idle' });
+        if (!(await saveLastTest(t, setup))) return show({ status: 'idle' });
         if (mine === gen.current) setLast(t);
       }
       if (res.ok) show({ status: 'ok', suggestions: res.data });

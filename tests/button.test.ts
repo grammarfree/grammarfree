@@ -4,9 +4,9 @@
   paused', 'grammarfree is paused on <host>' or 'grammarfree is off on <host>'. The badge
   says '||' while paused and 'off' while switched off, and is empty otherwise.
 */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '../src/core/storage';
-import type { Request, Settings } from '../src/core/types';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS, eraseAll, SETTINGS_VERSION, SETUP_CHANGED } from '../src/core/storage';
+import type { ProviderConfig, Request, Settings } from '../src/core/types';
 
 type Listener = (...args: any[]) => unknown;
 const hooks = () => {
@@ -33,9 +33,14 @@ const alarms = new Map<string, number>();
 
 /** Each change to the header rule, with how many message listeners there were at the time. */
 const ruleUpdates: object[] = [];
+/** Runs while an AI request waits to go out. */
+let beforeSending: (() => Promise<unknown>) | undefined;
 
 const chromeMock = {
-  declarativeNetRequest: { updateSessionRules: async (update: object) => void ruleUpdates.push({ ...update, listeners: onMessage.fns.length }) },
+  declarativeNetRequest: { updateSessionRules: async (update: { addRules?: unknown[] }) => {
+    ruleUpdates.push({ ...update, listeners: onMessage.fns.length });
+    if (update.addRules?.length) await beforeSending?.();
+  } },
   action: {
     // A paint can be held at its first step, so a test can act while it is in flight.
     setIcon: async () => {
@@ -59,6 +64,11 @@ const chromeMock = {
       set: async (o: Record<string, unknown>) => {
         Object.assign(local, structuredClone(o));
         const changes = Object.fromEntries(Object.keys(o).map((k) => [k, { newValue: o[k] }]));
+        onChanged.fns.forEach((f) => f(changes, 'local'));
+      },
+      clear: async () => {
+        const changes = Object.fromEntries(Object.entries(local).map(([k, oldValue]) => [k, { oldValue }]));
+        for (const k of Object.keys(local)) delete local[k];
         onChanged.fns.forEach((f) => f(changes, 'local'));
       },
     },
@@ -252,6 +262,24 @@ describe('toolbar button', () => {
     expect(badges.get('default')).toBe('');
   });
 
+  it('keeps no site of a painted tab after an erase, and still repaints the tab', async () => {
+    tabs.set(9, 'https://erased.example/');
+    await saveSettings({ enabled: true, sitePauses: {}, disabledSites: ['erased.example'] });
+    await settle();
+    await send({ type: 'paint-button' }, { tab: { id: 9 } as chrome.tabs.Tab, frameId: 0, url: 'https://erased.example/' });
+    expect(badges.get(9)).toBe('off');
+    await eraseAll();
+    await settle();
+    expect(JSON.stringify(session)).not.toContain('.example');
+    expect(local).toEqual({ settings: { version: SETTINGS_VERSION, erased: expect.any(String) } });
+    expect(badges.get(9)).toBe('');
+    await saveSettings({ enabled: false });
+    await settle();
+    expect(badges.get(9)).toBe('||');
+    await saveSettings({ enabled: true });
+    await settle();
+  });
+
   it('repaints a tab as it is switched to, when a pause ended while it sat in the background', async () => {
     tabs.set(8, 'https://tab.example/');
     await saveSettings({ enabled: true, disabledSites: [], sitePauses: {}, pausedUntil: null });
@@ -272,6 +300,72 @@ describe('worker operation permissions', () => {
       { type: 'chatgpt-status' }, { type: 'pause-site', host: 'other.example', until: 'forever' }]) {
       expect(await send(request as Request, page)).toMatchObject({ ok: false });
     }
+  });
+
+  it('tests the stored provider only when the page names exactly that one', async () => {
+    const stored: ProviderConfig = { kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'made-up', apiKey: 'fixture-key' };
+    await saveSettings({ provider: stored, savedProviders: {}, fallbackProviders: [] });
+    const fetched = vi.fn(async (..._: unknown[]) => new Response('{}', { status: 400 }));
+    vi.stubGlobal('fetch', fetched);
+    const ask = (provider?: unknown) => send({ type: 'test', provider } as Request, {} as chrome.runtime.MessageSender);
+    for (const seen of [undefined, null, 'gemini', [], {}, { ...stored, apiKey: 'older-key' }, { ...stored, kind: 'anthropic' }, { ...stored, baseUrl: 'https://else.example' }, { ...stored, model: 'else' }]) {
+      expect(await ask(seen)).toEqual({ ok: false, error: SETUP_CHANGED });
+    }
+    expect(fetched).not.toHaveBeenCalled();
+    expect(await ask(stored)).toMatchObject({ ok: false, error: expect.not.stringContaining(SETUP_CHANGED) });
+    expect(fetched).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  describe('an AI setup that is erased or replaced while its request is on the way', () => {
+    const openai: ProviderConfig = { kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', model: 'made-up', apiKey: 'fixture-key' };
+    const gemini: ProviderConfig = { kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'made-up', apiKey: 'fixture-backup' };
+    const replace = () => saveSettings({ provider: { ...openai, apiKey: 'newer-key' } });
+    const fetched = vi.fn();
+    const ask = (req: unknown) => send(req as Request, {} as chrome.runtime.MessageSender);
+    beforeEach(async () => {
+      await saveSettings({ enabled: true, provider: openai, savedProviders: { gemini }, fallbackProviders: ['gemini'] });
+      fetched.mockReset().mockImplementation(async () => new Response('{}', { status: 400 }));
+      vi.stubGlobal('fetch', fetched);
+    });
+    afterEach(() => {
+      beforeSending = undefined;
+      vi.unstubAllGlobals();
+    });
+
+    it.each([['erased', eraseAll], ['replaced', replace]])('is not tested when it is %s before the request goes out', async (_, change) => {
+      beforeSending = change;
+      expect(await ask({ type: 'test', provider: openai })).toMatchObject({ ok: false, error: SETUP_CHANGED });
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it.each([['erased', eraseAll], ['replaced', replace]])('is not asked again after a refusal when it is %s meanwhile', async (_, change) => {
+      fetched.mockImplementation(async () => {
+        await change();
+        return new Response('{}', { status: 400 });
+      });
+      expect(await ask({ type: 'test', provider: openai })).toMatchObject({ ok: false, error: SETUP_CHANGED });
+      expect(fetched).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing more for a rewrite once erased, to a backup either', async () => {
+      fetched.mockImplementation(async () => {
+        await eraseAll();
+        return new Response('{}', { status: 400 });
+      });
+      expect(await ask({ type: 'rewrite', text: 'Made up.', mode: 'improve' })).toMatchObject({ ok: false });
+      expect(fetched).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists models for the stored setup only', async () => {
+      fetched.mockImplementation(async () => new Response('{"data":[{"id":"one"}]}'));
+      expect(await ask({ type: 'models', provider: openai })).toEqual({ ok: true, data: ['one'] });
+      for (const change of [replace, eraseAll]) {
+        await change();
+        expect(await ask({ type: 'models', provider: openai })).toMatchObject({ ok: false, error: SETUP_CHANGED });
+      }
+      expect(fetched).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('exposes only the current site preferences and opaque provider identity', async () => {

@@ -7,6 +7,10 @@ import type { Settings } from '../core/types';
  * in-page card, another settings tab). A change applies to the stored value, so it
  * keeps changes made meanwhile, and it survives this page closing at once (see
  * changeSettings).
+ *
+ * Each erase gives a new `update`, and the one before it saves nothing more and answers false. A part of
+ * a page that holds unsaved input takes `settings.erased` as its key, so an erase starts it afresh, and
+ * whatever the old one still had to save (a draft, a timer, an Undo) goes through its old `update`.
  */
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -30,9 +34,11 @@ export function useSettings() {
     return () => chrome.storage.onChanged.removeListener(onChange);
   }, []);
 
+  const erased = settings?.erased;
   const update = useCallback(async (patch: SettingsPatch): Promise<unknown> => {
     const before = shown.current;
     if (!before) return updateSettings(patch);
+    if (before.erased !== erased) return false;
     show(applyPatch(before, patch));
     pending.current++;
     try {
@@ -40,7 +46,7 @@ export function useSettings() {
     } finally {
       if (--pending.current === 0) reload();
     }
-  }, []);
+  }, [erased]);
 
   return { settings, update };
 }

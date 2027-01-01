@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DIRECT_SCOPE, redirectUriFor, type TokenSet } from '../src/core/chatgpt/oauth';
+import { DIRECT_SCOPE, JWKS_URL, jwksLoader, redirectUriFor, REVOKE_URL, TOKEN_URL, type TokenSet } from '../src/core/chatgpt/oauth';
 import { pickPort, signIn, type TabsApi } from '../src/core/chatgpt/flow';
 import { complete, listChatGptModels, pickModel, readResponse, responseError } from '../src/core/chatgpt/inference';
 import { getAccessToken, signOut } from '../src/core/chatgpt/session';
@@ -79,6 +79,8 @@ describe('signOut', () => {
     const out = await signOut({ kv, fetch: f });
     expect(out).toEqual({ revoked: true, status: { signedIn: false, planEnabled: false } });
     expect(f).toHaveBeenCalledTimes(1);
+    // The token goes to OpenAI's address and nowhere it points to.
+    expect(f.mock.calls[0]![1]).toMatchObject({ redirect: 'error' });
     expect(JSON.stringify(kv.data)).not.toContain('refresh-1');
     expect(JSON.stringify(kv.data)).not.toContain('access-1');
     expect((await loadState(kv)).hostId).toBe(HOST);
@@ -290,6 +292,72 @@ describe('sign-in flow', () => {
     expect((await loadState(h.kv)).account?.subject).toBe('someone-else');
   });
 
+  /** OpenAI hands out tokens, and then something goes wrong. Resolves to the error and the refresh tokens it was asked to revoke. */
+  async function failing(over: Partial<Record<string, (init?: RequestInit) => Promise<Response>>>, nonce?: string) {
+    const h = await harness();
+    const revoked: (string | null)[] = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      if (url === REVOKE_URL) {
+        revoked.push(new URLSearchParams(String(init?.body)).get('token'));
+        return new Response('');
+      }
+      return over[url] ? over[url](init) : url === JWKS_URL ? json((await signer()).jwks) : h.fetchMock(url, init);
+    }) as typeof fetch;
+    const tabs = fakeTabs((url, fire) => {
+      h.nonce(nonce ?? url.searchParams.get('nonce')!);
+      fire(7, { url: `${url.searchParams.get('redirect_uri')}?code=c&state=${url.searchParams.get('state')}&client_id=oaiapp_issued` });
+    });
+    const run = (extra = {}) => signIn(h.deps(tabs, { fetch: f, ...extra })).then(() => undefined, (e) => e);
+    return { ...h, f, run, revoked };
+  }
+  /** Never answers, and ends only when the request is aborted. */
+  const stalled = (init?: RequestInit) => new Promise<Response>((_, no) => init?.signal?.addEventListener('abort', () => no(init.signal!.reason)));
+  const stalledBody = async (init?: RequestInit) =>
+    new Response(new ReadableStream({ start: (c) => init?.signal?.addEventListener('abort', () => c.error(init.signal!.reason)) }));
+
+  it.each([
+    ['there is no ID token', 'invalid-id-token', { [TOKEN_URL]: async () => json({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }) }, {}],
+    ['the signing keys fail to load', 'network', { [JWKS_URL]: async () => { throw new TypeError('offline'); } }, { keys: true }],
+    ['the ID token fails its check', 'invalid-id-token', {}, { nonce: 'not-the-nonce' }],
+    ['the account is another one', 'account-mismatch', {}, { subject: 'someone-else' }],
+  ] as [string, string, Parameters<typeof failing>[0], { keys?: boolean; nonce?: string; subject?: string }][])('ends the new sign-in at OpenAI when %s', async (_, code, over, { keys, nonce, subject }) => {
+    const h = await failing(over, nonce);
+    if (subject) await writeState(() => ({ hostId: HOST, account: { clientId: 'oaiapp_issued', subject } }), h.kv);
+    expect(await h.run(keys && { jwks: jwksLoader(h.f) })).toMatchObject({ code });
+    await vi.waitFor(() => expect(h.revoked).toEqual(['refresh-1']));
+    expect((await loadState(h.kv)).tokens).toBeUndefined();
+  });
+
+  it.each([
+    ['the code exchange', TOKEN_URL, 'failed', []],
+    ['the signing keys', JWKS_URL, 'network', ['refresh-1']],
+  ])('gives up on %s when OpenAI stalls, before or after its headers', async (_, url, code, revoked) => {
+    for (const stall of [stalled, stalledBody]) {
+      const asked = vi.fn(stall);
+      const h = await failing({ [url]: asked });
+      vi.useFakeTimers();
+      // Fake timers leave AbortSignal.timeout alone.
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const ctl = new AbortController();
+        setTimeout(() => ctl.abort(new DOMException('t', 'TimeoutError')), ms);
+        return ctl.signal;
+      });
+      try {
+        let ended: unknown;
+        void h.run({ jwks: jwksLoader(h.f) }).then((e) => (ended = e));
+        await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(ended).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(ended).toMatchObject({ code });
+        expect(h.revoked).toEqual(revoked);
+      } finally {
+        timeout.mockRestore();
+        vi.useRealTimers();
+      }
+    }
+  });
+
   it('lets a different account sign in after sign-out', async () => {
     const h = await harness();
     await writeState(() => ({ hostId: HOST, account: { clientId: 'oaiapp_issued', subject: 'someone-else' }, tokens: tokens() }), h.kv);
@@ -395,6 +463,21 @@ describe('inference', () => {
     expect(pickModel(['x', 'y'], 'y')).toBe('y');
     expect(pickModel(['x', 'y'])).toBe('x');
     expect(pickModel([], undefined)).toBe('gpt-6.1-sol');
+  });
+
+  it.each(['erased', 'signed out'])('asks for no models when the sign-in was %s while its token was read', async (how) => {
+    const kv = signedIn();
+    const read = kv.get.bind(kv);
+    // Gone just after the first read, which still finds the token. Nothing tells this request.
+    vi.spyOn(kv, 'get').mockImplementationOnce(async (key) => {
+      const found = await read(key);
+      if (how === 'erased') delete kv.data[STORAGE_KEY];
+      else kv.data[STORAGE_KEY] = { hostId: HOST, account: { clientId: 'oaiapp_a' } };
+      return found;
+    });
+    const f = vi.fn().mockResolvedValue(json({ models: [] }));
+    await expect(listChatGptModels({ kv, fetch: f, now: () => NOW })).rejects.toMatchObject({ code: 'not-signed-in' });
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('fails a stream that never completes or says it failed', async () => {
