@@ -61,12 +61,12 @@ function routeOf(page) {
   return `/${path}`;
 }
 
-/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /start and /changelog). */
+/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /changelog). */
 function markCurrent(html, route, sections = false) {
   return html.replace(/<a ([^>]*?)href="([^"]+)"/g, (whole, before, href) => {
     const inSection =
       href === '/docs/'
-        ? route.startsWith('/docs/') || route === '/start' || route === '/changelog'
+        ? route.startsWith('/docs/') || route === '/changelog'
         : href.endsWith('/') && href !== '/' && route.startsWith(href);
     const state = href === route ? 'page' : sections && inSection ? 'true' : null;
     return state ? `<a ${before}href="${href}" aria-current="${state}"` : whole;

@@ -22,15 +22,16 @@ function upgrade(svg: SVGSVGElement) {
   const demo = svg.hasAttribute('data-demo-buddy');
   // A buddy in one of the docs' clips holds still while its clip is paused.
   const clip = host.closest('[data-clip]');
-  const draw = (mood: Mood) => render(<Buddy mood={mood} react size={24} still={!!clip?.hasAttribute('data-paused')} />, host);
+  const draw = (mood: Mood, count = 0) => render(<Buddy mood={mood} count={count} react size={24} still={!!clip?.hasAttribute('data-paused')} />, host);
   draw(moodOf(svg));
 
-  // The home page's example and the clips change its mood by setting data-mood on it.
+  // The home page, /start and the clips change its mood by setting data-mood on it, and what it is
+  // counting with data-count: one fewer is a tick of its pencil, as in the extension.
   const live = host.firstElementChild;
   if (!demo || !live) return;
   live.setAttribute('data-demo-buddy', '');
-  const redraw = () => draw(moodOf(live));
-  new MutationObserver(redraw).observe(live, { attributes: true, attributeFilter: ['data-mood'] });
+  const redraw = () => draw(moodOf(live), Number(live.getAttribute('data-count')) || 0);
+  new MutationObserver(redraw).observe(live, { attributes: true, attributeFilter: ['data-mood', 'data-count'] });
   if (clip) new MutationObserver(redraw).observe(clip, { attributes: true, attributeFilter: ['data-paused'] });
 }
 

@@ -1,0 +1,211 @@
+/*
+  The pages that are their own demo: home and /start. Writing on the left, a margin on the right that
+  runs the height of the window, notes in it beside the lines they are about, and the buddy at its foot.
+  Shared tokens, buttons, the card and the proof come from site.css.
+*/
+
+.proof {
+  --margin: #eceff5;
+  --note: 17rem;
+  --gap: 3.5rem;
+  --edge: clamp(20px, 4.5vw, 64px);
+  --page: min(100% - 2 * var(--edge), 84rem);
+  /* The product's strokes (src/ui/tokens.css) with their colour drawn in. A mask can't follow a phrase
+     over a line break, and a background can. tests/site-proof.test.ts holds the two together. */
+  --mark-correctness: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M0 3.5Q2.5 .9 5 3.5T10 3.5' fill='none' stroke='%23e5484d' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --mark-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7' viewBox='0 0 32 7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%233e6bef' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --mark-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%231f9d63'/%3E%3C/svg%3E");
+  --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%238d4fd8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  .proof {
+    --margin: #16171b;
+    --mark-correctness: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M0 3.5Q2.5 .9 5 3.5T10 3.5' fill='none' stroke='%23ff7b7b' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+    --mark-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7' viewBox='0 0 32 7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%237c9bff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    --mark-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%234cc38a'/%3E%3C/svg%3E");
+    --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%23b78cf5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+.proof [data-kind='correctness'] { --m: var(--mark-correctness); }
+.proof [data-kind='clarity'] { --m: var(--mark-clarity); }
+.proof [data-kind='engagement'] { --m: var(--mark-engagement); }
+.proof [data-kind='delivery'] { --m: var(--mark-delivery); }
+
+/* ---- The page and its margin ------------------------------------------------------------- */
+
+.proof::before { content: ''; position: fixed; z-index: -1; top: 0; bottom: 0; right: 0; background: var(--margin);
+  width: calc((100% - var(--page)) / 2 + var(--note) + var(--gap) / 2); }
+.proof { background: none; }
+html:has(> .proof) { background: var(--gf-paper); }
+.proof .site-head { position: static; border: 0; background: none; }
+/* One buddy is enough, and this page's has a job. Without scripts it keeps its place by the name. */
+@media (scripting: enabled) { .proof .wordmark .gf-buddy { display: none; } }
+/* Graphite is a touch too light on the margin's tint. */
+.proof .nav a:not(.nav-cta, [aria-current], :hover) { color: color-mix(in srgb, var(--gf-graphite) 82%, var(--gf-ink)); }
+.proof .site-head .wrap, .proof .site-foot .wrap { width: var(--page); max-width: none; padding-inline: 0; }
+.proof main { position: relative; width: var(--page); margin-inline: auto; container: page / inline-size; }
+
+.row { display: grid; grid-template-columns: minmax(0, 1fr) var(--note); column-gap: var(--gap); align-items: start; }
+.said { container: said / inline-size; }
+.proof main > section { padding-block: clamp(44px, 7vw, 100px); }
+.proof main > section.opening { padding-top: clamp(24px, 4vw, 56px); }
+
+.proof h1 { font-size: clamp(2.9rem, min(13.6cqi, 12.6vh), 8.25rem); max-width: 7.1em; font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; text-wrap: wrap; }
+.proof h2, .proof .line { font-size: clamp(2rem, 7.4cqi, 4.25rem); font-weight: 750; line-height: 1.14; letter-spacing: -0.035em; text-wrap: wrap; max-width: none; }
+.proof #marks .row + .row { margin-top: clamp(56px, 7vw, 104px); }
+.proof .said > p:not(.line), .proof .said > div > p { max-width: 36rem; margin-top: 20px; font-size: 1.1875rem; line-height: 1.6; }
+.proof .said > p:is(.lede, .invite) { max-width: 44rem; }
+.proof .lede { color: var(--gf-ink); }
+.proof .said > .invite { font-weight: 650; }
+.proof .actions { margin-top: 28px; }
+
+/* ---- Words with a mark -------------------------------------------------------------------- */
+
+/* Without scripts: the right words, with the swipe the product puts on a fix. */
+.was { display: none; }
+.slip:not(#s-aint) .now { background: linear-gradient(transparent 52%, color-mix(in srgb, var(--c) 30%, transparent) 52% 80%, transparent 80%); }
+
+@media (scripting: none), (scripting: initial-only), print { .when-live { display: none !important; } }
+@media screen and (scripting: enabled) {
+  .when-still { display: none !important; }
+  .slip .now { background: none !important; }
+  .slip:not([data-done]) { cursor: pointer; border-radius: 4px; }
+  .slip:not([data-done]) .was, .slip[data-done='kept'] .was { display: inline; }
+  .was::before { content: attr(data-was); }
+  /* The right words stay for screen readers; the visitor sees the mistake drawn in their place. */
+  .slip:not([data-done]) .now, .slip[data-done='kept'] .now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .slip:not([data-done]) .was {
+    --h: max(7px, 0.2em);
+    padding-bottom: 0.03em; border-radius: 4px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    background: var(--m) repeat-x 0 100% / auto var(--h);
+  }
+  .slip.is-near:not([data-done]) .was, .slip:hover:not([data-done]) .was { background-color: color-mix(in srgb, var(--c) var(--wash), transparent); }
+  .slip[data-active]:not([data-done]) .was { background-color: color-mix(in srgb, var(--c) var(--wash-open), transparent); }
+  /* A fix lands with the swipe, which then dries. */
+  .slip[data-done='fixed'] .now { background: none; animation: swipe 1600ms var(--gf-ease); }
+}
+@keyframes swipe {
+  0%, 45% { background-color: color-mix(in srgb, var(--c) 26%, transparent); }
+  100% { background-color: transparent; }
+}
+
+/* ---- Notes in the margin ------------------------------------------------------------------ */
+
+.notes { display: grid; gap: 28px; padding-top: clamp(4px, 1.4vw, 20px); font-size: 1rem; line-height: 1.5; }
+.opening .notes { padding-top: clamp(12px, 2.4vw, 36px); }
+.note { min-width: 0; }
+.note-kind { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+.note-kind .gf-mark { width: 30px; }
+.note .gf-proof { margin-top: 4px; font-size: 1rem; }
+.note-why { margin-top: 6px; color: color-mix(in srgb, var(--gf-graphite) 82%, var(--gf-ink)); }
+.note del { color: color-mix(in srgb, var(--gf-graphite) 82%, var(--gf-ink)); }
+.note-state { margin-top: 4px; }
+.note[data-done] .gf-proof, .note[data-done] .note-why { display: none; }
+.note[data-done] .gf-mark { background: var(--gf-faint); }
+.text-btn { padding: 4px 0; border: 0; background: none; color: var(--gf-ink); font: 600 1rem/1.3 var(--gf-ui); text-align: left;
+  text-decoration: underline 1px; text-underline-offset: 0.22em; cursor: pointer; }
+.text-btn:hover { text-decoration-thickness: 2px; }
+
+.makers { margin: 6px 0 22px; padding: 0; list-style: none; }
+.makers a { display: inline-flex; align-items: center; gap: 12px; min-height: 40px; font-weight: 400; text-decoration: none; }
+.makers a:hover { text-decoration: underline; }
+.makers .logo { width: 22px; height: 22px; }
+
+/* ---- The card a word opens ---------------------------------------------------------------- */
+
+.slip-card { position: absolute; z-index: 6; width: min(21rem, 100%); }
+.slip-card button { font: 600 var(--gf-fs-sm)/1 var(--gf-ui); cursor: pointer; }
+.slip-card .fake-btn { height: 34px; }
+.slip-card .primary:hover { background: color-mix(in srgb, var(--gf-ink) 86%, var(--gf-paper)); }
+.slip-card .ghost:hover { background: var(--gf-wash); color: var(--gf-ink); }
+.slip-card .ghost { background: none; }
+.slip-card .gf-proof, .slip-card .card-reason { font-size: 1rem; }
+.card-keys { display: none; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--gf-rule); font-size: 0.8125rem; }
+.slip-card:has(:focus-visible) .card-keys { display: block; }
+
+/* ---- The buddy at the foot of the margin ------------------------------------------------- */
+
+.dock { position: fixed; display: flex; clip-path: inset(-24px 0 0 0); z-index: 5; bottom: 0; right: 0; align-items: center; gap: 18px; background: var(--margin); box-shadow: 0 -10px 10px var(--margin);
+  width: calc((100% - var(--page)) / 2 + var(--note) + var(--gap) / 2);
+  padding: 16px calc((100vw - var(--page)) / 2) 24px calc(var(--gap) / 2); }
+.dock-buddy { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.dock-buddy .gf-buddy { width: 112px; height: 112px; }
+.dock .buddy-tag { top: 2px; right: -2px; min-width: 28px; height: 28px; font-size: 1rem; line-height: 28px; box-shadow: 0 0 0 3px var(--margin); }
+.dock-say { min-width: 0; line-height: 1.35; }
+.dock-say p { font-weight: 650; }
+
+/* ---- Facts, steps and the foot ------------------------------------------------------------ */
+
+.facts { display: grid; gap: 18px; margin-top: 36px; }
+.facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 24px; }
+.facts dt { font-weight: 650; }
+.facts dd { max-width: 34rem; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.short-steps { max-width: 36rem; margin-top: 24px; padding-left: 1.5em; font-size: 1.1875rem; line-height: 1.6; }
+.short-steps li + li { margin-top: 10px; }
+.short-steps li::marker { font-weight: 750; }
+
+.proof .site-foot { border: 0; background: none; padding-block: 24px 64px; }
+.proof .site-foot .wrap { display: block; padding-right: calc(var(--note) + var(--gap)); }
+
+/* ---- /start ------------------------------------------------------------------------------- */
+
+.proof main > #install { padding-top: 0; }
+.proof .provider-panel { max-width: 44rem; }
+.proof .provider-panel :is(p, .provider-pill-meta), .proof .provider-tab { font-size: 1rem; }
+.proof .provider-panel p { max-width: 36rem; }
+.proof .provider-panel > * + p { margin-top: 12px; }
+.do { counter-reset: do; margin: 0; padding: 0; list-style: none; }
+.do > li { counter-increment: do; padding-block: clamp(36px, 5vw, 64px); }
+.do > li:first-child { padding-top: 0; }
+.proof .do h2, .proof .after h2 { font-size: clamp(1.75rem, 5.6cqi, 3rem); }
+.do h2::before { content: counter(do) '. '; }
+.proof .btn-copy { display: flex; width: fit-content; margin-top: 16px; }
+.do .tick { display: flex; width: fit-content; align-items: center; gap: 10px; min-height: 44px; margin-top: 16px; font-weight: 600; cursor: pointer; }
+.do .tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--gf-ink); cursor: pointer; }
+.do > li[data-ticked] h2 { color: color-mix(in srgb, var(--gf-graphite) 82%, var(--gf-ink)); }
+.proof .after { padding-block: clamp(40px, 6vw, 80px); }
+.proof .after h3 { margin-top: 32px; }
+.proof .after .said p { font-size: 1.0625rem; }
+.proof .after .said > p { margin-top: 12px; }
+.proof .practice { display: block; width: 100%; max-width: 40rem; min-height: 9rem; margin-top: 24px; padding: 18px 20px; font-size: 1.375rem; line-height: 1.6; resize: vertical; }
+
+/* Chrome's extensions page, drawn small: only the two controls a step asks for are in ink. */
+.chrome-bit { max-width: 40rem; margin-top: 24px; overflow: hidden; border: 1px solid var(--gf-rule); border-radius: var(--gf-r-card); background: var(--gf-paper); font-size: 0.9375rem; color: color-mix(in srgb, var(--gf-graphite) 82%, var(--gf-ink)); }
+.chrome-bit > div { display: flex; white-space: nowrap; align-items: center; gap: 8px 14px; padding: 12px 16px; }
+.chrome-bit > div + div { border-top: 1px solid var(--gf-rule); }
+.chrome-bit .push { margin-left: auto; }
+.chrome-bit .is-it { padding: 6px 10px; border-radius: var(--gf-r-control); color: var(--gf-ink); font-weight: 650; outline: 2px solid var(--gf-ink); }
+.chrome-bit .pill { padding: 6px 10px; }
+.switch { display: inline-block; width: 30px; height: 18px; margin-left: 8px; border-radius: 99px; background: var(--gf-ink); vertical-align: -4px; }
+.switch::after { content: ''; display: block; width: 14px; height: 14px; margin: 2px 2px 2px 14px; border-radius: 50%; background: var(--gf-paper); }
+
+/* ---- No room for a margin: notes go under their lines, the buddy on a bar along the bottom --- */
+
+@media (max-width: 63.99rem) {
+  .proof::before { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+  .notes, .opening .notes { padding: 0; }
+  /* The headline's two are in the card a tap opens, so they'd only push the page down here. */
+  @media (scripting: enabled) { .opening .notes { display: none; } }
+  .notes { gap: 20px; max-width: 36rem; }
+  .note-plain { columns: 2; column-gap: 24px; }
+  .note-plain .makers { break-before: avoid; break-inside: avoid; }
+  .proof .site-foot .wrap { padding-right: 0; }
+  .proof:has(.dock) { padding-bottom: 84px; }
+  .dock { left: 0; width: auto; padding: 8px var(--edge); gap: 16px; }
+  .dock-buddy .gf-buddy { width: 60px; height: 60px; }
+  .dock .buddy-tag { top: -2px; right: -6px; min-width: 22px; height: 22px; font-size: 0.8125rem; line-height: 22px; }
+  .dock-say { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+}
+@media (max-width: 40rem) {
+  .facts > div { grid-template-columns: minmax(0, 1fr); }
+  .proof .actions .btn { width: 100%; }
+}
+@media (forced-colors: active) {
+  .slip:not([data-done]) .was { forced-color-adjust: none; color: CanvasText; }
+  .slip-card, .dock { border: 1px solid CanvasText; }
+  .switch { forced-color-adjust: none; background: CanvasText; }
+}

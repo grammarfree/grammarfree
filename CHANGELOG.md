@@ -33,6 +33,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.
 - **No duplicate browser spellcheck lines**: Suppresses Chrome's built-in dotted red underline while grammarfree is active in a field, and keeps the buddy clear of card borders and password manager icons.
 - **Settings changes stick**: a change made in Settings or the popup is kept even if you close it straight away, and erasing all data no longer brings some of it back when a change was still being saved.
+- **A website that checks itself**: the home page carries ten planted mistakes with the real marks under them, and you fix it as you read. Installing is four short steps with a box that shows when grammarfree is working.
 
 ### Fixed
 
