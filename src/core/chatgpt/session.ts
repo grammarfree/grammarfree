@@ -71,7 +71,13 @@ export function getAccessToken(deps: SessionDeps = {}): Promise<string> {
       }
       throw e;
     }
-    await write((cur) => ({ ...cur, tokens: next }));
+    try {
+      await write((cur) => ({ ...cur, tokens: next }));
+    } catch (e) {
+      // Erased meanwhile: the erase could only revoke the token this one replaced.
+      if (e instanceof ChatGptError) void revoke({ account: s.account, tokens: next }, { fetch: f });
+      throw e;
+    }
     return next.accessToken;
   }, deps.signal);
 }
@@ -84,6 +90,19 @@ export async function currentStatus(kv: KV = chromeKV()): Promise<ChatGptStatus>
 /** How long each revocation request may take before sign-out goes on without it. */
 export const REVOKE_TIMEOUT_MS = 8000;
 
+/** Asks OpenAI to revoke a sign-in's refresh token: twice at most, each bounded. Says whether none is left there. */
+export async function revoke({ account, tokens }: ChatGptState, deps: SessionDeps = {}): Promise<boolean> {
+  const refreshToken = tokens?.refreshToken;
+  let revoked = !refreshToken;
+  if (refreshToken && account) {
+    const request = { clientId: account.clientId, refreshToken };
+    for (let attempt = 0; attempt < 2 && !revoked; attempt++) {
+      revoked = await within(deps.fetch ?? fetch, REVOKE_TIMEOUT_MS, deps.signal, timed => revokeRefreshToken(timed, request));
+    }
+  }
+  return revoked;
+}
+
 /**
  * Drops every token here first, so sign-out never waits on the network, then
  * asks OpenAI to revoke the refresh token (twice at most, each bounded).
@@ -92,19 +111,10 @@ export const REVOKE_TIMEOUT_MS = 8000;
  */
 export async function signOut(deps: SessionDeps = {}): Promise<{ revoked: boolean; status: ChatGptStatus }> {
   const kv = deps.kv ?? chromeKV();
-  const f = deps.fetch ?? fetch;
   endSessions();
   const { before, status } = await withLock(async () => {
     const before = await loadState(kv);
     return { before, status: statusOf(await writeState(withoutTokens, kv)) };
   });
-  const refreshToken = before.tokens?.refreshToken;
-  let revoked = !refreshToken;
-  if (refreshToken && before.account) {
-    const request = { clientId: before.account.clientId, refreshToken };
-    for (let attempt = 0; attempt < 2 && !revoked; attempt++) {
-      revoked = await within(f, REVOKE_TIMEOUT_MS, deps.signal, timed => revokeRefreshToken(timed, request));
-    }
-  }
-  return { revoked, status };
+  return { revoked: await revoke(before, deps), status };
 }

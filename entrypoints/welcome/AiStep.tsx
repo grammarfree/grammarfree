@@ -65,8 +65,14 @@ export function AiStep(props: {
     tested.current = change.apiKey ?? '';
     setTest({ status: 'pending', kind });
     try {
-      await update((s) => switchProvider(s, kind, change));
-      const res = await send({ type: 'test' });
+      // The last call of the patch is the one saved.
+      let provider = settings.provider;
+      await update((s) => {
+        const next = switchProvider(s, kind, change);
+        provider = next.provider!;
+        return next;
+      });
+      const res = await send({ type: 'test', provider });
       if (res.ok) show({ status: 'ok', kind, suggestions: res.data });
       else show({ status: 'error', kind, ...plainError(kind, res.error) });
     } catch (e) {

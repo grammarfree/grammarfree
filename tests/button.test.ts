@@ -5,8 +5,9 @@
   says '||' while paused and 'off' while switched off, and is empty otherwise.
 */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '../src/core/storage';
-import type { Request, Settings } from '../src/core/types';
+import { DEFAULT_SETTINGS, eraseAll } from '../src/core/storage';
+import type { ProviderConfig, Request, Settings } from '../src/core/types';
+import { SETUP_CHANGED } from '../src/pages/connection';
 
 type Listener = (...args: any[]) => unknown;
 const hooks = () => {
@@ -59,6 +60,11 @@ const chromeMock = {
       set: async (o: Record<string, unknown>) => {
         Object.assign(local, structuredClone(o));
         const changes = Object.fromEntries(Object.keys(o).map((k) => [k, { newValue: o[k] }]));
+        onChanged.fns.forEach((f) => f(changes, 'local'));
+      },
+      clear: async () => {
+        const changes = Object.fromEntries(Object.entries(local).map(([k, oldValue]) => [k, { oldValue }]));
+        for (const k of Object.keys(local)) delete local[k];
         onChanged.fns.forEach((f) => f(changes, 'local'));
       },
     },
@@ -252,6 +258,24 @@ describe('toolbar button', () => {
     expect(badges.get('default')).toBe('');
   });
 
+  it('keeps no site of a painted tab after an erase, and still repaints the tab', async () => {
+    tabs.set(9, 'https://erased.example/');
+    await saveSettings({ enabled: true, sitePauses: {}, disabledSites: ['erased.example'] });
+    await settle();
+    await send({ type: 'paint-button' }, { tab: { id: 9 } as chrome.tabs.Tab, frameId: 0, url: 'https://erased.example/' });
+    expect(badges.get(9)).toBe('off');
+    await eraseAll();
+    await settle();
+    expect(JSON.stringify(session)).not.toContain('.example');
+    expect(local).toEqual({});
+    expect(badges.get(9)).toBe('');
+    await saveSettings({ enabled: false });
+    await settle();
+    expect(badges.get(9)).toBe('||');
+    await saveSettings({ enabled: true });
+    await settle();
+  });
+
   it('repaints a tab as it is switched to, when a pause ended while it sat in the background', async () => {
     tabs.set(8, 'https://tab.example/');
     await saveSettings({ enabled: true, disabledSites: [], sitePauses: {}, pausedUntil: null });
@@ -272,6 +296,21 @@ describe('worker operation permissions', () => {
       { type: 'chatgpt-status' }, { type: 'pause-site', host: 'other.example', until: 'forever' }]) {
       expect(await send(request as Request, page)).toMatchObject({ ok: false });
     }
+  });
+
+  it('tests the stored provider only when the page names exactly that one', async () => {
+    const stored: ProviderConfig = { kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'made-up', apiKey: 'fixture-key' };
+    await saveSettings({ provider: stored, savedProviders: {}, fallbackProviders: [] });
+    const fetched = vi.fn(async (..._: unknown[]) => new Response('{}', { status: 400 }));
+    vi.stubGlobal('fetch', fetched);
+    const ask = (provider?: unknown) => send({ type: 'test', provider } as Request, {} as chrome.runtime.MessageSender);
+    for (const seen of [undefined, null, 'gemini', [], {}, { ...stored, apiKey: 'older-key' }, { ...stored, kind: 'anthropic' }, { ...stored, baseUrl: 'https://else.example' }, { ...stored, model: 'else' }]) {
+      expect(await ask(seen)).toEqual({ ok: false, error: SETUP_CHANGED });
+    }
+    expect(fetched).not.toHaveBeenCalled();
+    expect(await ask(stored)).toMatchObject({ ok: false, error: expect.not.stringContaining(SETUP_CHANGED) });
+    expect(fetched).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('exposes only the current site preferences and opaque provider identity', async () => {

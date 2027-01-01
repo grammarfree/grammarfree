@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { OTHER_WAYS } from '../../src/core/chatgpt/copy';
 import { mayContact, PROVIDERS } from '../../src/core/providers';
-import { isProviderConfigured, send, type SettingsPatch } from '../../src/core/storage';
+import { isProviderConfigured, locked, send, type SettingsPatch } from '../../src/core/storage';
 import type { ProviderConfig, ProviderKind, Settings, Suggestion } from '../../src/core/types';
-import { clearLastTest, CONN_LABEL, connState, loadLastTest, sameProvider, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
+import { clearLastTest, CONN_LABEL, connState, isStored, loadLastTest, sameProvider, saveLastTest, SETUP_CHANGED, signature, type LastTest } from '../../src/pages/connection';
 import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
 import { ensureOrigin } from '../../src/pages/permissions';
 import { ConnectionResult } from '../../src/pages/ConnectionResult';
@@ -39,6 +39,9 @@ type TestState =
   | { status: 'pending' }
   | { status: 'ok'; suggestions: Suggestion[] }
   | { status: 'error'; message: string; hint?: string };
+
+/** A test ended because the setup it was for is no longer the stored one. */
+const DROPPED: TestState = { status: 'error', message: SETUP_CHANGED };
 
 function hintFor(kind: ProviderKind, message: string): string | undefined {
   if (/\b(401|403)\b|api key|invalid|unauthori[sz]ed|permission_denied|forbidden/i.test(message)) {
@@ -141,7 +144,8 @@ export function Connection({ settings, update }: { settings: Settings; update: (
       setModels([]);
       setModelsNote('');
     }
-    setTest({ status: 'idle' });
+    // The worker may have refused the test before this page heard why.
+    setTest((t) => (t.status === 'pending' || t === DROPPED ? DROPPED : { status: 'idle' }));
     setDraft(settings.provider);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.provider]);
@@ -202,12 +206,17 @@ export function Connection({ settings, update }: { settings: Settings; update: (
   const refresh = async () => {
     const mine = gen.current;
     const note = (text: string) => mine === gen.current && setModelsNote(text);
+    // Saved before Chrome asks for access, as in runTest.
+    flush();
     try {
       const access = await ensureOrigin(draft.baseUrl);
       if (!access.ok) return note(`Chrome didn't allow access to ${access.host}.`);
     } catch {
       return note("That server address doesn't look right.");
     }
+    // Erased or changed elsewhere while Chrome asked: this setup's key goes nowhere. The lock lets earlier saves land first.
+    if (!(await locked(() => isStored(draft)))) return note(SETUP_CHANGED);
+    if (mine !== gen.current) return;
     setLoadingModels(true);
     const res = await send({ type: 'models', provider: draft });
     setLoadingModels(false);
@@ -240,9 +249,11 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     }
     try {
       await saved;
-      // The worker tests the provider in use. Once that changed, this test is no longer wanted.
+      // The worker tests the provider in use. Once that changed here, this test is no longer wanted, and if another
+      // window changed it, the worker refuses.
       if (mine !== gen.current) return;
-      const res = await send({ type: 'test' });
+      const res = await send({ type: 'test', provider: draft });
+      if (!res.ok && res.error === SETUP_CHANGED) return show(DROPPED);
       // A test the worker never answered says nothing about the connection.
       const answered = res.ok || res.code !== 'no-answer';
       if (mine === gen.current && answered) {

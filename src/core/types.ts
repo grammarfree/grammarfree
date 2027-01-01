@@ -221,7 +221,8 @@ export type Request =
   | { type: 'synonyms'; word: string; sentence: string }
   | { type: 'tone'; text: string }
   | { type: 'compose'; prompt: string; goals?: Goals; styleId?: string | null }
-  | { type: 'test' }
+  // Tests the stored provider, and only if it is the one named here: the one the page showed.
+  | { type: 'test'; provider: ProviderConfig }
   // Sign in with ChatGPT. Only extension pages may send these (see handle in the worker); none carries or returns a token.
   | { type: 'chatgpt-status' }
   | { type: 'chatgpt-sign-in' }

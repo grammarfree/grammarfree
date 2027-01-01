@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JWKS_URL, TOKEN_URL, type Jwks } from '../src/core/chatgpt/oauth';
-import { eraseAll } from '../src/core/storage';
+import { JWKS_URL, REVOKE_URL, TOKEN_URL, type Jwks } from '../src/core/chatgpt/oauth';
+import { eraseAll, updateSettings } from '../src/core/storage';
 import type { Request, Response } from '../src/core/types';
 import { json, signer } from './helpers/chatgpt';
 
@@ -20,6 +20,13 @@ let answers = true;
 let log: string[] = [];
 /** Requests to OpenAI held here until released, by address. */
 let hold: Record<string, Promise<void>> = {};
+/** Refresh tokens OpenAI was asked to revoke, and its answer. */
+let revoked: (string | null)[] = [];
+let revoking: () => Promise<globalThis.Response>;
+/** Runs just before the worker's new ChatGPT record lands in storage. */
+let landing: (() => Promise<unknown>) | undefined;
+/** The worker's listeners for storage changes. Only the ChatGPT record's are played here. */
+const onStored: ((changes: object, area: string) => void)[] = [];
 let sign: Awaited<ReturnType<typeof signer>>['sign'];
 let jwks: Jwks;
 let authorize: URL | undefined;
@@ -50,6 +57,10 @@ async function openAi(input: string, init?: RequestInit): Promise<globalThis.Res
   const url = String(input);
   // Nothing listens on the callback ports.
   if (url.startsWith('http://127.0.0.1')) throw new TypeError('refused');
+  if (url === REVOKE_URL) {
+    revoked.push(new URLSearchParams(String(init?.body)).get('token'));
+    return revoking();
+  }
   const kind = url === TOKEN_URL ? 'token' : url === JWKS_URL ? 'jwks' : 'models';
   log.push(kind);
   init?.signal?.addEventListener('abort', () => log.push(`${kind} aborted`));
@@ -57,6 +68,7 @@ async function openAi(input: string, init?: RequestInit): Promise<globalThis.Res
   init?.signal?.throwIfAborted();
   if (kind === 'jwks') return json(jwks);
   if (kind === 'models') return json({ data: [] });
+  if (new URLSearchParams(String(init?.body)).get('grant_type') === 'refresh_token') return json({ access_token: 'made-up-access-2', refresh_token: 'made-up-refresh-2', expires_in: 3600 });
   const idToken = await sign({ aud: 'oaiapp_issued', sub: 'made-up', email: 'made-up@example.com', nonce: authorize!.searchParams.get('nonce'), exp: Date.now() / 1000 + 600 });
   return json({ access_token: 'made-up-access', refresh_token: 'made-up-refresh', id_token: idToken, expires_in: 3600, scope: 'openid chatgpt.tokens.use.direct' });
 }
@@ -91,14 +103,22 @@ beforeAll(async () => {
       local: {
         get: async (keys: string | string[] | null) =>
           structuredClone(keys === null ? stored : Object.fromEntries([keys].flat().filter((k) => k in stored).map((k) => [k, stored[k]]))),
-        set: async (items: object) => void Object.assign(stored, structuredClone(items)),
+        set: async (items: object) => {
+          if ('chatgpt' in items) await landing?.();
+          Object.assign(stored, structuredClone(items));
+        },
         remove: async (keys: string | string[]) => [keys].flat().forEach((k) => delete stored[k]),
         clear: async () => {
           log.push('cleared');
+          const { chatgpt } = stored;
           stored = {};
+          if (chatgpt) onStored.forEach((f) => f({ chatgpt: { oldValue: chatgpt } }, 'local'));
+          // Chrome's answer comes a moment after the data is gone.
+          await new Promise((ok) => setTimeout(ok, 5));
         },
       },
-      onChanged: event(),
+      session: { get: async () => ({}), set: async () => {} },
+      onChanged: { addListener: (f: (typeof onStored)[number]) => void onStored.push(f) },
     },
     tabs: {
       create: async ({ url }: { url: string }) => {
@@ -118,7 +138,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  [stored, heard, answers, log, hold, authorize] = [{}, true, true, [], {}, undefined];
+  [stored, heard, answers, log, hold, authorize, revoked, landing] = [{}, true, true, [], {}, undefined, [], undefined];
+  revoking = async () => new Response('');
 });
 
 describe('erasing while a ChatGPT sign-in is open', () => {
@@ -204,6 +225,96 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     stored = { settings: { dialect: 'british' }, chatgpt: { hostId: 'made-up' } };
     const late = new Promise((ok) => setTimeout(ok, 200, 'still waiting'));
     expect(await Promise.race([eraseAll(), late])).toBeUndefined();
+    expect(stored).toEqual({});
+  });
+});
+
+describe('erasing while signed in with ChatGPT', () => {
+  const signedIn = (expiresAt = Date.now() + 3_600_000) => ({
+    settings: { provider: { kind: 'chatgpt', account: 'made-up@example.com' } },
+    chatgpt: {
+      hostId: 'urn:uuid:11111111-1111-4111-8111-111111111111',
+      account: { clientId: 'oaiapp_issued', subject: 'made-up', email: 'made-up@example.com' },
+      tokens: { accessToken: 'made-up-access', refreshToken: 'made-up-refresh', tokenType: 'Bearer', expiresAt, scopes: ['openid', 'chatgpt.tokens.use.direct'], savedAt: 1 },
+    },
+  });
+  /** Makes the worker renew an expired sign-in. */
+  const renew = () => post({ type: 'models', provider: { kind: 'chatgpt' } });
+  const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms, 'still waiting'));
+
+  it('revokes the sign-in at OpenAI, without storing it again', async () => {
+    stored = signedIn();
+    await eraseAll();
+    await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh']));
+    await pause(5);
+    expect(stored).toEqual({});
+  });
+
+  it.each([
+    ['cannot be reached', async () => { throw new TypeError('offline'); }],
+    ['refuses', async () => new Response('', { status: 500 })],
+    ['never answers', () => new Promise<globalThis.Response>(() => {})],
+  ])('erases at once when OpenAI %s', async (_, answer) => {
+    revoking = answer;
+    stored = signedIn();
+    expect(await Promise.race([eraseAll(), pause(200)])).toBeUndefined();
+    expect(stored).toEqual({});
+    await vi.waitFor(() => expect(revoked.length).toBeGreaterThan(0));
+    await pause(5);
+    expect(stored).toEqual({});
+  });
+
+  it('asks OpenAI nothing when there was no sign-in, or it was signed out', async () => {
+    const { settings, chatgpt: { tokens: _, ...left } } = signedIn();
+    for (const was of [{ settings }, { settings, chatgpt: left }]) {
+      stored = was;
+      await eraseAll();
+      await pause(5);
+    }
+    expect(revoked).toEqual([]);
+  });
+
+  it('does not wait for a renewal under way, which then stores nothing and is revoked too', async () => {
+    stored = signedIn(0);
+    const release = holding('token');
+    const answer = renew();
+    await vi.waitFor(() => expect(log).toContain('token'));
+    expect(await Promise.race([eraseAll(), pause(200)])).toBeUndefined();
+    expect(stored).toEqual({});
+    release();
+    expect(await answer).toMatchObject({ ok: false });
+    await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh', 'made-up-refresh-2']));
+    expect(stored).toEqual({});
+  });
+
+  it('leaves no token and no email when a renewal and a settings save land inside the erase', async () => {
+    stored = signedIn(0);
+    let erased: Promise<void> | undefined;
+    let saved: Promise<unknown> | undefined;
+    // The renewal has read the record and is about to write it: erase now, and let it land only after the clearing if it can.
+    landing = async () => {
+      landing = undefined;
+      erased = eraseAll();
+      saved = updateSettings({ provider: { kind: 'chatgpt', account: 'made-up@example.com' } }, 'chatgpt');
+      for (let i = 0; i < 20 && !log.includes('cleared'); i++) await pause(1);
+    };
+    await renew();
+    await Promise.all([erased, saved]);
+    await pause(5);
+    expect(log).toContain('cleared');
+    expect(stored).toEqual({});
+  });
+
+  it('stores nothing when a sign-in makes its host id after the clearing', async () => {
+    let free!: () => void;
+    void locks.request('grammarfree:chatgpt', () => new Promise<void>((ok) => (free = ok)));
+    const answer = post({ type: 'chatgpt-sign-in' });
+    await pause(5);
+    const erased = eraseAll();
+    await vi.waitFor(() => expect(log).toContain('cleared'));
+    free();
+    await erased;
+    expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
     expect(stored).toEqual({});
   });
 });

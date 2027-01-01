@@ -12,7 +12,7 @@
   <section class="paper-sheet mint" aria-labelledby="title">
     <div class="wrap policy-head">
       <h1 id="title">Privacy policy</h1>
-      <p class="meta">For the grammarfree Chrome extension and this website. Updated December 31, 2026.</p>
+      <p class="meta">For the grammarfree Chrome extension and this website. Updated January 1, 2027.</p>
     </div>
     <div class="wrap policy">
     <nav class="toc" aria-labelledby="toc-title">
@@ -85,7 +85,7 @@
         <li><strong>Clearing these, and incognito:</strong> <em>Reset local stats</em>, at the end of <em>Stats &amp; learning</em>, clears the counts and both lists of words. Nothing you do in an incognito window is added to them. What you choose to save there, such as a report, a dictionary word or a setting, is still kept.</li>
         <li><strong>The last update check,</strong> only if you installed grammarfree from GitHub: when it ran, the newer version it found, if any, and the update notice you last dismissed.</li>
       </ul>
-      <p>Two things are kept only briefly. To show on the toolbar button that grammarfree is paused or off, the extension remembers the host name of each tab it has painted the button for, in Chrome’s session storage (never full URL paths or query strings). That is held in memory, dropped when the tab loads a new page or closes, and cleared when Chrome restarts. And to avoid checking the same paragraph twice, it keeps recent results in memory until Chrome stops the extension’s background process, which it does often. The list of changes you can undo is remembered only until you leave or reload the page.</p>
+      <p>Two things are kept only briefly. To show on the toolbar button that grammarfree is paused or off, the extension remembers the host name of each tab it has painted the button for, in Chrome’s session storage (never full URL paths or query strings). That is held in memory, dropped when the tab loads a new page or closes or you erase your data, and cleared when Chrome restarts. And to avoid checking the same paragraph twice, it keeps recent results in memory until Chrome stops the extension’s background process, which it does often. The list of changes you can undo is remembered only until you leave or reload the page.</p>
 
       <h2 id="pages">What web pages can see</h2>
       <p>To draw underlines, cards, the buddy and the assistant panel, grammarfree adds its own element to the pages you write on. The page’s scripts can see that element and what it shows, including the suggestions for your text. The fonts grammarfree uses can also be loaded by any page. A site could use either to tell that grammarfree is installed. When you accept a suggestion, the site sees the changed text, just as if you’d typed it.</p>
@@ -103,7 +103,7 @@
       <p>The provider you connect, and any backup that gets a request, receives the text described above and handles it under its own terms and privacy policy, not this one. Check them before sending anything sensitive.</p>
       <ul>
         <li><strong>Google Gemini, free tier.</strong> Google may use text sent on the free tier to improve its products, and people may review it. Read the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>. For private writing, use a paid key or an AI on your own computer.</li>
-        <li><strong>ChatGPT.</strong> With Continue with ChatGPT, the text goes to OpenAI under your ChatGPT account and plan, and OpenAI’s terms apply. grammarfree can’t see your chats. Signing out revokes the sign-in with OpenAI.</li>
+        <li><strong>ChatGPT.</strong> With Continue with ChatGPT, the text goes to OpenAI under your ChatGPT account and plan, and OpenAI’s terms apply. grammarfree can’t see your chats. Signing out revokes the sign-in with OpenAI. So does erasing all grammarfree data, if OpenAI can be reached then; if not, disconnect grammarfree in your ChatGPT settings.</li>
         <li><strong>OpenAI API keys, OpenRouter, Groq, Together, Anthropic and others.</strong> Their own terms apply to anything you send them.</li>
         <li><strong>Chrome built-in AI, Ollama and LM Studio</strong> on your computer don’t send your text to anyone.</li>
       </ul>
@@ -125,7 +125,7 @@
       <h2 id="delete">Deleting your data</h2>
       <ul>
         <li>To delete everything, remove grammarfree: open <code>chrome://extensions</code> and choose <strong>Remove</strong> on grammarfree. Chrome deletes everything it stored.</li>
-        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, styles, dictionary, dismissals, reports and counts above in one go.</li>
+        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, ChatGPT sign-in, styles, dictionary, dismissals, reports and counts above in one go.</li>
         <li>To delete one kind, remove its words, styles or sites in Settings, or choose <strong>Clear reports</strong>. Files you exported are yours; they sit wherever your browser saved them, and deleting them is up to you.</li>
         <li>To stop a key from working anywhere, delete or revoke it on the provider’s website.</li>
       </ul>

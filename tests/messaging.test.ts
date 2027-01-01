@@ -25,11 +25,11 @@ describe('send', () => {
 
   it('passes an answer through, and keeps the words for other failures', async () => {
     sendMessage.mockResolvedValueOnce({ ok: false, error: 'No key.' });
-    await expect(send({ type: 'test' })).resolves.toEqual({ ok: false, error: 'No key.' });
+    await expect(send({ type: 'test', provider: { kind: 'gemini' } })).resolves.toEqual({ ok: false, error: 'No key.' });
     sendMessage.mockRejectedValueOnce(new Error('Extension context invalidated.'));
-    await expect(send({ type: 'test' })).resolves.toEqual(UPDATED);
+    await expect(send({ type: 'test', provider: { kind: 'gemini' } })).resolves.toEqual(UPDATED);
     sendMessage.mockRejectedValueOnce(new Error('Something else.'));
-    await expect(send({ type: 'test' })).resolves.toEqual({ ok: false, error: 'Error: Something else.' });
+    await expect(send({ type: 'test', provider: { kind: 'gemini' } })).resolves.toEqual({ ok: false, error: 'Error: Something else.' });
   });
 
   it.each([

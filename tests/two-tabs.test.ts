@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let cells: unknown[] = [];
 let at = 0;
+/** What the component does as it mounts. Only Styles' own are run: Connection's need a page. */
+let onMount: (() => void)[] = [];
 const cell = (init: () => unknown) => {
   const i = at++;
   if (!(i in cells)) cells[i] = init();
@@ -19,7 +21,7 @@ vi.mock('preact/hooks', () => ({
     return [cells[i], (v: unknown) => (cells[i] = typeof v === 'function' ? v(cells[i]) : v)];
   },
   useRef: (current: unknown) => cells[cell(() => ({ current }))],
-  useEffect: () => {},
+  useEffect: (run: () => void, deps: unknown[]) => void (deps.length || onMount.push(run)),
   useId: () => 'id',
 }));
 let file = '';
@@ -30,12 +32,16 @@ import { Styles } from '../entrypoints/options/Styles';
 import { ConnectionResult } from '../src/pages/ConnectionResult';
 import { changeSettings, eraseAll, loadSettings, SETTINGS_VERSION, updateSettings, type SettingsPatch } from '../src/core/storage';
 import { blankStyle, exportStyles, STYLE_LIMITS } from '../src/core/styles';
-import type { ProviderConfig, Settings } from '../src/core/types';
+import type { ProviderConfig, Request, Settings } from '../src/core/types';
+import { SETUP_CHANGED } from '../src/pages/connection';
 
 let stored: Record<string, any> = {};
 /** Chrome's question about access to a site, and the worker's answer to a connection test. */
 let access: () => Promise<boolean>;
 let tested: () => Promise<unknown>;
+/** Messages to the worker, and what this page does when storage changes. */
+let sent: Request[] = [];
+let onChanged: ((changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void)[] = [];
 const queues = new Map<string, Promise<unknown>>();
 vi.stubGlobal('navigator', {
   locks: {
@@ -50,14 +56,25 @@ vi.stubGlobal('navigator', {
 vi.stubGlobal('window', globalThis);
 vi.stubGlobal('chrome', {
   permissions: { request: () => access() },
-  runtime: { sendMessage: async ({ type }: { type: string }) => (type === 'test' ? tested() : { ok: true, data: null }) },
+  runtime: {
+    sendMessage: async (req: Request) => {
+      sent.push(req);
+      return req.type === 'test' ? tested() : { ok: true, data: req.type === 'models' ? [] : null };
+    },
+  },
   storage: {
     local: {
       get: async (keys: string | null) => structuredClone(keys === null ? stored : { [keys]: stored[keys] }),
       set: async (items: object) => void Object.assign(stored, structuredClone(items)),
       remove: async (keys: string | string[]) => [keys].flat().forEach((k) => delete stored[k]),
-      clear: async () => void (stored = {}),
+      clear: async () => {
+        const gone = Object.fromEntries(Object.entries(stored).map(([k, oldValue]) => [k, { oldValue }]));
+        stored = {};
+        onChanged.forEach((f) => f(gone, 'local'));
+      },
     },
+    session: { get: async () => ({}), set: async () => {} },
+    onChanged: { addListener: (f: (typeof onChanged)[number]) => void onChanged.push(f), removeListener: () => {} },
   },
 });
 
@@ -81,11 +98,15 @@ async function tab(component: typeof Connection | typeof Styles) {
     saves.push(saved);
     return saved;
   };
-  [cells, at] = [[], 0];
+  [cells, at, onMount, onChanged] = [[], 0, [], []];
   const render = () => {
     at = 0;
     return [...nodes(component({ settings: shown, update }))];
   };
+  if (component === Styles) {
+    render();
+    [...onMount].forEach((run) => run());
+  }
   const find = (match: (n: Node) => boolean) => {
     const found = render().find(match);
     if (!found) throw new Error('not on the page');
@@ -126,7 +147,7 @@ const held = <T,>() => {
 };
 
 beforeEach(() => {
-  stored = {};
+  [stored, sent] = [{}, []];
   access = async () => true;
   tested = async () => ({ ok: true, data: [] });
 });
@@ -227,6 +248,61 @@ describe('testing the connection', () => {
     expect(stored).toEqual({});
     expect(results(page)).toEqual([]);
     expect(page.find(button('Test connection')).disabled).toBe(false);
+  });
+});
+
+describe('a test that runs after another window chose a provider', () => {
+  it('names the provider shown here, and says so when the worker refuses it', async () => {
+    await updateSettings({ provider: gemini });
+    const page = await tab(Connection);
+    tested = async () => ({ ok: false, error: SETUP_CHANGED });
+    await page.press(button('Test connection'));
+    await page.settle();
+    expect(sent).toContainEqual({ type: 'test', provider: gemini });
+    expect(page.render().filter((n) => n.type === ConnectionResult).map((n) => n.props!.outcome)).toEqual([{ ok: false, message: SETUP_CHANGED }]);
+    expect(stored.connection).toBeUndefined();
+  });
+});
+
+describe('refreshing the model list', () => {
+  const asked = () => sent.filter((m) => m.type === 'models');
+
+  it.each(['erased', 'replaced in another tab'])('sends nothing when the setup is %s while Chrome asks for access', async (how) => {
+    await updateSettings({ provider: other });
+    const page = await tab(Connection);
+    const prompt = held<boolean>();
+    access = prompt.ask;
+    page.find(button('Refresh')).onClick();
+    if (how === 'erased') await eraseAll();
+    else await updateSettings({ provider: newer });
+    prompt.release(true);
+    await page.settle();
+    expect(asked()).toEqual([]);
+    expect(page.find(button('Refresh')).disabled).toBe(false);
+  });
+
+  it('sends nothing, and brings no key back, when a typed key is erased while Chrome asks', async () => {
+    await updateSettings({ provider: other });
+    const page = await tab(Connection);
+    page.find((n) => n.type === KeyField).onChange('made-up-typed');
+    const prompt = held<boolean>();
+    access = prompt.ask;
+    page.find(button('Refresh')).onClick();
+    await page.settle();
+    await eraseAll();
+    prompt.release(true);
+    await page.settle();
+    expect(asked()).toEqual([]);
+    expect(stored).toEqual({});
+  });
+
+  it('asks with the setup shown here, a key just typed included', async () => {
+    await updateSettings({ provider: other });
+    const page = await tab(Connection);
+    page.find((n) => n.type === KeyField).onChange('made-up-typed');
+    await page.press(button('Refresh'));
+    await page.settle();
+    expect(asked()).toEqual([{ type: 'models', provider: { ...other, apiKey: 'made-up-typed' } }]);
   });
 });
 
@@ -383,5 +459,35 @@ describe('adding a style when another tab has taken the last place', () => {
     await page.press(button('New style'));
     expect(names()).toContain('New style');
     expect(page.alerts()).toEqual([]);
+  });
+});
+
+describe('undoing a deleted style after everything was erased in another tab', () => {
+  const style = (name: string) => ({ ...blankStyle(), id: `style:${name}`, name, instructions: 'made-up secret' });
+
+  it('restores nothing, even once something else was saved, and takes the notice away', async () => {
+    await updateSettings({ styles: [style('s0')], siteStyles: { 'made-up.example': 'style:s0' } });
+    const page = await tab(Styles);
+    await page.press(labelled('Delete s0'));
+    // Pressed just before the notice goes.
+    const { onClick: undo } = page.find(button('Undo'));
+    await eraseAll();
+    expect(page.render().some(button('Undo'))).toBe(false);
+    await undo();
+    expect(JSON.stringify(stored)).not.toContain('made-up');
+    await updateSettings({ dialect: 'british' });
+    await undo();
+    await page.settle();
+    expect(JSON.stringify(stored)).not.toContain('made-up');
+  });
+
+  it('still undoes a delete made after the erase', async () => {
+    await updateSettings({ styles: [style('s0')] });
+    const page = await tab(Styles);
+    await eraseAll();
+    await updateSettings({ styles: [style('s0')] });
+    await page.press(labelled('Delete s0'));
+    await page.press(button('Undo'));
+    expect(stored.settings.styles).toHaveLength(1);
   });
 });

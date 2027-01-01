@@ -1,6 +1,6 @@
 import {
-  CALLBACK_PORTS, ChatGptError, buildAuthorizeUrl, exchangeCode, isCallback, jwksLoader, newAttempt, parseCallback, redirectUriFor,
-  verifyIdToken, type Jwks,
+  CALLBACK_PORTS, ChatGptError, buildAuthorizeUrl, exchangeCode, isCallback, jwksLoader, newAttempt, newHostId, parseCallback,
+  redirectUriFor, verifyIdToken, type Jwks,
 } from './oauth';
 import type { SessionDeps } from './session';
 import { chromeKV, currentEpoch, ensureHostId, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptState, type ChatGptStatus } from './store';
@@ -136,7 +136,11 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
   const crypto = deps.crypto ?? globalThis.crypto;
 
   const epoch = currentEpoch();
-  const hostId = await ensureHostId(kv);
+  // An erase while this waited its turn has already told this sign-in to stop, so no new id is made for it.
+  const hostId = await ensureHostId(kv, () => {
+    if (currentEpoch() !== epoch) throw cancelled();
+    return newHostId();
+  });
   // A sign-out or an erase meanwhile wins: storing then would sign the user back in. An erase takes the
   // host id with it, so this holds even when the message that stops this sign-in never arrived.
   const store = (change: (s: ChatGptState) => ChatGptState) =>

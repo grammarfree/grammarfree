@@ -85,7 +85,7 @@ const close = (page: string) => {
   free((l) => l.name === 'grammarfree:settings');
   setTimeout(() => free(() => true), 20);
 };
-vi.stubGlobal('chrome', { storage: { local } });
+vi.stubGlobal('chrome', { storage: { local, session: { get: async () => ({}), set: async () => {} } } });
 vi.stubGlobal('navigator', { locks });
 
 /** A page that shows `seen` and makes a change, as useSettings does. */

@@ -1,3 +1,4 @@
+import { locked } from '../storage';
 import { DIRECT_SCOPE, isHostId, newHostId, type TokenSet } from './oauth';
 
 /*
@@ -35,8 +36,10 @@ export interface ChatGptState {
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 
-export async function loadState(kv: KV = chromeKV()): Promise<ChatGptState> {
-  const raw = (await kv.get(STORAGE_KEY))[STORAGE_KEY];
+export const loadState = async (kv: KV = chromeKV()): Promise<ChatGptState> => readState((await kv.get(STORAGE_KEY))[STORAGE_KEY]);
+
+/** A stored record, as far as it is well formed. */
+export function readState(raw: unknown): ChatGptState {
   if (!isRecord(raw)) return {};
   const a = raw.account;
   const t = raw.tokens;
@@ -63,22 +66,21 @@ export const LOCK = 'grammarfree:chatgpt';
 export const withLock = <T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> =>
   globalThis.navigator?.locks ? navigator.locks.request(LOCK, { signal }, work) : work();
 
-/** Changes the stored state from what is stored at write time. Call inside withLock if you read first. */
-export async function writeState(change: (s: ChatGptState) => ChatGptState, kv: KV = chromeKV()): Promise<ChatGptState> {
-  const next = change(await loadState(kv));
-  await kv.set({ [STORAGE_KEY]: next });
-  return next;
-}
+/**
+ * Changes the stored state from what is stored at write time. Call inside withLock if you read first.
+ * It also takes the settings lock, as erasing does, so an erase can't come between the read and the write.
+ */
+export const writeState = (change: (s: ChatGptState) => ChatGptState, kv: KV = chromeKV()): Promise<ChatGptState> =>
+  locked(async () => {
+    const cur = await loadState(kv);
+    const next = change(cur);
+    if (next !== cur) await kv.set({ [STORAGE_KEY]: next });
+    return next;
+  });
 
 /** The host id, made and saved before the first sign-in so every later one reuses it. */
 export const ensureHostId = (kv: KV = chromeKV(), make: () => string = newHostId): Promise<string> =>
-  withLock(async () => {
-    const s = await loadState(kv);
-    if (s.hostId) return s.hostId;
-    const hostId = make();
-    await kv.set({ [STORAGE_KEY]: { ...s, hostId } });
-    return hostId;
-  });
+  withLock(async () => (await writeState((s) => (s.hostId ? s : { ...s, hostId: make() }), kv)).hostId!);
 
 /** What a page may know: who is signed in and whether the plan is usable. Never a token. */
 export interface ChatGptStatus {
@@ -97,9 +99,10 @@ export const statusOf = (s: ChatGptState): ChatGptStatus => ({
 /**
  * Drops every token and the signed-in identity. The host id and the issued client
  * id stay, so signing back in reuses the registration, and so a different ChatGPT
- * account can be used after signing out.
+ * account can be used after signing out. With nothing to drop, as after an erase, the state stays as it is.
  */
-export const withoutTokens = (s: ChatGptState): ChatGptState => ({ hostId: s.hostId, account: s.account && { clientId: s.account.clientId } });
+export const withoutTokens = (s: ChatGptState): ChatGptState =>
+  s.account || s.tokens ? { hostId: s.hostId, account: s.account && { clientId: s.account.clientId } } : s;
 
 /**
  * Counts sign-outs in this worker. A sign-in that began before one must not

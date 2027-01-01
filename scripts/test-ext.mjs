@@ -204,7 +204,7 @@ try {
   await testAi({ context, worker, base, record, log });
   await testEditors({ context, base, record, log });
 
-  await testClosing({ context, worker, record, log });
+  await testClosing({ context, worker, base, record, log });
   await testUpdated({ context, worker, base, record, log });
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
   else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');

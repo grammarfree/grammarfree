@@ -5,14 +5,15 @@ import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/p
 import { CLOSABLE_ALARM, clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
-import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
+import { currentStatus, revoke, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
-import { endSessions, STORAGE_KEY } from '../src/core/chatgpt/store';
+import { endSessions, readState, STORAGE_KEY } from '../src/core/chatgpt/store';
 import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
 import { BADGE_COLOR, BADGE_TEXT_COLOR, buttonState } from '../src/core/badge';
 import { checkForUpdate, dismissUpdate, getUpdateStatus, isStoreInstall, UPDATE_ALARM } from '../src/core/updates';
+import { sameProvider, SETUP_CHANGED } from '../src/pages/connection';
 import { buddyShapes, drawIcon, type IconMood } from '../src/ui/buddy/icon';
 import { listenForDevReload } from '../src/dev/reload';
 
@@ -205,7 +206,8 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       await updateSettings(signedOutPatch);
       return { revoked };
     }
-    // Sent by eraseAll before it clears storage: stops what signing out would, without revoking or writing anything.
+    // Sent by eraseAll before it clears storage: stops what signing out would, without writing anything. The
+    // sign-in is revoked once it is gone from storage (see storage.onChanged below).
     case 'chatgpt-cancel-sign-in':
       modelListing?.abort();
       endSessions();
@@ -374,6 +376,8 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
     case 'compose':
       return engine.compose(req.prompt, s, req.goals, styleFor(s, req.styleId, sender));
     case 'test':
+      // Another window may have saved another provider, or erased this one. The message's own fields are never used.
+      if (!req.provider || !sameProvider(s.provider, req.provider)) throw new Error(SETUP_CHANGED);
       return engine.check(SAMPLE, s, s.goals, { fresh: true });
   }
 }
@@ -424,6 +428,10 @@ export default defineBackground(() => {
   void saveLeftChanges();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && leftChange(changes)) void saveLeftChanges();
+    // Only an erase removes the ChatGPT record. The page that erased may be gone and never handles tokens, so the
+    // worker revokes what was there, as signing out does. Nothing waits for it and nothing is stored again.
+    const signIn = area === 'local' ? changes[STORAGE_KEY] : undefined;
+    if (signIn && !signIn.newValue) void revoke(readState(signIn.oldValue));
     if (area === 'local' && changes.settings) {
       void inTurn(repaint);
       void chrome.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => tab.id === undefined ? undefined :

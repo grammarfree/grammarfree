@@ -12,7 +12,7 @@ const CONTROLS = [
 ];
 
 /** Run this last: it closes the other pages and stops the worker they talk to. */
-export async function testClosing({ context, worker, record, log }) {
+export async function testClosing({ context, worker, base, record, log }) {
   const url = (path) => new URL(path, worker.url()).href;
   const open = async (path) => {
     const page = await context.newPage();
@@ -104,5 +104,39 @@ export async function testClosing({ context, worker, record, log }) {
   if (back.length) throw new Error(`erasing during a save left ${back.join(', ')} behind`);
   log('erasing during a save leaves nothing behind');
   await stale.close();
+
+  // A web page and an Undo are open in other tabs while everything is erased, once with the site on and once with it off.
+  const site = await context.newPage();
+  await site.goto(`${base}/try`);
+  const tab = () => other.evaluate(async (match) => {
+    const [{ id }] = await chrome.tabs.query({ url: match });
+    return { host: (await chrome.storage.session.get(null))[`painted:${id}`], badge: await chrome.action.getBadgeText({ tabId: id }) };
+  }, `${new URL(base).origin.replace(/:\d+$/, '')}/*`);
+  const tabIs = async (when, want) => {
+    let now;
+    for (let i = 0; i < 50; i++) {
+      now = await tab();
+      if (Object.entries(want).every(([k, v]) => now[k] === v)) return;
+      await other.waitForTimeout(100);
+    }
+    throw new Error(`${when}: expected ${JSON.stringify(want)} for the web page's tab, got ${JSON.stringify(now)}`);
+  };
+  const erase = () => Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
+  const { hostname } = new URL(base);
+  await tabIs('a page that opened', { host: hostname, badge: '' });
+  const undoing = await open('options.html');
+  await undoing.getByRole('button', { name: 'New style', exact: true }).click();
+  await undoing.getByRole('button', { name: 'Delete New style' }).click();
+  await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+  await erase();
+  await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'detached', timeout: 5000 });
+  await tabIs('after an erase', { host: '', badge: '' });
+  await other.evaluate((host) => chrome.storage.local.set({ settings: { disabledSites: [host] } }), hostname);
+  await tabIs('a site switched off after an erase', { badge: 'off' });
+  await erase();
+  await tabIs('erasing while the site is off', { badge: '' });
+  log('an erase takes away Undo in another tab and the sites of open tabs, whose buttons still follow the settings');
+  await undoing.close();
+  await site.close();
   await other.close();
 }

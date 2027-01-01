@@ -1,4 +1,3 @@
-import { STORAGE_KEY, withLock } from './chatgpt/store';
 import { cleanStatsStore, ignoreLearnedWord, localDayKey, recordEvent, type StatsEvent } from './stats';
 import { cleanStoredStyles } from './styles';
 import type { FalsePositive, ProviderConfig, Settings, Stats, StatsStore, WritingStyle } from './types';
@@ -346,9 +345,13 @@ export async function eraseAll(): Promise<void> {
   // (startChatGptSignIn) gone and saves nothing.
   void send({ type: 'chatgpt-cancel-sign-in' });
   const clear = (): Promise<unknown> => chrome.storage.local.clear();
+  // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for its lock. What it gets is written under
+  // the settings lock (writeState), by which time the sign-in is gone and nothing is stored.
   await ['grammarfree:stats', 'grammarfree:reports', 'grammarfree:dismissals', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
-  // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for it: a sign-in saved meanwhile goes after.
-  await withLock(() => chrome.storage.local.remove(STORAGE_KEY));
+  // The worker keeps the site of each tab whose toolbar button it painted. The tabs stay known, so their buttons
+  // still follow the settings, but not their sites.
+  const painted = await chrome.storage.session.get(null);
+  await chrome.storage.session.set(Object.fromEntries(Object.keys(painted).map((tab) => [tab, ''])));
 }
 
 /** Adds a word unless it is already there in any case. */
