@@ -85,6 +85,23 @@ describe('stats history and local learning', () => {
     expect(suggestedDictionaryWords(ignored, [])).toEqual([]);
   });
 
+  it('keeps a newly dismissed word when the list is full, dropping the least-dismissed older one', () => {
+    const dismissedWords: Record<string, number> = {};
+    for (let i = 0; i < 120; i++) {
+      const word = `word${String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26))}`;
+      dismissedWords[word] = word === 'wordbb' ? 2 : 3;
+    }
+    let store = { history: [], learning: { dismissedWords, ignoredWords: [] } } as ReturnType<typeof emptyStatsStore>;
+    for (let i = 0; i < 4; i++) store = recordEvent(store, { kind: 'dismissed', category: 'correctness', word: 'Harperish' });
+
+    const kept = store.learning.dismissedWords;
+    expect(Object.keys(kept)).toHaveLength(120);
+    expect(kept.Harperish).toBe(4);
+    expect(kept.wordbb).toBeUndefined();
+    expect(kept.wordaa).toBe(3);
+    expect(suggestedDictionaryWords(store, [])[0]).toEqual({ word: 'Harperish', count: 4 });
+  });
+
   it('suggests turning off noisy optional categories with >= 70% dismissals', () => {
     let store = emptyStatsStore();
     for (let i = 0; i < 4; i++) {

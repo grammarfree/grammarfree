@@ -117,11 +117,11 @@ export function recordEvent(store: StatsStore, event: StatsEvent): StatsStore {
       const existingKey = Object.keys(dismissedWords).find((k) => k.toLowerCase() === clean.toLowerCase());
       const key = existingKey ?? clean;
       dismissedWords[key] = (dismissedWords[key] ?? 0) + 1;
-      const entries = Object.entries(dismissedWords);
-      if (entries.length > MAX_LEARNED_WORDS) {
-        entries.sort((a, b) => b[1] - a[1]);
-        const kept = Object.fromEntries(entries.slice(0, MAX_LEARNED_WORDS));
-        return { history: trimmed, learning: { dismissedWords: kept, ignoredWords: [...store.learning.ignoredWords] } };
+      // Over the limit, the least-dismissed of the other words go; the one just dismissed always stays.
+      const over = Object.keys(dismissedWords).length - MAX_LEARNED_WORDS;
+      if (over > 0) {
+        const others = Object.entries(dismissedWords).filter(([w]) => w !== key).sort((a, b) => a[1] - b[1]);
+        for (const [w] of others.slice(0, over)) delete dismissedWords[w];
       }
     }
   }
