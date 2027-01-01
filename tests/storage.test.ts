@@ -9,7 +9,7 @@ let stored: Record<string, unknown> = {};
 vi.stubGlobal('chrome', {
   storage: {
     local: {
-      get: async (key: string) => ({ [key]: structuredClone(stored[key]) }),
+      get: async (key: string | null) => structuredClone(key === null ? stored : { [key]: stored[key] }),
       set: async (items: Record<string, unknown>) => { Object.assign(stored, structuredClone(items)); },
     },
   },
