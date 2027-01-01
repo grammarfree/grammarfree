@@ -2,7 +2,7 @@ import { Engine } from '../src/core/engine';
 import { describeRules, lintLocal } from '../src/core/local';
 import { forget, recall, remember, type Mark } from '../src/core/dismissals';
 import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/providers';
-import { clearClosableRule } from '../src/core/providers/transport';
+import { CLOSABLE_ALARM, clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
@@ -373,7 +373,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
 
 export default defineBackground(() => {
   // First, before any request can add the rule.
-  clearClosableRule();
+  void clearClosableRule();
   void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
   if (__GF_DEV_RELOAD__) listenForDevReload();
 
@@ -439,6 +439,7 @@ export default defineBackground(() => {
   chrome.alarms.onAlarm.addListener((a) => {
     if (a.name === WAKE) void inTurn(repaint);
     else if (a.name === UPDATE_ALARM) void checkForUpdate();
+    else if (a.name === CLOSABLE_ALARM) void clearClosableRule();
   });
 
   chrome.runtime.onMessage.addListener((req: Request, sender, respond: (r: Response<Request>) => void) => {

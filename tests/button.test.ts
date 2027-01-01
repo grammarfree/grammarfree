@@ -118,6 +118,15 @@ it('takes away a header rule left by a worker Chrome stopped, before any message
   expect(ruleUpdates).toEqual([{ removeRuleIds: [1], addRules: [], listeners: 0 }]);
 });
 
+it('takes a header rule away when its alarm fires', async () => {
+  alarms.set('closable', 0);
+  const before = ruleUpdates.length;
+  onAlarm.fns.forEach((f) => f({ name: 'closable' }));
+  await settle();
+  expect(ruleUpdates.slice(before)).toMatchObject([{ removeRuleIds: [1], addRules: [] }]);
+  expect(alarms.has('closable')).toBe(false);
+});
+
 describe('toolbar button', () => {
   it('a page reports for its own tab, and its frames do not', async () => {
     tabs.set(1, 'https://docs.example/');

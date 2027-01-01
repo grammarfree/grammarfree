@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProvider, mayContact } from '../src/core/providers';
+import { clearClosableRule } from '../src/core/providers/transport';
 
 const mockFetch = (body: unknown, ok = true) => {
   const f = vi.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, statusText: 'x', json: async () => body, text: async () => 'bad key' });
@@ -212,10 +213,24 @@ describe('closing cancelled requests (issue #36)', () => {
   const ask = () => createProvider({ kind: 'ollama', baseUrl: 'http://localhost:1', model: 'm' }).complete('s', 'u');
   const answer = () => new Response(JSON.stringify({ message: { content: 'hi' } }));
 
+  /** Chrome's rule and alarm APIs, with what was done to them in order. */
+  const browser = (updateSessionRules: (update: { addRules: unknown[] }) => Promise<unknown> = async () => {}) => {
+    const log: string[] = [];
+    const rules = vi.fn((update: { addRules: unknown[] }) => {
+      log.push(update.addRules.length ? 'add' : 'remove');
+      return updateSessionRules(update);
+    });
+    const alarms = {
+      create: vi.fn(async (name: string, _info: object) => void log.push(`set ${name}`)),
+      clear: vi.fn(async (name: string) => void log.push(`clear ${name}`)),
+    };
+    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: rules }, alarms });
+    return { log, rules, alarms };
+  };
+
   it('holds a header rule for its own requests from before the first is sent until the last is over', async () => {
     let on = false;
-    const updateSessionRules = vi.fn(async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; });
-    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules } });
+    const { rules: updateSessionRules } = browser(async ({ addRules }) => { on = addRules.length > 0; });
     const replies: ((r: Response) => void)[] = [];
     vi.stubGlobal('fetch', vi.fn(() => {
       expect(on).toBe(true);
@@ -232,8 +247,74 @@ describe('closing cancelled requests (issue #36)', () => {
     expect(on).toBe(false);
   });
 
+  it('sets a 30 second alarm before the rule, and clears it once the rule is gone', async () => {
+    const { log, alarms } = browser();
+    vi.stubGlobal('fetch', vi.fn(async () => answer()));
+    await ask();
+    await vi.waitFor(() => expect(log).toEqual(['set closable', 'add', 'remove', 'clear closable']));
+    expect(alarms.create).toHaveBeenCalledWith('closable', { periodInMinutes: 0.5 });
+  });
+
+  it('keeps the alarm when Chrome fails to remove the rule, so it is tried again', async () => {
+    let fails = true;
+    const { alarms } = browser(async ({ addRules }) => { if (!addRules.length && fails) throw new Error('no'); });
+    vi.stubGlobal('fetch', vi.fn(async () => answer()));
+    await ask();
+    await clearClosableRule();
+    expect(alarms.clear).not.toHaveBeenCalled();
+    // The alarm fires.
+    fails = false;
+    await clearClosableRule();
+    expect(alarms.clear).toHaveBeenCalledWith('closable');
+  });
+
+  it('keeps the alarm when a later removal fails after an earlier one succeeds', async () => {
+    const removals: PromiseWithResolvers<void>[] = [];
+    const { alarms } = browser(({ addRules }) => {
+      if (addRules.length) return Promise.resolve();
+      removals.push(Promise.withResolvers<void>());
+      return removals.at(-1)!.promise;
+    });
+    const [first, second] = [clearClosableRule(), clearClosableRule()];
+    removals[0]!.resolve();
+    removals[1]!.reject(new Error('no'));
+    await Promise.all([first, second]);
+    expect(alarms.clear).not.toHaveBeenCalled();
+  });
+
+  it('leaves the rule to a running request when the alarm fires', async () => {
+    const { log } = browser();
+    let reply!: (r: Response) => void;
+    const f = vi.fn(() => new Promise<Response>((ok) => (reply = ok)));
+    vi.stubGlobal('fetch', f);
+    const asked = ask();
+    await vi.waitFor(() => expect(f).toHaveBeenCalled());
+    await clearClosableRule();
+    expect(log).toEqual(['set closable', 'add']);
+    reply(answer());
+    await asked;
+  });
+
+  it('does not clear the alarm of a request that starts while a leftover rule is being removed', async () => {
+    let removed!: () => void;
+    let slow = true;
+    const { log, alarms } = browser(({ addRules }) => !addRules.length && slow ? new Promise<void>((ok) => (removed = ok)) : Promise.resolve());
+    let reply!: (r: Response) => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((ok) => (reply = ok))));
+    // A worker starting after Chrome stopped the last one, then a request.
+    const leftover = clearClosableRule();
+    const asked = ask();
+    removed();
+    await leftover;
+    await vi.waitFor(() => expect(log).toEqual(['remove', 'set closable', 'add']));
+    expect(alarms.clear).not.toHaveBeenCalled();
+    slow = false;
+    reply(answer());
+    await asked;
+  });
+
   it('still asks when Chrome refuses the rule', async () => {
-    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async () => { throw new Error('no'); } } });
+    browser(async () => { throw new Error('no'); });
     vi.stubGlobal('fetch', vi.fn(async () => answer()));
     expect(await ask()).toBe('hi');
   });
@@ -241,11 +322,7 @@ describe('closing cancelled requests (issue #36)', () => {
   it('still asks when the rule never settles, and takes the rule away after it', async () => {
     vi.useFakeTimers();
     try {
-      const updates: string[] = [];
-      vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: ({ addRules }: { addRules: unknown[] }) => {
-        updates.push(addRules.length ? 'add' : 'remove');
-        return new Promise(() => {});
-      } } });
+      const { log } = browser(() => new Promise(() => {}));
       const f = vi.fn(async () => answer());
       vi.stubGlobal('fetch', f);
       const reply = ask();
@@ -254,7 +331,7 @@ describe('closing cancelled requests (issue #36)', () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(await reply).toBe('hi');
       // Chrome applies them in this order, so an add that lands late is still taken away.
-      expect(updates).toEqual(['add', 'remove']);
+      expect(log).toEqual(['set closable', 'add', 'remove']);
     } finally {
       vi.useRealTimers();
     }
@@ -262,7 +339,7 @@ describe('closing cancelled requests (issue #36)', () => {
 
   it('takes the rule away after a cancel the provider ignores', async () => {
     let on = false;
-    vi.stubGlobal('chrome', { runtime: { id: 'own-id' }, declarativeNetRequest: { updateSessionRules: async ({ addRules }: { addRules: unknown[] }) => { on = addRules.length > 0; } } });
+    browser(async ({ addRules }) => { on = addRules.length > 0; });
     const availability = vi.fn(() => new Promise(() => {}));
     vi.stubGlobal('LanguageModel', { availability });
     const ctl = new AbortController();

@@ -24,12 +24,19 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
 
 /** `closable`'s rule. Session rules live in memory, and Chrome drops them when it restarts. */
 const CLOSABLE_RULE = 1;
+/** Set while the rule may be there, to start the worker again if Chrome stops it mid-request. */
+export const CLOSABLE_ALARM = 'closable';
 /** How long a request waits for the rule before it goes out without it. */
 const RULE_WAIT_MS = 1000;
 let closing = 0;
+/** Counts the rule updates asked for, so that only the latest removal clears the alarm. */
+let updates = 0;
 
 /** Chrome applies updates in the order they are called, so a slow one never lands on top of a later one. */
 const setClosableRule = async (on: boolean) => {
+  // Called before the rule is added. 30 seconds is the shortest every Chrome from 120 allows a packed extension.
+  if (on) void chrome.alarms.create(CLOSABLE_ALARM, { periodInMinutes: 0.5 });
+  updates++;
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [CLOSABLE_RULE],
     addRules: on ? [{
@@ -40,8 +47,22 @@ const setClosableRule = async (on: boolean) => {
   });
 };
 
-/** Takes the rule away. The worker also does this as it starts, in case Chrome stopped the last one mid-request. */
-export const clearClosableRule = () => void setClosableRule(false).catch(() => {});
+/**
+ * Takes the rule away, then its alarm, unless a request is running. The worker does
+ * this after the last request, as it starts, and when the alarm fires. The alarm
+ * stays until Chrome has removed the rule, so a removal it refused is tried again.
+ */
+export const clearClosableRule = async () => {
+  if (closing) return;
+  try {
+    const removal = setClosableRule(false);
+    const latest = updates;
+    await removal;
+    if (latest === updates) await chrome.alarms.clear(CLOSABLE_ALARM);
+  } catch {
+    // The alarm tries again.
+  }
+};
 
 /**
  * Runs `work` so that aborting a request it starts also closes the connection.
@@ -61,7 +82,8 @@ export async function closable<T>(work: () => Promise<T>): Promise<T> {
     await Promise.race([setClosableRule(true).catch(() => {}), new Promise((ok) => setTimeout(ok, RULE_WAIT_MS))]);
     return await work();
   } finally {
-    if (!--closing) clearClosableRule();
+    closing--;
+    void clearClosableRule();
   }
 }
 
