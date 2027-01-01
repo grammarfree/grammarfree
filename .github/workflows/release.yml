@@ -5,8 +5,15 @@ name: Release
 # the version in package.json and point at a commit on main.
 #
 # Running this by hand from a tag does the same only with dry_run unticked; it is ticked by
-# default, and a dry run neither creates a release nor uploads anything. Running it from a
-# branch is always a dry run: it tests, builds and checks the store credentials.
+# default, and a dry run checks the store credentials but neither creates a release nor uploads
+# anything. Running it from a branch only tests and builds, whatever the inputs: the submit job,
+# the only one that names the store credentials, runs for tags alone.
+#
+# The credentials belong in the GitHub environment `chrome-web-store`, limited to tags v*.*.*, and
+# never in repository secrets. A branch can edit this file, so the condition on submit cannot
+# protect a repository secret from it; only the environment's own rule can. Create the environment
+# before the first run from a tag: GitHub creates a missing one with no protection
+# (docs/distribution.md, one-time setup).
 #
 # Missing store credentials: a tag push still publishes the GitHub Release, skips the store submit
 # with a notice, and passes. A run by hand, dry or not, fails at the credentials check; with dry_run
@@ -17,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Check store credentials but do not upload or submit (always on when run from a branch)
+        description: Check store credentials but do not upload or submit (a run from a branch only tests and builds)
         type: boolean
         default: true
       publish_type:
@@ -84,7 +91,8 @@ jobs:
               exit 1
             fi
           else
-            echo "Running from branch '$GITHUB_REF_NAME': building and dry-running only."
+            echo "Running from branch '$GITHUB_REF_NAME': testing and building only."
+            echo "Chrome Web Store check skipped: this run is from a branch, and only release tags can use the store credentials. To check them, run this workflow from a release tag with dry_run ticked." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "zip=grammarfree-$version-chrome.zip" >> "$GITHUB_OUTPUT"
 
@@ -162,8 +170,11 @@ jobs:
 
   submit:
     needs: [build, release]
+    # Never for a branch, even on a dry run: this job runs the checked-out commit's own code with the
+    # store credentials, and only a tag has been checked to be on main.
     # The release job is skipped on dry runs; a failed release stops the submit.
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.release.result != 'failure' }}
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' && needs.release.result != 'failure' }}
+    environment: chrome-web-store
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -183,7 +194,7 @@ jobs:
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            message="Chrome Web Store submit skipped: these repository secrets are not set: ${missing[*]}. The GitHub Release zip is still published."
+            message="Chrome Web Store submit skipped: these secrets are not set in the chrome-web-store environment: ${missing[*]}. The GitHub Release zip is still published."
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               echo "::error title=Store credentials missing::$message"
               echo "$message" >> "$GITHUB_STEP_SUMMARY"
