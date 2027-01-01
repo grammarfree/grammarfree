@@ -15,10 +15,6 @@
   --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%238d4fd8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
   /* How far the corner note needs the writing to stay off the right edge. */
   --lane: 7.5rem;
-  --cut: rgb(30 28 24 / .2);
-  /* A sheet's strip or page runs this far off the left edge. */
-  --off: 50vw;
-  overflow-x: clip;
 }
 @media (prefers-color-scheme: dark) {
   :is(.paper-home, .paper-start) {
@@ -26,7 +22,6 @@
     --mark-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7' viewBox='0 0 32 7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%237c9bff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
     --mark-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%234cc38a'/%3E%3C/svg%3E");
     --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%23b78cf5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
-    --cut: rgb(0 0 0 / .38);
   }
 }
 :is(.paper-home, .paper-start) [data-kind='correctness'] { --m: var(--mark-correctness); }
@@ -89,9 +84,9 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 
 /* ---- First sheet: the page on the lemon, and the face the lemon is --------------------------- */
 
-.hero-grid { display: grid; grid-template: 'page face' auto 'say face' auto / minmax(0, 1.28fr) minmax(0, 1fr); column-gap: clamp(24px, 4vw, 64px); }
+.hero-grid { display: grid; grid-template: 'page face' auto 'say face' 1fr / minmax(0, 1.28fr) minmax(0, 1fr); column-gap: clamp(24px, 4vw, 64px); }
 .paper-sheet > .hero-grid { padding-top: clamp(20px, 2.6vw, 40px); padding-bottom: clamp(20px, 3vw, 44px); }
-.hero-page { grid-area: page; --gf-buddy-paper: var(--gf-paper); --gf-sticky-back: var(--page-back); --paper-turn-height: clamp(26px, 3vw, 44px);
+.hero-page { grid-area: page; align-self: start; --gf-buddy-paper: var(--gf-paper); --gf-sticky-back: var(--page-back); --paper-turn-height: clamp(26px, 3vw, 44px);
   padding: clamp(18px, 2.4vw, 34px) 0 calc(var(--paper-turn-height) + clamp(8px, 1.4vw, 20px)); }
 .hero-page::before { bottom: calc(var(--paper-turn-height) - 1px); }
 :is(.hero-page, .checklist)::after { content: ''; position: absolute; z-index: -2; top: 4px; right: -4px; bottom: calc(var(--paper-turn-height) * .5); width: 12px; background: var(--cut); }
@@ -149,7 +144,7 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 .get { font-size: 1.125rem; line-height: 1.5; }
 .get .actions { margin-top: 18px; }
 
-/* ---- The card, and what it becomes at the end ------------------------------------------------------ */
+/* ---- The card, and the sheet after the last one ------------------------------------------------------ */
 
 .slip-card { position: absolute; z-index: 6; width: min(21rem, calc(100vw - 2 * var(--gutter))); max-width: none; letter-spacing: 0; }
 .slip-card button { font: 600 var(--gf-fs-lg)/1 var(--gf-ui); cursor: pointer; }
@@ -161,13 +156,14 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 .card-keys { display: none; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--gf-rule); font-size: .875rem; }
 .slip-card:has(:focus-visible) .card-keys { display: block; }
 
-.all-clear { position: absolute; z-index: 7; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: center; width: min(66rem, calc(100vw - 2 * var(--gutter) - var(--lane))); padding: 0 0 0 clamp(28px, 3.4vw, 48px); background: var(--paper-lilac); color: var(--paper-ink);
-  --on: var(--paper-ink); --on-not: var(--paper-not); outline: none; box-shadow: 5px 7px 0 var(--cut); font-weight: 400; letter-spacing: 0; }
-.all-clear .fold-art { order: 1; height: clamp(22rem, 32vw, 28rem); aspect-ratio: auto; overflow: clip; }
-.all-clear .gf-buddy { inset: -10%; height: 120%; }
-.all-clear h2 { font-size: clamp(1.75rem, 3.7vw, 3.25rem); line-height: 1.08; letter-spacing: -.032em; }
-.all-clear p { margin-top: 8px; font-size: 1.125rem; line-height: 1.5; }
-.all-clear .actions { margin-top: 18px; gap: 8px 22px; }
+/* The last sheet, in the pink that shows under the buddy's own note and nowhere else on the site. */
+.ending { padding: 0; outline: none; overflow: clip; }
+.ending > .wrap { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: center; min-height: min(100svh, 56rem); padding-block: calc(var(--paper-turn-height) + 24px); }
+.ending h2 { font-size: clamp(2.5rem, 5.4vw, 5.25rem); font-weight: 800; line-height: 1.02; letter-spacing: -.045em; }
+.ending p { margin-top: 18px; font-size: 1.1875rem; line-height: 1.5; }
+.ending .actions { margin-top: 24px; gap: 8px 24px; }
+/* The engine leaves room round a fold for it to move in, which the sheet has already. */
+.ending .fold-art { aspect-ratio: 1; margin: -14% -26% -14% -20%; }
 
 .text-btn { min-height: 44px; padding: 4px 0; border: 0; background: none; color: inherit; font: 600 1rem/1.3 var(--gf-ui); text-align: left;
   text-decoration: underline 1px; text-underline-offset: .22em; cursor: pointer; }
@@ -178,6 +174,8 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 /* It sits in a lane the writing keeps clear. Where there is no room for one it is a strip along the foot of the window. */
 .corner { position: fixed; z-index: 12; right: max(14px, (100vw - var(--wrap)) / 2 - var(--gutter) - var(--lane) + 10px); bottom: 22px; visibility: hidden; }
 .corner[data-here]:not([data-away]) { visibility: visible; }
+/* grammarfree itself is in the box, with its own buddy beside the words. One is enough. */
+.paper-home:has([data-live][data-seen] .own-text:focus) .corner { display: none; }
 .corner button { display: grid; justify-items: center; gap: 10px; width: 88px; padding: 6px 0 0; border: 0; background: none; color: inherit; font: 650 1rem/1.2 var(--gf-ui); cursor: pointer; }
 .corner-note { position: relative; }
 .corner .gf-buddy { width: 76px; height: 76px; }
@@ -194,6 +192,7 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 .paper-start .paper-sheet > .wrap { padding-top: clamp(24px, 3.4vw, 52px); }
 .install-grid { display: grid; grid-template: 'head buddy' auto 'list buddy' auto / minmax(0, 1fr) clamp(13rem, 24vw, 19rem); column-gap: clamp(32px, 5vw, 80px); }
 .install-head { grid-area: head; }
+.install-head .btn { margin-top: 24px; }
 .helper { grid-area: buddy; align-self: start; position: sticky; top: 28px; padding-top: 14px; text-align: center; font-weight: 700; font-size: 1.125rem; }
 .helper .gf-buddy { width: 100%; height: auto; aspect-ratio: 1; }
 .checklist { grid-area: list; margin-top: clamp(26px, 3.4vw, 48px); --gf-buddy-paper: var(--gf-paper); --gf-sticky-back: var(--page-back); --paper-turn-height: clamp(26px, 3vw, 44px); padding: 10px clamp(18px, 3vw, 44px) calc(var(--paper-turn-height) + 10px) 0; }
@@ -212,7 +211,7 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 .do h3 label { cursor: pointer; }
 .do li:has(:checked) h3 { color: var(--gf-graphite); text-decoration: line-through 2px; }
 .do :is(p, .btn, .chrome-bit) { margin-top: 12px; }
-.do p { max-width: 36rem; }
+.do p { max-width: 34rem; }
 .do .btn { --on: var(--gf-ink); --on-not: var(--gf-paper); }
 
 /* Chrome's extensions page, drawn small: only the control a step asks for is in ink. */
@@ -230,7 +229,7 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 .later details { border-bottom: 1px solid var(--paper-crease); }
 .later details:first-of-type { margin-top: 20px; border-top: 1px solid var(--paper-crease); }
 .later summary { min-height: 48px; padding-block: 11px; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
-.later details p { max-width: 36rem; padding: 0 0 16px 18px; }
+.later details p { max-width: 34rem; padding: 0 0 16px 18px; }
 .later details p + p { padding-top: 0; }
 .later code { background: color-mix(in srgb, var(--paper-ink) 10%, transparent); }
 
@@ -245,13 +244,13 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
   .paper-home { --bar: calc(62px + env(safe-area-inset-bottom)); }
   .hero-grid { grid-template: 'face' auto 'page' auto 'say' auto / minmax(0, 1fr); }
   .paper-sheet > .hero-grid { padding-top: 2px; }
-  .face { width: min(74vw, 24rem); margin: 0 auto; }
+  .face { width: min(74vw, 24rem); margin: 0 auto 12px; }
   .hero h1 { font-size: clamp(2.5rem, 12.2vw, 5.25rem); }
   .hero-page { padding-top: 12px; }
   .rewrite, .pause, .last-grid, .facts { grid-template-columns: minmax(0, 1fr); }
   .fold-art { width: min(100%, 24rem); margin-inline: auto; }
-  .all-clear { display: block; padding: 0 20px 24px; }
-  .all-clear .fold-art { width: auto; height: auto; aspect-ratio: 1.3; margin-inline: -20px; }
+  .ending > .wrap { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .ending .fold-art { order: -1; width: auto; aspect-ratio: 1.1; margin: -6% -20%; }
 
   .corner { left: 0; right: 0; bottom: 0; }
   .corner button { display: flex; align-items: center; gap: 16px; width: 100%; height: var(--bar); padding: 0 var(--gutter) env(safe-area-inset-bottom); background: var(--paper-lemon); color: var(--paper-day-ink); text-align: left; box-shadow: 0 -2px 0 var(--cut); }
@@ -267,12 +266,12 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
   .do > li { gap: 0 14px; }
 }
 @media (max-width: 30rem) {
-  .hero-say .btn, .all-clear .btn { width: 100%; }
+  .hero-say .btn, .ending .btn { width: 100%; }
 }
 
 @media (forced-colors: active) {
   .slip:not([data-done]) .was, .own-text mark { forced-color-adjust: none; color: CanvasText; }
-  .slip-card, .all-clear, .own-box, .corner button { border: 1px solid CanvasText; }
+  .slip-card, .own-box, .corner button { border: 1px solid CanvasText; }
   .switch, .do input:checked::before { forced-color-adjust: none; background: CanvasText; }
   .face { forced-color-adjust: none; }
 }

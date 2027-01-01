@@ -46,21 +46,28 @@ function setUp() {
 
   const barHeight = () => (getComputedStyle(corner).left === '0px' ? corner.offsetHeight : 0);
 
-  /** Puts `el` under the last line of the words, or above their first when there is no room below. */
-  function place(el, words, below = false) {
+  /**
+   * Puts the card under the last line of the words, or above their first when there is no room below. On a
+   * phone it keeps off the whole strip, which the card would otherwise hide most of.
+   */
+  function place() {
+    const { words, block } = open;
     const rects = [...words.getClientRects()];
     const last = rects.at(-1);
     if (!last) return;
-    const box = el.offsetParent.getBoundingClientRect();
+    const narrow = barHeight() > 0;
+    const strip = block.getBoundingClientRect();
+    const box = card.offsetParent.getBoundingClientRect();
     const edge = parseFloat(getComputedStyle($('main > section > .wrap')).paddingLeft);
-    const under = last.bottom + 12;
-    const over = rects[0].top - el.offsetHeight - 12;
-    const fits = below || under + el.offsetHeight <= innerHeight - barHeight() || over < 0;
-    const from = fits ? last.left : rects[0].left;
-    el.style.left = `${Math.max(edge, Math.min(from, document.documentElement.clientWidth - edge - el.offsetWidth)) - box.left}px`;
+    const under = (narrow ? strip.bottom : last.bottom) + 12;
+    const over = (narrow ? strip.top : rects[0].top) - card.offsetHeight - 12;
+    // Which side it is on is decided once, so that it doesn't change sides while the paper under it shrinks.
+    open.below ??= under + card.offsetHeight <= innerHeight - barHeight() || over < 0;
+    const from = open.below ? last.left : rects[0].left;
+    card.style.left = `${Math.max(edge, Math.min(from, document.documentElement.clientWidth - edge - card.offsetWidth)) - box.left}px`;
     // Never past the foot of the page, which would grow to fit it.
-    const foot = document.documentElement.getBoundingClientRect().bottom - el.offsetHeight - 16;
-    el.style.top = `${Math.min(fits ? under : over, Math.max(foot, rects[0].bottom)) - box.top}px`;
+    const foot = document.documentElement.getBoundingClientRect().bottom - card.offsetHeight - 16;
+    card.style.top = `${Math.min(open.below ? under : over, Math.max(foot, rects[0].bottom)) - box.top}px`;
   }
 
   /** The giant face watches the middle of these words, and the page again when there are none. */
@@ -71,8 +78,8 @@ function setUp() {
 
   function show(item, focus, below) {
     hide();
-    closeAllClear();
     open = item;
+    if (below) open.below = true;
     item.mark.setAttribute('data-active', '');
     item.mark.setAttribute('aria-expanded', 'true');
     card.dataset.kind = item.kind;
@@ -87,8 +94,12 @@ function setUp() {
     card.hidden = false;
     // Focus first: it brings in the line of keys, and the card's height decides where it goes.
     if (focus) accept.focus({ preventScroll: true });
-    place(card, item.words, below);
+    place();
     watch(item.words);
+    // A small screen may have no room for the strip and the whole card. The words stay in sight.
+    const r = card.getBoundingClientRect();
+    const hidden = r.bottom + 12 - (innerHeight - barHeight());
+    if (!below && hidden > 0) scrollBy({ top: Math.min(hidden, item.words.getBoundingClientRect().top - 12), behavior: behavior() });
   }
 
   function hide(back) {
@@ -108,22 +119,21 @@ function setUp() {
   card.addEventListener('keydown', (e) => {
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); open?.dismiss(true); }
   });
-  addEventListener('resize', () => { if (open) place(card, open.words); });
+  addEventListener('resize', () => { if (open) place(); });
   document.addEventListener('click', (e) => {
     if (open && !card.contains(e.target) && !open.mark.contains(e.target) && !e.target.closest('[data-next]')) hide();
   });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      hide(card.contains(document.activeElement));
-      closeAllClear(true);
+      if (open) hide(card.contains(document.activeElement));
+      else if (ending?.contains(document.activeElement)) closeEnding();
     } else if (e.key === 'z' && (e.metaKey || e.ctrlKey) && !e.shiftKey && lastFixed && !document.activeElement?.isContentEditable) {
       // Undo takes a fix back here as it does in a text box.
       e.preventDefault();
       const slip = lastFixed;
-      closeAllClear();
-      restore(slip);
+      settling(slip, () => restore(slip))();
       tell('Undone. ');
-      slip.focus({ preventScroll: true });
+      closeEnding(slip);
     }
   });
 
@@ -157,7 +167,6 @@ function setUp() {
     const kind = KINDS.find((k) => rest.some((s) => s.dataset.kind === k));
     const invite = $('[data-invite]');
     invite.dataset.asked ??= invite.textContent;
-    invite.style.minHeight = `${invite.offsetHeight}px`;
     invite.textContent = rest.length ? invite.dataset.asked : 'That was all eleven. It works the same way on your own writing.';
     const svg = $('[data-demo-buddy]', corner);
     svg.dataset.count = paused ? 0 : rest.length;
@@ -174,22 +183,46 @@ function setUp() {
     if (lead) status.textContent = `${lead}${rest.length || paused ? `${said}.` : ''}`;
   }
 
-  /** A fix is often shorter than the mistake. The paper shrinks to fit, and keeps its place so that nothing under it moves. */
+  /** Makes a change to the words on a strip, then lets its paper grow or shrink to fit while what is under it follows. */
+  function settling(slip, change) {
+    const strip = slip.closest('.strip, h1');
+    const { width, height } = strip.getBoundingClientRect();
+    change();
+    // Everything that reads the page before the next frame sees it as it will end up.
+    return () => {
+      const now = strip.getBoundingClientRect();
+      if (calm.matches || (Math.abs(now.height - height) < 1 && Math.abs(now.width - width) < 1)) return;
+      const from = height > now.height ? { minHeight: `${height}px` } : { marginBottom: `${height - now.height}px` };
+      const to = height > now.height ? { minHeight: `${now.height}px` } : { marginBottom: '0px' };
+      if (width > now.width) { from.minWidth = `${width}px`; to.minWidth = `${now.width}px`; }
+      const shrink = strip.animate([from, to], { duration: 520, delay: 120, fill: 'backwards', easing: 'cubic-bezier(.3, .7, .2, 1)' });
+      // A card open further down the same sheet stays with its words.
+      const follow = () => {
+        if (open) place();
+        if (shrink.playState === 'running') requestAnimationFrame(follow);
+      };
+      follow();
+      shrink.onfinish = () => open && place();
+    };
+  }
+
   function settle(slip, how, byKey) {
     hide();
-    const hold = slip.closest('.hold, h1');
-    hold.style.minHeight = `${hold.offsetHeight}px`;
-    if (how === 'fixed') $('.now', slip).textContent = right(slip);
-    slip.dataset.done = how;
+    const shrink = settling(slip, () => {
+      if (how === 'fixed') $('.now', slip).textContent = right(slip);
+      slip.dataset.done = how;
+    });
     for (const name of ['role', 'aria-expanded', 'aria-description']) slip.removeAttribute(name);
     slip.tabIndex = -1;
     lastFixed = slip;
     tell(how === 'fixed' ? 'Fixed. ' : 'Dismissed. ');
     const after = slips.slice(slips.indexOf(slip)).find((s) => !s.dataset.done) ?? left()[0];
-    if (!after) allClear(slip);
     // From the keyboard the next card opens with focus, as in the extension: Enter, Enter, Enter.
-    else if (byKey) goTo(after, true);
+    if (after && byKey) goTo(after, true);
     else slip.focus({ preventScroll: true });
+    shrink();
+    // The last fix is seen before the page opens up under it.
+    if (!after) opening = setTimeout(openEnding, calm.matches ? 0 : 700, slip);
   }
 
   function restore(slip) {
@@ -199,12 +232,6 @@ function setUp() {
     if (lastFixed === slip) lastFixed = null;
     arm(slip);
   }
-
-  function letGo() {
-    for (const el of document.querySelectorAll('.hold, h1, [data-invite]')) el.style.minHeight = '';
-  }
-  let width = innerWidth;
-  addEventListener('resize', () => { if (width !== innerWidth) { width = innerWidth; letGo(); } });
 
   function arm(slip) {
     slip.dataset.now ??= $('.now', slip).textContent;
@@ -243,36 +270,74 @@ function setUp() {
 
   // ---- Nothing left to fix --------------------------------------------------------------------
 
-  let clear = null;
-  /** The card's last act: where the last mistake was, the buddy folds itself into a fan. */
-  function allClear(slip) {
-    clear = $('#all-clear').content.firstElementChild.cloneNode(true);
-    const wrap = slip.closest('h1, h2, h3, p');
-    wrap.after(clear);
-    place(clear, $(slip.dataset.done === 'fixed' ? '.now' : '.was', slip), true);
-    clear.focus({ preventScroll: true });
-    const r = clear.getBoundingClientRect();
-    const over = r.bottom + 16 - innerHeight;
-    if (over > 0) scrollBy({ top: Math.min(over, r.top - 16), behavior: behavior() });
-    $('[data-again]', clear).addEventListener('click', again);
-    $('[data-close]', clear).addEventListener('click', () => closeAllClear(true));
-    corner.setAttribute('data-away', '');
-    $('[data-fan]', clear).dispatchEvent(new Event('gf:fan', { bubbles: true }));
+  let ending = null;
+  let opening = 0;
+  let rolling = 0;
+  const away = new IntersectionObserver(([entry]) => corner.toggleAttribute('data-away', entry.isIntersecting && entry.target.isConnected), { threshold: 0.2 });
+
+  /** Rolls the last sheet out to its full height, or back in, while the window travels to `to`. It stops steering if the visitor scrolls. */
+  function roll(out, to, done) {
+    cancelAnimationFrame(rolling);
+    const sheet = ending;
+    const closed = parseFloat(getComputedStyle($('.paper-turn', sheet)).height);
+    const full = sheet.scrollHeight;
+    const from = scrollY;
+    const ms = calm.matches ? 0 : out ? 1000 : 600;
+    const start = performance.now();
+    let steering = to !== undefined;
+    const letGo = () => { steering = false; };
+    for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, letGo, { passive: true, once: true });
+    sheet.setAttribute('data-rolling', '');
+    const step = (now) => {
+      const t = ms ? Math.min(1, Math.max(0, (now - start) / ms)) : 1;
+      const p = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      sheet.style.height = `${closed + (full - closed) * (out ? p : 1 - p)}px`;
+      if (steering) scrollTo({ top: from + (to - from) * p, behavior: 'instant' });
+      if (t < 1) { rolling = requestAnimationFrame(step); return; }
+      for (const type of ['wheel', 'touchstart', 'keydown']) removeEventListener(type, letGo);
+      sheet.style.height = '';
+      sheet.removeAttribute('data-rolling');
+      done?.();
+    };
+    step(start);
   }
-  function closeAllClear(back) {
-    if (!clear) return;
-    clear.remove();
-    clear = null;
+
+  /** One more sheet, in a colour kept for this, comes out from under the one with the last fix. The buddy folds itself into a fan on it. */
+  function openEnding(slip) {
+    ending = $('#all-clear').content.firstElementChild.cloneNode(true);
+    slip.closest('.paper-sheet').after(ending);
+    $('[data-again]', ending).addEventListener('click', again);
+    $('[data-close]', ending).addEventListener('click', () => closeEnding());
+    away.observe(ending);
+    ending.focus({ preventScroll: true });
+    const fan = $('[data-fan]', ending);
+    // The note is there as the sheet rolls out, and folds when it can be seen.
+    fan.dispatchEvent(new CustomEvent('gf:fan', { bubbles: true, detail: { wait: calm.matches ? 0 : 900 } }));
+    roll(true, scrollY + ending.getBoundingClientRect().top);
+  }
+
+  /** Rolls it back in and returns to `slip`, the last one fixed. */
+  function closeEnding(slip = lastFixed) {
+    clearTimeout(opening);
+    slip?.focus({ preventScroll: true });
+    if (!ending) return;
+    const r = slip?.getBoundingClientRect();
+    const seen = r && r.top > 40 && r.bottom < innerHeight - 80;
+    roll(false, seen || !r ? undefined : Math.max(0, scrollY + r.top - innerHeight * 0.35), dropEnding);
+  }
+  function dropEnding() {
+    away.unobserve(ending);
+    ending.remove();
+    ending = null;
     corner.removeAttribute('data-away');
-    if (back) lastFixed?.focus({ preventScroll: true });
   }
   function again() {
-    closeAllClear();
+    clearTimeout(opening);
     slips.forEach(restore);
-    letGo();
     tell('The mistakes are back. ');
-    scrollTo({ top: 0, behavior: behavior() });
     slips[0].focus({ preventScroll: true });
+    if (ending) roll(false, 0, dropEnding);
+    else scrollTo({ top: 0, behavior: behavior() });
   }
 
   // ---- Pausing, and the rewrite ---------------------------------------------------------------
@@ -417,6 +482,7 @@ function setUp() {
       watcher.disconnect();
       revision++;
       own.setAttribute('data-live', '');
+      new IntersectionObserver(([entry]) => own.toggleAttribute('data-seen', entry.isIntersecting)).observe(text);
       if (open?.block === text.parentElement) hide();
       for (const mark of marks()) mark.replaceWith(mark.textContent);
       said.textContent = 'grammarfree is checking this box.';

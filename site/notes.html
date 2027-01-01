@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/notes.css">
 <script src="/notes.js" type="module"></script>
 </head>
-<body>
+<body class="paper-notes">
 <!--gf:header-->
 
 <main id="main" class="notes-main">
@@ -35,7 +35,7 @@
 
       <div class="notes-privacy">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        <span>Local only · Stored in this browser</span>
+        <span>Kept in this browser only</span>
       </div>
     </aside>
 
@@ -98,13 +98,13 @@
             <input class="notes-title" id="note-title" type="text" placeholder="Untitled" autocomplete="off" spellcheck="true">
           </div>
           <label class="visually-hidden" for="note-body">Note</label>
-          <textarea class="notes-body" id="note-body" placeholder="Start writing — grammarfree checks as you type…" spellcheck="true"></textarea>
+          <textarea class="notes-body" id="note-body" placeholder="Start writing. grammarfree checks as you type." spellcheck="true"></textarea>
         </div>
       </div>
 
       <footer class="notes-foot">
         <span class="notes-count" data-count>0 words</span>
-        <span class="notes-hint">⌘S save · ⌘N new · ⌘K search</span>
+        <span class="notes-hint"><span data-shortcut="S">⌘S</span> saves, <span data-shortcut="N">⌘N</span> starts a new note, <span data-shortcut="K">⌘K</span> searches</span>
       </footer>
     </section>
   </div>

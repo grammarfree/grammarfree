@@ -1,6 +1,7 @@
-<!-- The docs pages' menu: a sidebar on wide screens; on narrow ones site.js folds it under a button. -->
+<!-- The docs pages' menu: a sidebar on wide screens. On narrow ones it folds under a bar that names the page you are on
+     (scripts/stage-site.mjs fills in the name) and stays at the top of the window. -->
 <nav class="docs-nav" aria-label="Documentation">
-  <button class="docs-toggle btn btn-quiet btn-sm" type="button" aria-expanded="false" aria-controls="docs-links" hidden>Docs menu</button>
+  <button class="docs-toggle" type="button" aria-expanded="false" aria-controls="docs-links"><span class="visually-hidden">Docs menu, you are on </span><!--gf:docs-here--></button>
   <ul id="docs-links">
     <li><a href="/docs/">Documentation</a></li>
     <li><a href="/start">Get started</a></li>

@@ -63,6 +63,15 @@ describe('the home page as its own demo', () => {
     for (const part of [facts, readFileSync('site/start.html', 'utf8')]) expect(part).not.toContain('class="slip"');
   });
 
+  it('offers a way to install, put the mistakes back and close in the ending, in either store state', () => {
+    const ending = html.match(/<template id="all-clear">[\s\S]*?<\/template>/)?.[0] ?? '';
+    expect(ending).toMatch(/<a [^>]*data-install/);
+    expect(ending).toMatch(/data-store="live"[^>]*hidden|hidden[^>]*data-store="live"/);
+    expect(ending).toMatch(/data-store="pending"/);
+    expect(ending).toContain('Put the mistakes back');
+    expect(ending).toContain('Close');
+  });
+
   it('draws the marks with the strokes and colours of the extension', () => {
     const themes = tokens.split('@media (prefers-color-scheme: dark)');
     const drawn = css.split('@media (prefers-color-scheme: dark)');

@@ -106,6 +106,12 @@ function markCurrent(html, route, sections = false) {
   });
 }
 
+/** The docs menu, whose button on a phone is the name of the page. */
+function docsNav(route) {
+  const nav = markCurrent(PARTS.docsNav, route);
+  return nav.replace('<!--gf:docs-here-->', () => /aria-current="page"[^>]*>([^<]+)</.exec(nav)?.[1] ?? 'Docs');
+}
+
 const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Minimal safe inline markdown (bold, code, links) for human-readable release bullets. */
@@ -118,7 +124,7 @@ function inlineMd(s) {
   return out;
 }
 
-/** Renders CHANGELOG.md into clean release cards for /changelog (overlaid live with GitHub Releases in site.js). */
+/** Renders CHANGELOG.md into one dated strip for each release, for /changelog (overlaid live with GitHub Releases in site.js). */
 function renderChangelogReleases() {
   const path = join(root, 'CHANGELOG.md');
   if (!existsSync(path)) return '';
@@ -157,32 +163,33 @@ function renderChangelogReleases() {
       if (!t) { flushList(); continue; }
       if (t.startsWith('### ')) {
         flushList();
-        blocks.push(`<h3>${escHtml(t.slice(4).trim())}</h3>`);
+        blocks.push(`<h4>${escHtml(t.slice(4).trim())}</h4>`);
       } else if (t.startsWith('- ')) {
         list.push(t.slice(2).trim());
       } else {
         flushList();
-        blocks.push(`<p class="release-summary">${inlineMd(t)}</p>`);
+        blocks.push(`<p>${inlineMd(t)}</p>`);
       }
     }
     flushList();
 
     const label = unreleased ? 'Coming in the next beta' : `grammarfree ${version}`;
-    const badge = unreleased ? 'Unreleased' : isBeta ? 'Pre-release' : 'Release';
+    const day = date && new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     cards.push(
-      `<article class="release-card" id="release-${escHtml(ghTag)}">` +
+      `<article class="release" id="release-${escHtml(ghTag)}">` +
         `<header class="release-head">` +
-          `<div class="release-id">` +
-            `<span class="release-badge" data-kind="${isBeta ? 'beta' : 'stable'}">${badge}</span>` +
-            `<h2>${escHtml(label)}</h2>` +
-            (date ? `<time datetime="${escHtml(date)}">${escHtml(date)}</time>` : '') +
-          `</div>` +
-          `<div class="release-links">` +
-            (zipUrl ? `<a class="btn btn-quiet btn-sm" href="${zipUrl}">Download zip</a>` : '') +
-            `<a class="btn btn-ghost btn-sm" href="${relUrl}">${unreleased ? 'Commits on main' : 'GitHub'}</a>` +
-          `</div>` +
+          (day ? `<time class="release-date" datetime="${escHtml(date)}">${escHtml(day)}</time>` : `<span class="release-date">${unreleased ? 'Next' : escHtml(version)}</span>`) +
+          `<h3>${escHtml(label)}</h3>` +
+          (isBeta && !unreleased ? `<p>A beta, so expect rough edges.</p>` : '') +
+          `<ul class="release-links">` +
+            (zipUrl ? `<li><a href="${zipUrl}">Download the zip</a></li>` : '') +
+            `<li><a href="${relUrl}">${unreleased ? 'See the commits' : 'See it on GitHub'}</a></li>` +
+          `</ul>` +
         `</header>` +
-        `<div class="release-body">${blocks.join('')}</div>` +
+        // What is coming is a long list, so the releases that are out come before it in sight.
+        (unreleased
+          ? `<details class="release-body prose"><summary>${body.match(/^- /gm)?.length ?? 0} changes so far</summary>${blocks.join('')}</details>`
+          : `<div class="release-body prose">${blocks.join('')}</div>`) +
       `</article>`,
     );
   }
@@ -250,7 +257,7 @@ function stagePage(html, page) {
   out = out
     .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
     .replace('<!--gf:footer-->', () => markCurrent(PARTS.footer.trimEnd(), route))
-    .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route))
+    .replace('<!--gf:docs-nav-->\n', () => docsNav(route))
     .replace('<!--gf:releases-->', () => RELEASES_HTML)
     .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
   out = redrawStillBuddies(out).replace(/<!--gf:fold (crane|fan|tucked)-->/g, (_, pose) =>

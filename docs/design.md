@@ -3,8 +3,8 @@
 grammarfree lives inside other people's text fields. The in-page UI has one job:
 show what is worth changing without getting in the way, and make accepting or
 declining a change a flick of the wrist. Everything else (settings, popup,
-welcome page, website) shares the same calm surfaces so the product feels like
-one thing.
+welcome page) shares the same calm surfaces so the product feels like one thing.
+The website is made of the buddy's paper instead (see Website).
 
 The direction is a friendly stationery set: calm, neutral surfaces in the spirit of
 a modern notes app, with warmth concentrated in two places only, the hand-drawn
@@ -20,7 +20,7 @@ marks under words and the sticky-note buddy in the corner of a field.
 | `--gf-ink` | `#24252b` | `#ecedf0` | Text, primary buttons |
 | `--gf-graphite` | `#6c6e78` | `#a2a5ae` | Secondary text |
 | `--gf-faint` | `#9a9da6` | `#7b7e88` | Placeholders, disabled |
-| `--gf-sticky` | `#ffe15a` | `#f2cf3d` | The buddy's paper only. Never text, never a highlight. |
+| `--gf-sticky` | `#ffe15a` | `#f2cf3d` | The buddy's paper, and the website's lemon sheet. Never text, never a highlight. |
 | `--gf-focus` | `#4c6fff` | `#7d97ff` | Focus rings, links |
 | `--gf-warn` | `#b86e00` | `#f0ad45` | A status that needs the person: no key yet, unsaved changes |
 
@@ -47,7 +47,8 @@ on any text size. Each is centred max(4px, 0.22em) under the text's measured
 baseline, so it sits the same distance from the words in every font, whatever
 the font's descent. A highlighted word gets a faint wash of its kind's colour;
 what a fix brings in is bold ink over a low marker swipe in the same colour.
-Yellow stays with the buddy.
+Yellow stays with the buddy; on the website it is also the buddy's own paper
+laid out as a sheet (see Website).
 
 The buddy's paper is the user's choice of seven stationery colours (lemon,
 tangerine, coral, bubblegum, lilac, sky, mint; `src/ui/buddy/palette.ts`). Each
@@ -62,12 +63,11 @@ proofs, headings, the website. It was drawn for legibility, which suits a tool
 about clear writing, and its distinct letterforms give personality without
 decoration. One family keeps the extension small and consistent.
 
-- Scale (extension): 11.5, 13, 14, 16, 20, 28. Website display: 44 to 64.
+- Scale (extension): 11.5, 13, 14, 16, 20, 28. Website display: 30 to 104.
 - Weights: 400 body, 600 labels and buttons, 750 headings with -0.02em tracking.
 - The user's words are 15px ink; the tool's words are 13px graphite.
 - Sentence case. No all-caps labels, no middle-dot meta strings, no arrows on links.
-- No eyebrow labels above headings. The home page's hero has the one line above
-  its heading.
+- No eyebrow labels above headings, on the website either.
 
 ## Shape and depth
 
@@ -84,7 +84,8 @@ decoration. One family keeps the extension small and consistent.
   site's header and docs menu, the settings sidebar and the panel's tabs. No
   filled pills or bars for the current item.
 - Floating surfaces (card, toolbar, panel, buddy pill): 1px hairline plus a soft
-  layered shadow. Page surfaces (settings, website) use borders, not shadows.
+  layered shadow. Settings uses borders, not shadows. The
+  website's paper has a hard cut edge, never a blurred shadow.
 - Motion answers the user: underlines draw in once when a suggestion first
   appears, a card grows 120ms from its word. The buddy is the one exception
   and the only thing that moves on its own (below). `prefers-reduced-motion`
@@ -348,6 +349,32 @@ updating as the user types, so nothing about a style is hidden.
   (`scripts/stage-site.mjs`). The head, header, footer and docs menu are
   partials in `site/_partials`, so every page has the same chrome and the
   current link is marked at build time.
+- **White paper is writing.** Anything a visitor can correct, write on or read
+  at length is on white paper (the dark page colour in dark mode). Everything
+  the site says for itself is on a coloured sheet, and a heading sits on white
+  only when it holds a mistake to fix.
+- **Sheets** run the full width, overlap with a rolled edge, and have square
+  corners and a hard cut edge. Each page has its own colour: home goes through
+  them all, `/start` opens on mint, `/try` is sky, `/notes` lemon, `/privacy`
+  mint, `/changelog` lilac, a docs page a thin sheet of its own, the 404 lemon.
+  Pink is kept for the ending. Ink on each, with its measured contrast:
+
+  | Sheet | Light | Ink `#2b2a22` | Dark | Ink `#f4f1ec` |
+  | --- | --- | --- | --- | --- |
+  | Lemon | `#ffe15a` | 11.1 | `#f2cf3d` | 9.5 (ink stays `#2b2a22`) |
+  | Sky | `#94d4ff` | 9.0 | `#233d51` | 10.0 |
+  | Lilac | `#c9b0ff` | 7.6 | `#3b3054` | 10.7 |
+  | Mint | `#97e6bb` | 9.9 | `#214838` | 9.1 |
+  | Pink | `#ffa6d2` | 8.0 | `#57253f` | 10.7 |
+  | Footer | `#e2b931` | 7.7 | `#c9a226` | 6.0 (ink stays `#2b2a22`) |
+
+- **The face** on the home page keeps score: each of the eleven fixes makes it
+  a step happier, and it is happiest at the last. The paper fan is kept for
+  the ending, which unrolls in the page after the last fix and can be closed.
+- Fixing a mistake never leaves a gap: the paper closes up around the new
+  words. A card never covers the words it is about.
+- Nothing on the site moves until the visitor does something, apart from a docs
+  clip, which plays once and has a pause button.
 - **Notes** keeps a draft in the browser and, when the user picks one, in a
   file. The dot beside the status says where the words are: green when saved,
   faint while a change is waiting to be kept, amber when the file is behind or

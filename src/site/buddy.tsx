@@ -18,8 +18,8 @@ const moodOf = (svg: Element): Mood => {
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// On the paper pages a buddy moves when something happens, then holds still, so nothing runs for nobody.
-const onPaper = document.body.matches('.paper-home, .paper-start');
+// On the site's own pages (not the lab) a buddy moves when something happens, then holds still, so nothing runs for nobody.
+const onPaper = document.body.matches('[class*="paper-"]');
 let rest = 0;
 let restAt = 0;
 function wake(ms = 3200) {
@@ -136,12 +136,14 @@ const face = document.querySelector<HTMLElement>('[data-page-face]');
 if (face) pageFace(face, wake);
 
 // Nothing left to fix: the worried note gathers itself, pleats and flicks open, and the fan stays open.
+// `detail.wait` is how long the note is on its way into sight.
 document.addEventListener('gf:fan', (e) => {
   const stage = e.target as HTMLElement;
   const draw = (mood: Mood, pose: PoseName | null, still = false) => render(<Buddy mood={mood} pose={pose} size={600} look={false} still={still} />, stage);
   stage.replaceChildren();
   if (motion.matches) return draw('clear', 'fan', true);
-  wake(7000);
+  const wait = (e as CustomEvent<{ wait: number } | null>).detail?.wait ?? 450;
+  wake(wait + 6600);
   draw('surprised', null);
-  setTimeout(() => stage.isConnected && draw('clear', 'fan'), 450);
+  setTimeout(() => stage.isConnected && draw('clear', 'fan'), wait);
 });

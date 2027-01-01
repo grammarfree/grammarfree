@@ -2,22 +2,19 @@
 <html lang="en">
 <head>
 <title>Try grammarfree: interactive writing playground</title>
-<meta name="description" content="Try grammarfree on a real email, social post, team doc, support form, and comment box — right in your browser, with or without the extension installed.">
+<meta name="description" content="Try grammarfree on a real email, social post, team doc, support form, and comment box in your browser, with or without the extension installed.">
 <!--gf:head-->
 </head>
-<body>
+<body class="paper-try on-sky">
 <!--gf:header-->
 
 <main id="main">
-  <div class="page-head try-head">
-    <div class="wrap">
-      <p class="eyebrow">Playground</p>
-      <h1>Try it on real writing.</h1>
+  <section class="paper-sheet sky" aria-labelledby="title">
+  <div class="wrap try-head">
+    <h1 id="title">Try it on real writing.</h1>
+    <div>
       <p class="lede">Edit freely. Checks stay on your device unless you connect an AI.</p>
-      <div class="try-status" id="needs-extension" data-try-notice role="status">
-        <span class="try-status-dot" aria-hidden="true"></span>
-        <span><strong>Preview mode</strong> — click a tips pill to try fixes here, or <span data-store="pending"><a href="/start#github-release">install the beta</a> for live checks everywhere.</span><span data-store="live" hidden><a href="/start#install" data-install>add to Chrome</a> for live checks everywhere.</span></span>
-      </div>
+      <p class="try-status" id="needs-extension" data-try-notice role="status">You’re seeing a preview with a few ready-made fixes: each paper has a button that lists them. For live checks everywhere, <span data-store="pending"><a href="/start#github-release">install the beta</a>.</span><span data-store="live" hidden><a href="/start#install" data-install>add it to Chrome</a>.</span></p>
     </div>
   </div>
 
@@ -36,7 +33,6 @@
       </div>
       <div class="surface-body surface-email">
         <div class="composer-bar">
-          <span class="composer-dots" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="composer-title">New message</span>
           <span class="composer-badge">Address field skipped</span>
         </div>
@@ -116,6 +112,7 @@ Priya</textarea>
         </div>
         <!-- No whitespace between the tags, as in real editors: it would end up in the text being checked. -->
         <div class="doc" id="doc-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="doc-title"><h3>Onboarding guide for new support staff</h3><p>Welcome to the team! This guide covers what to expect in you're first week and where to get help when you need it.</p><h4>Your first week</h4><ul><li>Shadow a senior agent for two days and listen in on alot of calls.</li><li>Read the help center articles that are utilized the most by customers.</li><li>Ask your team lead to set up accounts for the ticket system and the team chat.</li></ul><h4>Answering tickets</h4><p>It is recommended that you start with tickets from the shared queue. A senior agent reads each reply before it goes out, and they handles anything that involves a refund. The refund policy changed in march, the old saved replies still mention a 14 day window so please don't use them.</p><p>Customers should be responded to quickly, even when you don't have the full answer yet. Try and avoid replies that sound very cold and very unhelpful, like a single line pasted from a template. Its better to say what you're checking and when they will hear back.</p></div>
+        <!--gf:paper-turn doc-->
       </div>
     </section>
 
@@ -192,6 +189,8 @@ Still the worlds best at loosing keys.</textarea>
       </section>
     </div>
   </div>
+  <!--gf:paper-turn desk-->
+  </section>
 </main>
 
 <!--gf:footer-->

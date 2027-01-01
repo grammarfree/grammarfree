@@ -83,7 +83,7 @@ import { describeSave, fileNameFor, KEPT, labelOf, nextSave, parseNoteText, rece
   function updateCount() {
     const words = (editor.body.value.match(/\S+/g) || []).length;
     const mins = words ? Math.max(1, Math.round(words / 220)) : 0;
-    editor.count.textContent = words ? `${words} ${words === 1 ? 'word' : 'words'} · ${mins} min read` : '0 words';
+    editor.count.textContent = words ? `${words} ${words === 1 ? 'word' : 'words'}, ${mins} min read` : '0 words';
   }
 
   // Sidebar list
