@@ -4,7 +4,7 @@ import { send, withWord } from '../core/storage';
 import type { Category, QuickSet, Request, Result, ReviewFilter, RewriteMode, Suggestion } from '../core/types';
 import { ruleName } from '../core/local/map';
 import { CATEGORY_LABEL } from '../ui/components';
-import { after, editField, editPending, isTextControl, revealRange, sameText } from './geometry';
+import { after, deepActiveElement, editField, editPending, fieldFor, isTextControl, readField, revealRange, sameText } from './geometry';
 import { changeEntry, declineEntry, pushEntry, undoPlan, type HistoryEntry } from './history';
 import type { Box } from './layout';
 import { sendAgain } from './worker';
@@ -13,6 +13,7 @@ import { markOf, type FieldSession } from './session';
 import { adapterFor } from './sites';
 import { store, type Pill, type Tab, type Toolbar } from './store';
 import { dismissKey, rebase, sentenceAround, successorAfterEdit } from './text';
+import { OneUndo } from './undo';
 
 const find = (id: string) => store.session?.suggestions.find((s) => s.id === id);
 
@@ -378,11 +379,13 @@ export async function acceptAll(category: Category = 'correctness') {
     or gone to another field.
   */
   const waited = async (edit: Promise<unknown>, want: string) => !!(await edit) && store.session === session && sameText(session.text, want);
+  // One undo takes them all back where the browser keeps a step for each.
+  const whole = new OneUndo(session.el, () => readField(session.el).text, () => document.hasFocus() && fieldFor(deepActiveElement()) === session.el);
   // Last first, so earlier offsets stay valid while the text changes.
   fixing: for (const run of runs.reverse()) {
     if (run.length > 1) {
       const want = applied(session.text, run).at(-1)!;
-      const together = applyTogether(session, run);
+      const together = whole.step(want, () => applyTogether(session, run));
       if (together instanceof Promise) {
         if (await waited(together, want)) continue;
         break;
@@ -392,10 +395,11 @@ export async function acceptAll(category: Category = 'correctness') {
     // One at a time: each is skipped if the text under it is no longer what was checked.
     for (const s of run.reverse()) {
       const want = applied(session.text, [s]).at(-1)!;
-      const one = apply(s, s.replacements[0]!);
+      const one = whole.step(want, () => apply(s, s.replacements[0]!));
       if (one instanceof Promise && !(await waited(one, want))) break fixing;
     }
   }
+  whole.done();
   store.panel.expanded = null;
   store.card = null;
   store.update();
