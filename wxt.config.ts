@@ -40,7 +40,7 @@ export default defineConfig({
     name: 'grammarfree',
     ...(versionName ? { version_name: versionName } : {}),
     description: 'Grammar, clarity and tone suggestions from the AI you choose. No account, no server.',
-    // alarms: wake the toolbar button when a pause ends; contextMenus: right-click "Check with grammarfree".
+    // alarms: repaint the toolbar button when a pause ends, and remove the header rule below if Chrome stops the worker; contextMenus: right-click "Check with grammarfree".
     // declarativeNetRequestWithHostAccess: one rule that changes nothing, so a cancelled AI request really closes (closable in src/core/providers/transport.ts).
     permissions: ['storage', 'activeTab', 'alarms', 'contextMenus', 'declarativeNetRequestWithHostAccess'],
     // Providers are user-chosen, so endpoints cannot be listed ahead of time.

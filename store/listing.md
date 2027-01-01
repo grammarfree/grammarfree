@@ -31,7 +31,7 @@ Works with the AI provider you choose: cloud providers with your own API key or 
 Privacy
 - Spelling and grammar checks run inside the extension. Your text does not leave your computer for them.
 - For AI suggestions, the extension sends the text of the field you are editing, after you pause typing, to the provider you chose. If you add backup providers and that request fails, the same text goes to your backups in turn. It goes to no one else. With a model that runs on your own computer and no online backup, it stays there.
-- Your settings, dictionary, API keys, ChatGPT sign-in tokens and ChatGPT account email stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
+- Your settings, dictionary, API keys, ChatGPT sign-in tokens, ChatGPT account email, daily counts of checks and fixes, single words you dismissed and one-way fingerprints of dismissed suggestions stay in this browser's trusted extension storage (never readable by page content scripts). They are not synced or uploaded.
 - No analytics, no tracking, no ads.
 - Password fields, read-only and disabled fields, and fields marked spellcheck="false" are never checked.
 - With Continue with ChatGPT, the text goes from the browser to OpenAI on the user's ChatGPT account and plan. grammarfree gets no access to their chats, and the sign-in tokens and account email are kept in the browser. Signing out deletes them there and revokes the sign-in with OpenAI.
@@ -82,7 +82,7 @@ Paste each into the matching field. The dashboard lists permissions from the man
 `storage`
 
 ```text
-Saves the user's settings, writing styles, personal dictionary, per-site off switches and pauses, AI provider API keys, ChatGPT sign-in tokens and account email, and a list of suggestions the user reported as wrong, in the browser's local extension storage. Nothing is synced or uploaded.
+Saves the user's settings, writing styles, personal dictionary, per-site off switches and pauses, AI provider API keys, ChatGPT sign-in tokens and account email, a list of suggestions the user reported as wrong, daily counts of checks and of accepted and dismissed suggestions, single words the user dismissed, and one-way fingerprints of dismissed suggestions so they stay dismissed, in the browser's local extension storage. Nothing is synced or uploaded.
 ```
 
 `activeTab`
@@ -100,13 +100,13 @@ Adds one item, "Check with grammarfree", to the right-click menu in editable tex
 `alarms`
 
 ```text
-When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes the extension at that time so the toolbar button shows it is on again. No data is involved.
+When the user pauses grammarfree for an hour or until tomorrow, an alarm wakes the extension at that time so the toolbar button shows it is on again. Another alarm is set while the declarativeNetRequest rule below is in place: if Chrome stops the extension's worker during an AI request, it wakes the extension to remove the rule. No data is involved.
 ```
 
 `declarativeNetRequestWithHostAccess`
 
 ```text
-Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. The extension adds one temporary rule when an AI request starts and removes it afterwards. If Chrome stops the extension's worker first, the rule is removed when the worker next starts, or when Chrome restarts. The rule is limited to the extension's own requests and removes a header it never sends. It blocks, redirects and changes nothing, and does not apply to web pages.
+Lets a cancelled AI request really stop. When the user edits text that is being checked, the extension cancels the request, but Chrome 161 and later can leave such a request open unless the extension has a header rule. The extension adds one temporary rule when an AI request starts and removes it afterwards. If Chrome stops the extension's worker first, an alarm wakes it to remove the rule, normally within 30 seconds; Chrome also drops the rule when it restarts. The rule is limited to the extension's own requests and removes a header it never sends. It blocks, redirects and changes nothing, and does not apply to web pages.
 ```
 
 Host permissions `http://localhost/*`, `http://127.0.0.1/*`, `https://auth.openai.com/*` and `https://api.openai.com/*`
@@ -142,7 +142,7 @@ Tick the types of data the extension handles:
 
 - Personally identifiable information: the email on the user's ChatGPT account (with Continue with ChatGPT), stored on the device. The sign-in's ID token, stored with it, can also carry a name.
 - Authentication information: provider API keys and ChatGPT sign-in tokens, stored on the device. Each is sent only to its own provider.
-- Website content: the text of the field being edited, sent to the AI provider the user chose and, if that request fails, to the backup providers the user added.
+- Website content: the text of the field being edited, sent to the AI provider the user chose and, if that request fails, to the backup providers the user added. Stored on the device only: suggestions the user reported as wrong, with their sentence and the site's host name; single words the user dismissed; and one-way fingerprints of dismissed suggestions.
 
 Google's [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) counts an email address as personally identifiable information, and asks for disclosure even when data stays on the device.
 

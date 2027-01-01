@@ -2,12 +2,12 @@ import { Engine } from '../src/core/engine';
 import { describeRules, lintLocal } from '../src/core/local';
 import { forget, recall, remember, type Mark } from '../src/core/dismissals';
 import { ProviderError, listModels, mayContact, notAllowed } from '../src/core/providers';
-import { clearClosableRule } from '../src/core/providers/transport';
+import { CLOSABLE_ALARM, clearClosableRule } from '../src/core/providers/transport';
 import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
-import { activeOn, addReport, bumpStats, contentSettings, loadSettings, nextWake, recordStatsEvent, updateSettings, withWord } from '../src/core/storage';
+import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
 import { BADGE_COLOR, BADGE_TEXT_COLOR, buttonState } from '../src/core/badge';
@@ -171,6 +171,7 @@ function startChatGptSignIn() {
 }
 
 const access = {
+  'stay-awake': 'page',
   'get-content-settings': 'page', lint: 'page', check: 'page', 'cancel-check': 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
   compose: 'page', test: 'extension', 'chatgpt-status': 'extension', 'chatgpt-sign-in': 'extension',
   'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
@@ -308,6 +309,8 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       });
       return null;
     }
+    case 'stay-awake':
+      return null;
     default: throw new Error('Unknown operation.');
   }
 }
@@ -370,7 +373,7 @@ async function handleWriting(req: Extract<Request, { type: 'get-content-settings
 
 export default defineBackground(() => {
   // First, before any request can add the rule.
-  clearClosableRule();
+  void clearClosableRule();
   void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
   if (__GF_DEV_RELOAD__) listenForDevReload();
 
@@ -410,7 +413,10 @@ export default defineBackground(() => {
     scheduleUpdateCheck();
     ensureContextMenu();
   });
+  // Save the changes of pages that closed before they could: one just made, or one from before Chrome quit.
+  void saveLeftChanges();
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && leftChange(changes)) void saveLeftChanges();
     if (area === 'local' && changes.settings) {
       void inTurn(repaint);
       void chrome.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => tab.id === undefined ? undefined :
@@ -433,6 +439,7 @@ export default defineBackground(() => {
   chrome.alarms.onAlarm.addListener((a) => {
     if (a.name === WAKE) void inTurn(repaint);
     else if (a.name === UPDATE_ALARM) void checkForUpdate();
+    else if (a.name === CLOSABLE_ALARM) void clearClosableRule();
   });
 
   chrome.runtime.onMessage.addListener((req: Request, sender, respond: (r: Response<Request>) => void) => {

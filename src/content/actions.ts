@@ -7,6 +7,7 @@ import { CATEGORY_LABEL } from '../ui/components';
 import { after, editField, editPending, isTextControl, revealRange, sameText } from './geometry';
 import { changeEntry, declineEntry, pushEntry, undoPlan, type HistoryEntry } from './history';
 import type { Box } from './layout';
+import { sendAgain } from './worker';
 import { DONE_FOR } from './mood';
 import { markOf, type FieldSession } from './session';
 import { adapterFor } from './sites';
@@ -281,7 +282,7 @@ export async function addToDictionary(id: string) {
   if (store.card?.id === id) store.card = null;
   store.settings = { ...store.settings, dictionary: withWord(store.settings.dictionary, word) };
   store.session?.remerge();
-  await send({ type: 'add-word', word });
+  await sendAgain({ type: 'add-word', word });
 }
 
 /** Fixes that can be applied without a decision: a clear replacement, correctness only. */
@@ -544,7 +545,7 @@ export function setPageStyle(id: string | null, forSite = false) {
     const { [host]: _old, ...rest } = store.settings.siteStyles;
     // Optimistic: the worker writes it and the settings come back the same.
     store.settings = { ...store.settings, siteStyles: id ? { ...rest, [host]: id } : rest };
-    void send({ type: 'site-style', host, styleId: id });
+    void sendAgain({ type: 'site-style', host, styleId: id });
   }
   store.update();
 }
@@ -556,10 +557,10 @@ export function quickSet(patch: QuickSet) {
   // The worker checks with what is stored, so the field is checked again once the save is in.
   // The stored copy then matches this one, so the settings change alone wouldn't recheck it.
   const recheck = !!(patch.goals || patch.dialect || categories);
-  void send({ type: 'quick-set', patch }).then(() => recheck && store.session?.recheck());
+  void sendAgain({ type: 'quick-set', patch }).then(() => recheck && store.session?.recheck());
   store.update();
 }
-export const turnOnAi = () => void send({ type: 'turn-on-ai' });
+export const turnOnAi = () => void sendAgain({ type: 'turn-on-ai' });
 
 // ---- Selection rewrites -------------------------------------------------------------
 
