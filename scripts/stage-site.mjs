@@ -9,6 +9,7 @@
 //   <!--gf:docs-nav-->    the docs menu, with the current page marked.
 //   <!--gf:logo name-->   a provider's logo from src/ui/logos/<name>.svg (the extension draws the
 //                          same files), as a decorative inline SVG.
+//   <!--gf:fold name-->   a still of a paper model from the buddy engine.
 // site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
 // fonts come from public/fonts (the copy the extension ships), and every buddy picture is redrawn
 // from the engine. The bundles (buddy.js, buddy-lab.js) are added afterwards by
@@ -35,7 +36,7 @@ if (within(source, target) || within(target, source)) {
   throw new Error(`stage-site: refusing to stage into ${target}, which overlaps site/`);
 }
 
-const { redrawStillBuddies } = await createJiti(import.meta.url).import('../src/ui/buddy/still.ts');
+const { redrawStillBuddies, stillBuddy } = await createJiti(import.meta.url).import('../src/ui/buddy/still.ts');
 
 const partial = (name) => readFileSync(join(source, '_partials', `${name}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\n/, '');
 const PARTS = { header: partial('header'), footer: partial('footer'), docsNav: partial('docs-nav') };
@@ -61,13 +62,10 @@ function routeOf(page) {
   return `/${path}`;
 }
 
-/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /start and /changelog). */
+/** Marks the current page, or the current section in the main menu. */
 function markCurrent(html, route, sections = false) {
   return html.replace(/<a ([^>]*?)href="([^"]+)"/g, (whole, before, href) => {
-    const inSection =
-      href === '/docs/'
-        ? route.startsWith('/docs/') || route === '/start' || route === '/changelog'
-        : href.endsWith('/') && href !== '/' && route.startsWith(href);
+    const inSection = href.endsWith('/') && href !== '/' && route.startsWith(href);
     const state = href === route ? 'page' : sections && inSection ? 'true' : null;
     return state ? `<a ${before}href="${href}" aria-current="${state}"` : whole;
   });
@@ -189,7 +187,7 @@ function head(inner, page, route) {
     '<link rel="preload" href="/fonts/atkinson-latin-normal.woff2" as="font" type="font/woff2" crossorigin>',
     '<link rel="stylesheet" href="/site.css">',
     '<script src="/site.js" defer></script>',
-    m[1] === 'no-buddy' ? undefined : '<script src="/buddy.js" defer></script>',
+    m[1] === 'no-buddy' ? undefined : '<script src="/buddy.js" type="module"></script>',
     ...own,
     ...(descText === undefined
       ? []
@@ -216,13 +214,15 @@ function stagePage(html, page) {
   let out = html.replace(/<head>\n([\s\S]*?)<\/head>/, (_, inner) => `<head>\n${head(inner, page, route)}</head>`);
   out = out
     .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
-    .replace('<!--gf:footer-->', () => PARTS.footer.trimEnd())
+    .replace('<!--gf:footer-->', () => markCurrent(PARTS.footer.trimEnd(), route))
     .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route))
     .replace('<!--gf:releases-->', () => RELEASES_HTML)
     .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
+  out = redrawStillBuddies(out).replace(/<!--gf:fold (crane|fan|tucked)-->/g, (_, pose) =>
+    stillBuddy(pose === 'tucked' ? 'asleep' : 'clear', `gfb-fold-${pose}`, '', pose, 320));
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
-  return redrawStillBuddies(out);
+  return out;
 }
 
 /** site.css with the extension's tokens and the buddy's styles inlined. */

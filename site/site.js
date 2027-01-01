@@ -337,221 +337,197 @@ function setUpTryInteractive(notice) {
   renderTriggers();
 }
 
-// Home page: clickable "Four kinds" sample words.
-for (const btn of document.querySelectorAll('[data-sample-fix]')) {
-  const originalHtml = btn.innerHTML;
-  const fix = btn.dataset.sampleFix;
-  btn.addEventListener('click', () => {
-    const fixed = btn.hasAttribute('data-fixed');
-    if (fixed) {
-      btn.removeAttribute('data-fixed');
-      btn.innerHTML = originalHtml;
-    } else {
-      btn.setAttribute('data-fixed', '');
-      btn.textContent = fix;
-    }
-  });
-}
-
-// The home page's interactive hero demo: click any underlined phrase to inspect & accept/dismiss,
-// or edit the text directly. Steps aside automatically if grammarfree itself is running.
+// The home editor starts with one usable example, then loads Harper on the first edit.
 const demo = document.querySelector('[data-demo]');
-if (demo) setUpDemo(demo);
-
-function setUpDemo(demo) {
-  const KINDS = ['correctness', 'clarity', 'engagement', 'delivery'];
-  const sheet = demo.querySelector('.demo-sheet');
+if (demo) {
   const text = demo.querySelector('.demo-text');
-  if (!text) return;
-  const initialDemoHtml = text.innerHTML;
   const card = demo.querySelector('[data-demo-card]');
-  const cardKind = card?.querySelector('[data-card-kind]');
-  const cardProof = card?.querySelector('[data-card-proof]');
-  const cardReason = card?.querySelector('[data-card-reason]');
-  const acceptBtn = card?.querySelector('[data-demo-accept]');
-  const altBtn = card?.querySelector('[data-demo-alt]');
-  const dismissBtn = card?.querySelector('[data-demo-dismiss]');
-  const resetBtn = demo.querySelector('[data-demo-reset]');
-  const tag = demo.querySelector('[data-demo-tag]');
-  const fieldBuddy = demo.querySelector('.field-buddy');
+  const accept = card.querySelector('[data-demo-accept]');
+  const reset = demo.querySelector('[data-demo-reset]');
+  const status = demo.querySelector('[data-demo-status]');
+  const art = document.querySelector('.paper-art');
+  const original = text.innerHTML;
+  let current, timer, revision = 0;
+  let checker;
+  text.contentEditable = 'plaintext-only';
+  text.removeAttribute('aria-readonly');
 
-  let marks = [];
-  let selected = null;
+  function setBuddyMood(mood) {
+    const buddy = art?.querySelector('[data-demo-buddy]');
+    if (buddy?.getAttribute('data-mood') !== mood) buddy?.setAttribute('data-mood', mood);
+  }
 
-  function scanMarks() {
-    marks = [...text.querySelectorAll('mark.mk')].map((el) => ({
-      el,
-      kind: el.dataset.kind ?? 'correctness',
-      original: el.textContent ?? '',
-      fix: el.dataset.fix ?? '',
-      alt: el.dataset.alt ?? '',
-      title: el.dataset.title ?? 'Suggestion',
-      reason: el.dataset.reason ?? '',
-      dismissed: false,
-    }));
-    selected = null;
-    for (const m of marks) {
-      m.el.addEventListener('click', (e) => {
-        if (demo.hasAttribute('data-live') || m.el.hasAttribute('data-done')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        selected = selected === m ? null : m;
-        update();
-      });
+  function closeCard(restoreFocus = false) {
+    if (restoreFocus) (current?.isConnected ? current : text).focus();
+    current?.removeAttribute('data-active');
+    current = null;
+    card.hidden = true;
+  }
+
+  function refresh() {
+    demo.removeAttribute('data-checking');
+    status.classList.add('visually-hidden');
+    const marks = [...text.querySelectorAll('mark.mk')];
+    for (const mark of marks) {
+      mark.tabIndex = 0;
+      mark.setAttribute('role', 'button');
+      mark.setAttribute('aria-label', `Review “${mark.textContent}”`);
     }
+    const count = marks.length;
+    setBuddyMood(count ? 'surprised' : 'clear');
+    status.textContent = count ? `${count} ${count === 1 ? 'suggestion' : 'suggestions'}.` : text.textContent.trim() ? 'No suggestions.' : '';
   }
 
-  function positionCard(m) {
-    if (!card || !sheet || !m || !m.el.isConnected) return;
-    const sr = sheet.getBoundingClientRect();
-    const mr = m.el.getBoundingClientRect();
-    const cardW = card.offsetWidth || Math.min(336, sr.width - 24);
-    const left = Math.max(12, Math.min(mr.left - sr.left - 12, sr.width - cardW - 12));
-    const top = mr.bottom - sr.top + 8;
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+  function openCard(mark) {
+    closeCard();
+    current = mark;
+    mark.setAttribute('data-active', '');
+    card.dataset.kind = mark.dataset.kind;
+    card.querySelector('[data-card-kind]').textContent = mark.dataset.title;
+    card.querySelector('[data-card-reason]').textContent = mark.dataset.reason;
+    const del = document.createElement('del');
+    del.textContent = mark.textContent;
+    const ins = document.createElement('ins');
+    ins.textContent = mark.dataset.fix || 'Remove this text';
+    card.querySelector('[data-card-proof]').replaceChildren(del, ' ', ins);
+    card.hidden = false;
+    const sheet = card.parentElement.getBoundingClientRect();
+    const anchor = mark.getBoundingClientRect();
+    card.style.left = `${Math.max(8, Math.min(anchor.left - sheet.left, sheet.width - card.offsetWidth - 8))}px`;
+    card.style.top = `${anchor.bottom - sheet.top + 8}px`;
+    accept.focus();
   }
 
-  function renderCard(m) {
-    if (!card) return;
-    if (!m || demo.hasAttribute('data-live')) {
-      card.hidden = true;
+  function resolveMark(keep) {
+    if (!current) return;
+    current.replaceWith(document.createTextNode(keep ? current.textContent : current.dataset.fix));
+    closeCard(true);
+    reset.hidden = false;
+    refresh();
+  }
+
+  function useMark(event) {
+    const mark = event.target.closest('mark[data-fix]');
+    if (!mark || demo.hasAttribute('data-live') || demo.hasAttribute('data-checking')) return;
+    event.preventDefault();
+    openCard(mark);
+  }
+
+  function renderMarks(value, suggestions) {
+    const selection = window.getSelection();
+    const offsets = ['anchor', 'focus'].map((edge) => {
+      if (!text.contains(selection?.[`${edge}Node`])) return null;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      range.setEnd(selection[`${edge}Node`], selection[`${edge}Offset`]);
+      return range.toString().length;
+    });
+    const content = document.createDocumentFragment();
+    let end = 0;
+    for (const item of suggestions) {
+      if (item.start < end || item.start === item.end) continue;
+      content.append(value.slice(end, item.start));
+      const mark = document.createElement('mark');
+      mark.className = 'mk';
+      Object.assign(mark.dataset, { kind: item.kind, fix: item.fix, title: item.title, reason: item.reason });
+      mark.textContent = value.slice(item.start, item.end);
+      content.append(mark);
+      end = item.end;
+    }
+    content.append(value.slice(end));
+    text.replaceChildren(content);
+    const points = offsets.map((offset) => {
+      if (offset === null) return null;
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (offset <= node.length) return [node, offset];
+        offset -= node.length;
+      }
+      return [text, text.childNodes.length];
+    });
+    if (points.every(Boolean)) selection.setBaseAndExtent(...points.flat());
+    refresh();
+  }
+
+  function queueCheck() {
+    clearTimeout(timer);
+    const request = ++revision;
+    closeCard();
+    const value = text.textContent;
+    reset.hidden = false;
+    demo.setAttribute('data-checking', '');
+    for (const mark of text.querySelectorAll('mark.mk')) mark.removeAttribute('tabindex');
+    status.classList.toggle('visually-hidden', !value.trim());
+    status.textContent = 'Checking locally…';
+    if (value.length > 800) {
+      status.textContent = 'Try a shorter sample, up to 800 characters.';
       return;
     }
-    card.dataset.kind = m.kind;
-    if (cardKind) cardKind.textContent = m.title;
-    if (cardReason) cardReason.textContent = m.reason;
-    if (cardProof) {
-      cardProof.replaceChildren();
-      const del = document.createElement('del');
-      del.textContent = m.original;
-      const ins = document.createElement('ins');
-      ins.textContent = m.fix;
-      cardProof.append(del, ' ', ins);
-    }
-    if (altBtn) {
-      altBtn.hidden = !m.alt;
-      altBtn.textContent = m.alt;
-    }
-    card.hidden = false;
-    positionCard(m);
+    timer = setTimeout(async () => {
+      try {
+        const suggestions = value.trim() ? await (await (checker ??= import('/home-check.js'))).check(value) : [];
+        if (request === revision && value === text.textContent) renderMarks(value, suggestions);
+      } catch {
+        checker = undefined;
+        if (request === revision) status.textContent = 'Could not load the checker. Reset to try the example.';
+      }
+    }, 240);
   }
 
-  function update() {
-    const counts = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
-    for (const mark of marks) {
-      const done = mark.dismissed || !mark.el.isConnected || mark.el.textContent !== mark.original;
-      mark.el.toggleAttribute('data-done', done);
-      if (!done && mark.kind in counts) counts[mark.kind] += 1;
-    }
-    if (selected && selected.el.hasAttribute('data-done')) selected = null;
-    for (const m of marks) m.el.toggleAttribute('data-active', m === selected && !m.el.hasAttribute('data-done'));
-
-    const total = KINDS.reduce((sum, kind) => sum + counts[kind], 0);
-    const top = KINDS.find((kind) => counts[kind] > 0);
-
-    renderCard(selected);
-    if (resetBtn) resetBtn.hidden = total === marks.length;
-    if (tag) {
-      tag.hidden = total === 0;
-      tag.textContent = String(total);
-      if (top) tag.dataset.kind = top;
-    }
-    const mood = counts.correctness ? 'surprised' : total ? 'curious' : 'clear';
-    for (const buddy of document.querySelectorAll('[data-demo-buddy]')) buddy.dataset.mood = mood;
-  }
-
-  acceptBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected || !selected.fix) return;
-    selected.el.textContent = selected.fix;
-    selected = null;
-    update();
+  text.addEventListener('click', useMark);
+  text.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') event.preventDefault();
+    if (event.key === 'Enter' || event.key === ' ') useMark(event);
   });
-  altBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected || !selected.alt) return;
-    selected.el.textContent = selected.alt;
-    selected = null;
-    update();
+  text.addEventListener('input', (event) => {
+    if (!demo.hasAttribute('data-live') && !event.isComposing) queueCheck();
   });
-  dismissBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected) return;
-    selected.dismissed = true;
-    selected = null;
-    update();
+  text.addEventListener('compositionstart', () => { ++revision; clearTimeout(timer); });
+  text.addEventListener('compositionend', () => { if (!demo.hasAttribute('data-live')) queueCheck(); });
+  accept.addEventListener('click', () => resolveMark(false));
+  card.querySelector('[data-demo-dismiss]').addEventListener('click', () => resolveMark(true));
+  reset.addEventListener('click', () => {
+    ++revision;
+    clearTimeout(timer);
+    closeCard();
+    text.innerHTML = original;
+    text.focus();
+    refresh();
+    reset.hidden = true;
   });
-  resetBtn?.addEventListener('click', () => {
-    text.innerHTML = initialDemoHtml;
-    scanMarks();
-    update();
+  demo.addEventListener('keydown', (event) => { if (event.key === 'Escape' && current) closeCard(true); });
+  document.addEventListener('pointerdown', (event) => {
+    if (current && !card.contains(event.target) && !current.contains(event.target)) closeCard();
   });
-  fieldBuddy?.addEventListener('click', (e) => {
-    if (demo.hasAttribute('data-live')) return;
-    e.stopPropagation();
-    if (selected) {
-      selected = null;
-    } else {
-      selected = marks.find((m) => !m.el.hasAttribute('data-done')) ?? null;
-    }
-    update();
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!selected || !card || card.hidden) return;
-    if (card.contains(e.target) || selected.el.contains(e.target)) return;
-    selected = null;
-    update();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && selected) {
-      selected = null;
-      update();
-    }
-  });
-  window.addEventListener('resize', () => {
-    if (selected) positionCard(selected);
-  });
-
-  text.addEventListener('input', () => {
-    selected = null;
-    update();
-  });
-  scanMarks();
-  update();
-
-  const observer = new MutationObserver(checkLive);
   function checkLive() {
     if (!document.querySelector('grammarfree-ui')) return;
+    ++revision;
+    clearTimeout(timer);
+    demo.removeAttribute('data-checking');
     demo.setAttribute('data-live', '');
-    selected = null;
-    renderCard(null);
+    closeCard();
+    for (const mark of text.querySelectorAll('mark.mk')) mark.replaceWith(mark.textContent);
+    setBuddyMood('clear');
+    status.classList.add('visually-hidden');
+    status.textContent = '';
+    reset.hidden = true;
     observer.disconnect();
   }
+  refresh();
+  reset.hidden = true;
+  const observer = new MutationObserver(checkLive);
   observer.observe(document.documentElement, { childList: true });
   checkLive();
 }
 
-// Progressive enhancement: navigation stays visible if JavaScript is unavailable.
-const menuButton = document.querySelector('.menu-toggle');
-const mainNav = document.getElementById('main-nav');
-if (menuButton && mainNav) {
-  const mobile = matchMedia('(max-width: 40rem)');
-  function setMenu(open) {
-    menuButton.setAttribute('aria-expanded', String(open));
-    mainNav.toggleAttribute('data-collapsed', mobile.matches && !open);
-  }
-  function syncMenu() {
-    menuButton.hidden = !mobile.matches;
-    setMenu(false);
-  }
-  menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') !== 'true'));
-  mainNav.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && mobile.matches) { setMenu(false); menuButton.focus(); }
-  });
-  mobile.addEventListener('change', syncMenu);
-  syncMenu();
+// Provider links also land on the expanded instructions in the install guide.
+function openInstallDetails() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.matches('.install-help details')) target.open = true;
+}
+if (document.body.classList.contains('paper-start')) {
+  openInstallDetails();
+  addEventListener('hashchange', openInstallDetails);
 }
 
 // The docs menu is a sidebar on wide screens. On narrow ones it folds under a button,
@@ -571,36 +547,6 @@ if (docsButton && docsLinks) {
   docsButton.addEventListener('click', () => setDocsMenu(docsButton.getAttribute('aria-expanded') !== 'true'));
   narrow.addEventListener('change', syncDocsMenu);
   syncDocsMenu();
-}
-
-// /start: branded AI provider tab switcher with deep-link hash support (#chatgpt, #gemini, #ollama, etc.).
-for (const switcher of document.querySelectorAll('[data-provider-tabs]')) {
-  const tabs = [...switcher.querySelectorAll('[role="tab"]')];
-  const panels = [...switcher.querySelectorAll('[role="tabpanel"]')];
-  function selectTab(id, focus = false) {
-    const target = tabs.find((t) => t.dataset.tab === id) ?? tabs[0];
-    if (!target) return;
-    for (const t of tabs) t.setAttribute('aria-selected', String(t === target));
-    for (const p of panels) p.hidden = p.id !== target.dataset.tab;
-    if (focus) target.focus();
-  }
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
-    tab.addEventListener('keydown', (e) => {
-      const i = tabs.indexOf(tab);
-      if (e.key === 'ArrowRight') { e.preventDefault(); selectTab(tabs[(i + 1) % tabs.length].dataset.tab, true); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab(tabs[(i - 1 + tabs.length) % tabs.length].dataset.tab, true); }
-    });
-  }
-  function syncHash() {
-    const id = location.hash.slice(1);
-    if (id && panels.some((p) => p.id === id)) {
-      selectTab(id);
-      switcher.scrollIntoView({ block: 'nearest' });
-    }
-  }
-  addEventListener('hashchange', syncHash);
-  syncHash();
 }
 
 // /changelog: live progressive sync with GitHub Releases (10-min sessionStorage cache, graceful fallback to build-time log).
