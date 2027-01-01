@@ -43,6 +43,10 @@ export async function testClosing({ context, worker, base, record, log }) {
     await other.waitForFunction(async () => !(await chrome.runtime.getContexts({ contextTypes: ['BACKGROUND'] })).length, null, { timeout: 5000 });
   };
   const everything = () => other.evaluate(() => chrome.storage.local.get(null));
+  const erase = (when) => Promise.all([
+    other.waitForEvent('load', { timeout: 30000 }),
+    other.getByRole('button', { name: 'Erase all grammarfree data' }).click({ timeout: 30000 }),
+  ]).catch((e) => { throw new Error(`${when}: Settings did not erase and reload within 30s: ${e.message}`); });
 
   for (const [asleep, controls] of [[false, CONTROLS], [true, CONTROLS.slice(-2)]]) {
     for (const { what, on, prepare, press, saved } of controls) {
@@ -98,7 +102,7 @@ export async function testClosing({ context, worker, base, record, log }) {
   await stale.getByRole('switch', { name: 'Instant checks on this device' }).click();
   await stale.waitForTimeout(100);
   other.on('dialog', (d) => d.accept());
-  await Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
+  await erase('erasing during a save');
   await other.waitForTimeout(1000);
   // What an erase leaves: the mark that it happened (Settings.erased), and nothing else.
   const onlyMark = async (when) => {
@@ -127,7 +131,6 @@ export async function testClosing({ context, worker, base, record, log }) {
     }
     throw new Error(`${when}: expected ${JSON.stringify(want)} for the web page's tab, got ${JSON.stringify(now)}`);
   };
-  const erase = () => Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
   const { hostname } = new URL(base);
   await tabIs('a page that opened', { host: hostname, badge: '' });
   // Keys typed in two more tabs: one saved and still in its field, one not saved yet.
@@ -154,7 +157,7 @@ export async function testClosing({ context, worker, base, record, log }) {
     el.value = 'made-up-welcome';
     el.dispatchEvent(new InputEvent('input', { bubbles: true }));
   });
-  await erase();
+  await erase('erasing with a typed key still to save');
   await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'detached', timeout: 5000 });
   await tabIs('after an erase', { host: '', badge: '' });
   await typed.waitForFunction(() => !document.querySelector('.provider-setup input')?.value, null, { timeout: 5000 });
@@ -171,7 +174,7 @@ export async function testClosing({ context, worker, base, record, log }) {
   await tabIs('a site switched off after an erase', { badge: 'off' });
   // The page that was off is busy, so it hears of the erase only after it. Its site stays forgotten.
   const busy = site.evaluate(() => { for (const end = Date.now() + 1500; Date.now() < end;); });
-  await erase();
+  await erase('erasing while the site is off');
   await busy;
   await other.waitForTimeout(1000);
   await tabIs('erasing while the site is off', { host: '', badge: '' });
