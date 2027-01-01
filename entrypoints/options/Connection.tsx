@@ -151,9 +151,7 @@ export function Connection({ settings, update }: { settings: Settings; update: (
 
   const choose = (k: ProviderKind) => {
     if (k === kind) return;
-    const p = PROVIDERS[k];
-    const next: ProviderConfig = settings.savedProviders[k] ?? { kind: k, baseUrl: p.baseUrl, model: p.model };
-    const previous = draft;
+    const typed = unsaved.current;
     gen.current++;
     clearTimeout(timer.current);
     unsaved.current = null;
@@ -161,13 +159,14 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     setModelsNote('');
     setLoadingModels(false);
     setTest({ status: 'idle' });
-    setDraft(next);
+    setDraft(configFor(k));
     forget();
-    void update((s) => ({
-      provider: next,
-      savedProviders: { ...s.savedProviders, [previous.kind]: previous, [k]: next },
-      fallbackProviders: (s.fallbackProviders ?? []).filter((f) => f !== k),
-    }));
+    // Another tab may have saved newer setups than this one shows, so only what was typed here and not yet saved goes over them.
+    void update((s) => {
+      const saved = { ...s.savedProviders, [s.provider.kind]: s.provider, ...(typed && { [typed.kind]: typed }) };
+      const next = saved[k] ?? { kind: k, baseUrl: PROVIDERS[k].baseUrl, model: PROVIDERS[k].model };
+      return { provider: next, savedProviders: { ...saved, [k]: next }, fallbackProviders: s.fallbackProviders.filter((f) => f !== k) };
+    });
   };
 
   const fallbacks = (settings.fallbackProviders ?? []).filter((f) => f !== kind);
@@ -175,19 +174,20 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     k === kind ? draft : settings.savedProviders[k] ?? { kind: k, baseUrl: PROVIDERS[k].baseUrl, model: PROVIDERS[k].model };
   const configured = (k: ProviderKind) => isProviderConfigured(configFor(k));
 
-  const setFallbacks = (next: ProviderKind[]) => {
-    void update({ fallbackProviders: next.filter((f, i, a) => f !== kind && a.indexOf(f) === i) });
+  // Each edit is made to the stored list, which another tab may have changed since this one looked.
+  const editFallbacks = (edit: (list: ProviderKind[]) => ProviderKind[]) => {
+    void update((s) => ({ fallbackProviders: edit(s.fallbackProviders).filter((f, i, a) => f !== s.provider.kind && a.indexOf(f) === i) }));
   };
-  const addFallback = (k: ProviderKind) => setFallbacks([...fallbacks, k]);
-  const removeFallback = (k: ProviderKind) => setFallbacks(fallbacks.filter((f) => f !== k));
-  const moveFallback = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= fallbacks.length) return;
-    const copy = [...fallbacks];
-    const [item] = copy.splice(idx, 1);
-    copy.splice(target, 0, item!);
-    setFallbacks(copy);
-  };
+  const addFallback = (k: ProviderKind) => editFallbacks((list) => [...list, k]);
+  const removeFallback = (k: ProviderKind) => editFallbacks((list) => list.filter((f) => f !== k));
+  const moveFallback = (k: ProviderKind, dir: -1 | 1) => editFallbacks((list) => {
+    const from = list.indexOf(k);
+    const to = from + dir;
+    if (from < 0 || to < 0 || to >= list.length) return list;
+    const copy = [...list];
+    [copy[from], copy[to]] = [copy[to]!, copy[from]!];
+    return copy;
+  });
 
   const ready = kind === 'chatgpt' ? !!draft.account : kind !== 'chrome-ai' && (info.needsKey ? !!draft.apiKey : !!draft.baseUrl);
   useEffect(() => {
@@ -446,8 +446,8 @@ export function Connection({ settings, update }: { settings: Settings; update: (
                   <span class="failover-actions">
                     {fallbacks.length > 1 && (
                       <>
-                        <Button variant="ghost" size="sm" disabled={idx === 0} aria-label={`Move ${meta?.name ?? fk} up`} onClick={() => moveFallback(idx, -1)}>↑</Button>
-                        <Button variant="ghost" size="sm" disabled={idx === fallbacks.length - 1} aria-label={`Move ${meta?.name ?? fk} down`} onClick={() => moveFallback(idx, 1)}>↓</Button>
+                        <Button variant="ghost" size="sm" disabled={idx === 0} aria-label={`Move ${meta?.name ?? fk} up`} onClick={() => moveFallback(fk, -1)}>↑</Button>
+                        <Button variant="ghost" size="sm" disabled={idx === fallbacks.length - 1} aria-label={`Move ${meta?.name ?? fk} down`} onClick={() => moveFallback(fk, 1)}>↓</Button>
                       </>
                     )}
                     <Button variant="ghost" size="sm" onClick={() => removeFallback(fk)}>Remove</Button>

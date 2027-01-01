@@ -226,6 +226,7 @@ export type Request =
   | { type: 'chatgpt-status' }
   | { type: 'chatgpt-sign-in' }
   | { type: 'chatgpt-sign-out' }
+  | { type: 'chatgpt-cancel-sign-in' }
   | { type: 'models'; provider: ProviderConfig }
   | { type: 'accepted'; category?: Category }
   | { type: 'dismissed'; category?: Category; word?: string }
@@ -272,6 +273,7 @@ export interface ResponseMap {
   'chatgpt-status': import('./chatgpt/store').ChatGptStatus;
   'chatgpt-sign-in': import('./chatgpt/store').ChatGptStatus;
   'chatgpt-sign-out': { revoked: boolean };
+  'chatgpt-cancel-sign-in': null;
   models: string[];
   accepted: null;
   dismissed: null;

@@ -116,6 +116,16 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
 }
 
 /**
+ * The backups to store over ones this build doesn't know (a newer build's). Those stay: as they were while
+ * the list is untouched, else after the ones this build knows.
+ */
+function keepNewerBackups(raw: unknown, before: string[], after: string[]): { fallbackProviders?: unknown[] } {
+  const unknown = Array.isArray(raw) ? raw.filter((x) => typeof x === 'string' && !PROVIDER_KINDS.has(x)) : [];
+  if (!unknown.length) return {};
+  return { fallbackProviders: same(before, after) ? (raw as unknown[]) : [...after, ...unknown] };
+}
+
+/**
  * Styles to store over a newer build's: each style keeps the fields this build
  * doesn't know, and styles this build couldn't read stay, after the others.
  */
@@ -264,6 +274,7 @@ async function write(patch?: SettingsPatch, at = '', needs?: string, orphans: st
     if (touched.styles) touched.styles = keepNewerStyles(raw.styles, cur.styles, next.styles);
     settings = { ...raw, ...touched };
   }
+  if (isRecord(raw)) settings = { ...settings, ...keepNewerBackups(raw.fallbackProviders, cur.fallbackProviders, next.fallbackProviders) };
   // One write saves the settings and ends the changes in them: both land, or neither does.
   const save = (done: string[]) => chrome.storage.local.set({ settings, ...Object.fromEntries(done.map((k) => [k, null])) });
   try {
@@ -309,7 +320,10 @@ function mergeEntries(before: object, after: object, now: object): object {
 
 /** Erases everything. Under each writer's lock, so none of them puts back what it had read before. */
 export async function eraseAll(): Promise<void> {
-  const clear = (): Promise<unknown> => chrome.storage.local.clear();
+  // An open ChatGPT sign-in lives in the worker's memory, so the worker is told to stop it before storage is
+  // cleared. A sleeping worker wakes with none open. One that never hears finds its host id gone (signIn).
+  const stopped = send({ type: 'chatgpt-cancel-sign-in' });
+  const clear = (): Promise<unknown> => stopped.then(() => chrome.storage.local.clear());
   await ['grammarfree:stats', 'grammarfree:reports', 'grammarfree:dismissals', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
   // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for it: a sign-in saved meanwhile goes after.
   await withLock(() => chrome.storage.local.remove(STORAGE_KEY));

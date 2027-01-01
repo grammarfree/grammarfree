@@ -7,6 +7,7 @@ import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
+import { endSessions } from '../src/core/chatgpt/store';
 import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
@@ -174,7 +175,7 @@ const access = {
   'stay-awake': 'page',
   'get-content-settings': 'page', lint: 'page', check: 'page', 'cancel-check': 'page', rewrite: 'page', synonyms: 'page', tone: 'page',
   compose: 'page', test: 'extension', 'chatgpt-status': 'extension', 'chatgpt-sign-in': 'extension',
-  'chatgpt-sign-out': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
+  'chatgpt-sign-out': 'extension', 'chatgpt-cancel-sign-in': 'extension', models: 'extension', accepted: 'page', dismissed: 'page', 'open-settings': 'page',
   'add-word': 'page', 'turn-on-ai': 'page', 'site-style': 'page', 'quick-set': 'page', 'pause-site': 'page',
   report: 'page', 'update-status': 'extension', 'check-update': 'extension', 'dismiss-update': 'extension',
   'paint-button': 'page', 'rule-off': 'page', 'rule-on': 'page', remember: 'page', forget: 'page', recall: 'page', 'describe-rules': 'extension',
@@ -203,6 +204,11 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       await updateSettings(signedOutPatch);
       return { revoked };
     }
+    // Sent by eraseAll before it clears storage: stops what signing out would, without revoking or writing anything.
+    case 'chatgpt-cancel-sign-in':
+      modelListing?.abort();
+      endSessions();
+      return null;
     case 'models':
       if (!(await mayContact(req.provider))) throw notAllowed(req.provider);
       return listModels(req.provider);

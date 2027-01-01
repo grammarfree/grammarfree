@@ -27,18 +27,24 @@ function forget(s: Settings, id: string): Partial<Settings> {
  * Writing styles: the built-ins to copy, the user's own to edit, reorder and
  * delete, files in and out, and the default rewrites follow.
  */
-export function Styles({ settings, update }: { settings: Settings; update: (p: SettingsPatch) => void }) {
+export function Styles({ settings, update }: { settings: Settings; update: (p: SettingsPatch) => Promise<unknown> | void }) {
   const uid = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const own = settings.styles;
   const full = own.length >= STYLE_LIMITS.count;
+  const noRoom: Note = { error: true, text: `You can keep up to ${STYLE_LIMITS.count} styles. Delete one to add another.` };
 
-  const add = (style: WritingStyle) => {
-    if (full) return setNote({ error: true, text: `You can keep up to ${STYLE_LIMITS.count} styles. Delete one to add another.` });
-    update((s) => ({ styles: [...s.styles, style] }));
+  // Room is judged on the stored styles, as another tab may have taken the last place. The last call of the patch is the one saved.
+  const add = async (style: WritingStyle) => {
+    let room = true;
     setEditing(style.id);
     setNote(null);
+    await update((s) => {
+      room = s.styles.length < STYLE_LIMITS.count;
+      return room ? { styles: [...s.styles, style] } : {};
+    });
+    if (!room) setNote(noRoom);
   };
 
   const remove = (style: WritingStyle) => {
@@ -46,19 +52,19 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
     const before = { activeStyle: settings.activeStyle, siteStyles: settings.siteStyles };
     update((s) => ({ styles: s.styles.filter((x) => x.id !== style.id), ...forget(s, style.id) }));
     if (editing === style.id) setEditing(null);
-    setNote({
-      error: false,
-      text: `Deleted “${style.name}”.`,
-      undo: () => {
-        update((s) => {
-          if (s.styles.some((x) => x.id === style.id)) return {};
-          const styles = [...s.styles];
-          styles.splice(Math.min(index, styles.length), 0, style);
-          return { styles, activeStyle: s.activeStyle ?? before.activeStyle, siteStyles: { ...before.siteStyles, ...s.siteStyles } };
-        });
-        setNote(null);
-      },
-    });
+    const undo = async () => {
+      let room = true;
+      await update((s) => {
+        const there = s.styles.some((x) => x.id === style.id);
+        room = there || s.styles.length < STYLE_LIMITS.count;
+        if (there || !room) return {};
+        const styles = [...s.styles];
+        styles.splice(Math.min(index, styles.length), 0, style);
+        return { styles, activeStyle: s.activeStyle ?? before.activeStyle, siteStyles: { ...before.siteStyles, ...s.siteStyles } };
+      });
+      setNote(room ? null : { ...noRoom, undo });
+    };
+    setNote({ error: false, text: `Deleted “${style.name}”.`, undo });
   };
 
   const move = (id: string, by: -1 | 1) =>
@@ -77,10 +83,13 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
     if ('error' in file) return setNote({ error: true, text: file.error });
     const res = importStyles(file.text, own);
     if (!res.ok) return setNote({ error: true, text: res.error });
-    update((s) => {
+    let refused = '';
+    await update((s) => {
       const again = importStyles(file.text, s.styles);
+      refused = again.ok ? '' : again.error;
       return again.ok ? { styles: [...s.styles, ...again.value] } : {};
     });
+    if (refused) return setNote({ error: true, text: refused });
     const n = res.value.length;
     setNote({ error: false, text: `Imported ${n} ${n === 1 ? 'style' : 'styles'} from ${file.name}.` });
   };
@@ -106,7 +115,7 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
           {BUILTIN_STYLES.map((s) => (
             <StyleRow style={s} active={settings.activeStyle === s.id}>
               <Button variant="ghost" size="sm" aria-label={`Duplicate ${s.name}`} disabled={full}
-                onClick={() => add(duplicateStyle(s, own))}>Duplicate</Button>
+                onClick={() => void add(duplicateStyle(s, own))}>Duplicate</Button>
             </StyleRow>
           ))}
         </ul>
@@ -116,7 +125,7 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
         <h3>Yours</h3>
         <div class="file-actions">
           <Button variant="quiet" size="sm" disabled={full}
-            onClick={() => add({ ...blankStyle(), name: freeName('New style', [...BUILTIN_STYLES, ...own].map((s) => s.name)) })}>
+            onClick={() => void add({ ...blankStyle(), name: freeName('New style', [...BUILTIN_STYLES, ...own].map((s) => s.name)) })}>
             New style
           </Button>
           <Button variant="ghost" size="sm" onClick={() => void importFile()}>Import styles</Button>
@@ -144,7 +153,7 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
                   <Button variant="ghost" size="sm" aria-expanded={editing === s.id} aria-label={`${editing === s.id ? 'Close' : 'Edit'} ${s.name}`}
                     onClick={() => setEditing(editing === s.id ? null : s.id)}>{editing === s.id ? 'Done' : 'Edit'}</Button>
                   <Button variant="ghost" size="sm" aria-label={`Duplicate ${s.name}`} disabled={full}
-                    onClick={() => add(duplicateStyle(s, [...BUILTIN_STYLES, ...own]))}>Duplicate</Button>
+                    onClick={() => void add(duplicateStyle(s, [...BUILTIN_STYLES, ...own]))}>Duplicate</Button>
                   <Button variant="ghost" size="sm" icon aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => move(s.id, -1)}>
                     <Arrow up />
                   </Button>
