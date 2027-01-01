@@ -456,13 +456,22 @@ const WORKER_GONE = /message (channel|port) closed|Receiving end does not exist/
 
 const noAnswer = () => ({ ok: false as const, code: 'no-answer', error: 'grammarfree stopped before it could answer. Try again.' });
 
+/** Whether grammarfree was updated under this page, which then can't reach it: Chrome takes `chrome.runtime.id` away, and calls throw. */
+export const cutOff = (): boolean => {
+  try {
+    return !chrome.runtime.id;
+  } catch {
+    return true;
+  }
+};
+
 /** Typed wrapper for messaging the background worker. Never throws: after an update, Chrome throws from sendMessage itself. */
 export async function send<R extends import('./types').Request>(req: R): Promise<import('./types').Response<R>> {
   try {
     return (await chrome.runtime.sendMessage(req)) ?? noAnswer();
   } catch (e) {
     const text = String(e);
-    if (text.includes('context invalidated')) return { ok: false, error: 'grammarfree was updated. Reload this page to keep checking.' };
+    if (text.includes('context invalidated') || cutOff()) return { ok: false, code: 'updated', error: 'grammarfree was updated. Reload this page to keep checking.' };
     return WORKER_GONE.test(text) ? noAnswer() : { ok: false, error: text };
   }
 }

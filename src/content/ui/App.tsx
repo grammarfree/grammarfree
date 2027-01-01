@@ -16,9 +16,10 @@ export function App() {
       {/* A fresh buddy for each field, and none while no spot is clear, so neither glides nor peels from before. */}
       {s && store.buddy && store.settings.showBuddy && (store.focused || store.panel.open) && <Corner key={s} />}
       {s && store.card && <Card key={store.card.id} id={store.card.id} />}
-      {store.pill && <PillNote />}
       {s && store.toolbar && <Toolbar />}
       {store.panel.open && <Panel />}
+      {/* Last, so a notice about something done in the assistant shows over it. */}
+      {store.pill && <PillNote />}
     </>
   );
 }

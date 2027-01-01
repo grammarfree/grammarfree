@@ -400,14 +400,14 @@ export function Card({ id }: { id: string }) {
 export function PillNote() {
   const p = store.pill!;
   const [ref, size] = useSize({ w: 200, h: 34 });
-  const at = placeAtWord(p.anchor, size, { w: innerWidth, h: innerHeight });
+  const at = p.anchor && placeAtWord(p.anchor, size, { w: innerWidth, h: innerHeight });
   return (
     <div
       ref={ref}
       class="pill"
       data-tone={p.tone}
       role="status"
-      style={{ left: `${at.left}px`, top: `${at.top}px`, transformOrigin: `${at.originX}px ${at.side === 'below' ? '0' : '100%'}` }}
+      style={at ? { left: `${at.left}px`, top: `${at.top}px`, transformOrigin: `${at.originX}px ${at.side === 'below' ? '0' : '100%'}` } : { right: '20px', bottom: '24px' }}
     >
       <span class="pill-text">
         {p.lead}

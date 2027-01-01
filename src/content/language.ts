@@ -28,7 +28,8 @@ export async function foreignParagraphs(
   text: string,
   flags: Suggestion[],
   expected: string[] = expectedLanguages(),
-  detect: Detect = (t) => chrome.i18n.detectLanguage(t),
+  // async, so that Chrome throwing once grammarfree has been updated counts as a failed guess too.
+  detect: Detect = async (t) => chrome.i18n.detectLanguage(t),
 ): Promise<{ spans: { start: number; end: number }[]; most: boolean }> {
   const known = new Set(expected.map(base));
   const unknown = flags.filter(isUnknownWord);

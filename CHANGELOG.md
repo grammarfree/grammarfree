@@ -53,5 +53,6 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Two Settings tabs no longer undo each other**: switching provider, testing the connection or editing backups keeps what was saved in another tab, and a style past the limit is refused with a message instead of vanishing.
 - **Copies of styles with long names stay**: duplicating one used to make a name over the limit, and the copy was gone the next time you opened Settings.
 - **Going back to an older version keeps your backups**: a backup provider the older build doesn't know is no longer dropped.
+- **A page left open during an update says when something wasn't saved**: adding a word, dismissing a suggestion or changing a setting there used to look saved and was lost. It now says so, and to reload the page.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main

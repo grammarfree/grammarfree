@@ -3,7 +3,8 @@ import { keepWorkerAwake, PING_EVERY, sendAgain } from '../src/content/worker';
 import { send } from '../src/core/storage';
 
 const sendMessage = vi.fn();
-vi.stubGlobal('chrome', { runtime: { sendMessage } });
+const chromeMock: { runtime?: object } = { runtime: { id: 'gf', sendMessage } };
+vi.stubGlobal('chrome', chromeMock);
 
 /** How sendMessage looks when the worker stops with the message unanswered: all three were seen in Chromium. */
 const GONE = [
@@ -11,6 +12,7 @@ const GONE = [
   () => Promise.reject(new Error('A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received')),
   () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.')),
 ];
+const UPDATED = { ok: false, code: 'updated', error: 'grammarfree was updated. Reload this page to keep checking.' };
 const NO_ANSWER = { ok: false, code: 'no-answer', error: 'grammarfree stopped before it could answer. Try again.' };
 
 beforeEach(() => { sendMessage.mockReset(); });
@@ -25,9 +27,22 @@ describe('send', () => {
     sendMessage.mockResolvedValueOnce({ ok: false, error: 'No key.' });
     await expect(send({ type: 'test' })).resolves.toEqual({ ok: false, error: 'No key.' });
     sendMessage.mockRejectedValueOnce(new Error('Extension context invalidated.'));
-    await expect(send({ type: 'test' })).resolves.toEqual({ ok: false, error: 'grammarfree was updated. Reload this page to keep checking.' });
+    await expect(send({ type: 'test' })).resolves.toEqual(UPDATED);
     sendMessage.mockRejectedValueOnce(new Error('Something else.'));
     await expect(send({ type: 'test' })).resolves.toEqual({ ok: false, error: 'Error: Something else.' });
+  });
+
+  it.each([
+    ['missing', { value: undefined }],
+    ['throwing', { get: () => { throw new Error('No such extension.'); } }],
+  ])('says grammarfree was updated when chrome.runtime is %s', async (_how, runtime) => {
+    const real = Object.getOwnPropertyDescriptor(chromeMock, 'runtime')!;
+    Object.defineProperty(chromeMock, 'runtime', { ...runtime, configurable: true });
+    try {
+      await expect(send({ type: 'turn-on-ai' })).resolves.toEqual(UPDATED);
+    } finally {
+      Object.defineProperty(chromeMock, 'runtime', real);
+    }
   });
 });
 

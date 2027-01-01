@@ -133,6 +133,17 @@ export function closePill() {
   store.update();
 }
 
+/**
+ * Every save made on the page goes through here, to say so when it wasn't saved because grammarfree was
+ * updated. This page can't reach the new version, so sending again can't help, and it may hold unsaved
+ * text, so it is never reloaded for the person. The notice takes the place of the pill, if there is one.
+ */
+async function saved(answer: Promise<Result<unknown>>, anchor = store.pill?.anchor ?? null) {
+  const res = await answer;
+  if (res.ok || res.code !== 'updated') return;
+  showPill({ anchor: store.pill?.anchor ?? anchor, tone: 'info', lead: 'Not saved: grammarfree was updated. Reload this page and try again' });
+}
+
 // ---- Suggestions ------------------------------------------------------------------------
 
 /** Leave the card (or row) for `id` before acting on it. Returns where its word was if a card was open. */
@@ -190,7 +201,7 @@ export function dismiss(id: string) {
  */
 function rememberDismissed(session: FieldSession, keys: string[]) {
   const marks = session.suggestions.filter((s) => keys.includes(dismissKey(s))).map((s) => markOf(s, session.text));
-  void send({ type: 'remember', marks });
+  void saved(send({ type: 'remember', marks }));
   return marks;
 }
 
@@ -224,7 +235,7 @@ export function reportFalsePositive(id: string) {
   const s = find(id);
   const session = store.session;
   if (!s || !session) return;
-  void send({
+  void saved(send({
     type: 'report',
     report: {
       host: location.hostname,
@@ -235,7 +246,7 @@ export function reportFalsePositive(id: string) {
       replacement: s.replacements[0] ?? '',
       context: sentenceAround(session.text, s.start, s.end).slice(0, 400),
     },
-  });
+  }));
   const anchor = store.card?.id === id ? anchorOf(id) : null;
   dismiss(id);
   if (anchor) showPill({ anchor, tone: 'info', lead: 'Reported and dismissed. Saved in this browser only' });
@@ -259,7 +270,7 @@ const setRuleOff = (rule: string, off: boolean) => {
   const rest = store.settings.rulesOff.filter((r) => r !== rule);
   // Optimistic: the worker writes it and the settings come back the same.
   store.settings = { ...store.settings, rulesOff: off ? [...rest, rule] : rest };
-  void send({ type: off ? 'rule-off' : 'rule-on', rule });
+  void saved(send({ type: off ? 'rule-off' : 'rule-on', rule }));
 };
 
 /** Stop one Harper rule everywhere, until the user turns it back on in Settings or undoes it here. */
@@ -279,10 +290,11 @@ export async function addToDictionary(id: string) {
   const s = find(id);
   if (!s) return;
   const word = s.original.trim();
+  const anchor = store.card?.id === id ? anchorOf(id) : null;
   if (store.card?.id === id) store.card = null;
   store.settings = { ...store.settings, dictionary: withWord(store.settings.dictionary, word) };
   store.session?.remerge();
-  await sendAgain({ type: 'add-word', word });
+  await saved(sendAgain({ type: 'add-word', word }), anchor);
 }
 
 /** Fixes that can be applied without a decision: a clear replacement, correctness only. */
@@ -407,7 +419,7 @@ export function undo(entryId: number): boolean | Promise<boolean> {
     if (e.hidden) store.hiddenKinds.delete(e.hidden);
     if (e.rule) setRuleOff(e.rule, false);
     if (e.marks) {
-      void send({ type: 'forget', marks: e.marks });
+      void saved(send({ type: 'forget', marks: e.marks }));
       store.session?.restore(e.marks.map((m) => m.key));
     }
     // Every field on the page shares these; the active one shows the change now, others when they resume.
@@ -545,7 +557,7 @@ export function setPageStyle(id: string | null, forSite = false) {
     const { [host]: _old, ...rest } = store.settings.siteStyles;
     // Optimistic: the worker writes it and the settings come back the same.
     store.settings = { ...store.settings, siteStyles: id ? { ...rest, [host]: id } : rest };
-    void sendAgain({ type: 'site-style', host, styleId: id });
+    void saved(sendAgain({ type: 'site-style', host, styleId: id }));
   }
   store.update();
 }
@@ -557,10 +569,10 @@ export function quickSet(patch: QuickSet) {
   // The worker checks with what is stored, so the field is checked again once the save is in.
   // The stored copy then matches this one, so the settings change alone wouldn't recheck it.
   const recheck = !!(patch.goals || patch.dialect || categories);
-  void sendAgain({ type: 'quick-set', patch }).then(() => recheck && store.session?.recheck());
+  void saved(sendAgain({ type: 'quick-set', patch })).then(() => recheck && store.session?.recheck());
   store.update();
 }
-export const turnOnAi = () => void sendAgain({ type: 'turn-on-ai' });
+export const turnOnAi = () => void saved(sendAgain({ type: 'turn-on-ai' }));
 
 // ---- Selection rewrites -------------------------------------------------------------
 
