@@ -277,9 +277,11 @@ until one is, rather than cover a word.
   accepts and Delete dismisses the focused row. "Fix N spelling and grammar
   mistakes" sits under the list when two or more have a clear fix: the only
   one, or, for a misspelled word of five letters or more, a first candidate
-  that alone is one typing slip away. One undo takes it all back in a textarea
-  or input; a rich editor takes one per stretch of plain text, so no
-  formatting or line break is retyped. The
+  that alone is one typing slip away. A capitalised unknown word may be a name,
+  so it must also be two swapped letters ("Teh"). A rich editor is edited one
+  stretch of plain text at a time, so no formatting or line break is retyped.
+  One undo, or redo, still takes it all; editors with an undo of their own
+  (CKEditor, Slate, Lexical) take one per stretch. The
   footer appears only when the AI check needs something (turning on,
   connecting, a retry), and not on Rewrite, which asks for an AI itself. The score lives in Insights. A Done fold at its foot lists
   every change made on the page (fixes, rewrites, synonyms, dismissals) with

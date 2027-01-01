@@ -143,7 +143,8 @@ export async function testFields({ context, worker, base, record, log }) {
     log('Fix all takes one undo and one redo in a textarea, an input, a contenteditable and CKEditor');
   };
 
-  // Across formatting and paragraphs nothing in between is retyped: one undo step per stretch of plain text.
+  // Across formatting and paragraphs nothing in between is retyped, so the browser has a step per stretch of
+  // plain text. One press still takes them all back.
   const fixAllFormatted = async () => {
     const page = await open('rich');
     const field = page.locator('[contenteditable]');
@@ -159,10 +160,13 @@ export async function testFields({ context, worker, base, record, log }) {
     const want = '<p>I <b>receive</b> the package</p><p>and definitely believe it.</p>';
     if (got !== want) throw new Error(`Fix all in formatted text gave ${JSON.stringify(got)}`);
     await field.focus();
-    for (let i = 0; i < 3; i++) await field.press(undoKey);
-    const back = await field.innerHTML();
-    if (back !== html) throw new Error(`three undos after Fix all in formatted text gave ${JSON.stringify(back)}`);
-    log('Fix all leaves formatting alone');
+    for (const [key, expected, what] of [[undoKey, html, 'one undo'], [redoKey, want, 'one redo'], [undoKey, html, 'another undo']]) {
+      await field.press(key);
+      await page.waitForTimeout(300);
+      const now = await field.innerHTML();
+      if (now !== expected) throw new Error(`${what} after Fix all in formatted text gave ${JSON.stringify(now)}`);
+    }
+    log('Fix all leaves formatting alone, and is one undo and one redo across it');
     await page.close();
   };
 

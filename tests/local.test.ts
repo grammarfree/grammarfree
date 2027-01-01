@@ -203,7 +203,13 @@ describe('clear fixes for Fix all', () => {
     expect(await fixFor(word)).toBeNull();
   });
 
-  it.each(['Priyanka', 'Siobhan', 'Lian', 'Hana', 'Aiden', 'Zoltan', 'Supabase'])('leaves the name %s alone', async (name) => {
+  it('still takes swapped letters at the start of a sentence', async () => {
+    expect(await fixFor('Teh', 'Teh end is near.')).toBe('The');
+    expect(await fixFor('Recieve', 'Recieve it today.')).toBe('Receive');
+  });
+
+  // Harper's only candidate for the last five is another word: "Usu", "Tribal", "Annelids", "Kissoff", "Koran".
+  it.each(['Priyanka', 'Siobhan', 'Lian', 'Hana', 'Aiden', 'Zoltan', 'Supabase', 'Yusuf', 'Thibault', 'Anneliese', 'Kristoff', 'Kiran'])('leaves the name %s alone', async (name) => {
     expect(await fixFor(name, `${name} will look at it today.`)).toBeNull();
   });
 });
