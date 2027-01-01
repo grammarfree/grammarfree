@@ -1,130 +1,159 @@
 <!doctype html>
 <html lang="en">
 <head>
-<title>grammarfree: private writing help for Chrome</title>
-<meta name="description" content="Catch spelling and grammar slips as you type in Chrome. Checks run on your device. Free and open source, with optional AI.">
+<title>grammarfree: catch mistakes as you type</title>
+<meta name="description" content="A free, open-source Chrome extension that underlines spelling, grammar and style as you type. Spelling and grammar are checked on your computer. AI is optional. No account.">
 <!--gf:head-->
+<link rel="stylesheet" href="/paper.css">
+<script src="/proof.js" defer></script>
 </head>
 <body class="paper-home">
 <!--gf:header-->
+
+<!--
+  The visitor corrects this page. Each .slip holds the right words in the markup, so search engines, screen
+  readers and a browser without scripts always get correct copy. The planted mistake is only in data-was,
+  which paper.css draws in its place while scripts run, with the product's mark under it.
+  White paper is writing you can correct; everything the site says for itself is on the coloured sheets.
+  tests/site-proof.test.ts checks that Harper finds every mistake marked data-local and fixes it the same way.
+-->
 <main id="main">
-  <section class="paper-hero paper-sheet" aria-labelledby="hero-title">
-    <div class="wrap paper-hero-grid">
-      <div class="paper-intro">
-        <h1 id="hero-title">Catch typos as you type.</h1>
-        <p>Free, open-source spelling and grammar help for Chrome. Checks run on your device.</p>
+  <section class="paper-sheet lemon hero" aria-labelledby="title">
+    <div class="wrap hero-grid">
+      <div class="hero-page strip-sheet">
+        <h1 id="title">Catch <span class="slip" id="s-spelling" data-kind="correctness" data-local data-title="Fix the spelling" data-reason="Two letters swapped places. It happens to everyone."><span class="was" data-was="mistaeks" aria-hidden="true"></span><span class="now">mistakes</span></span> <span class="slip" id="s-moment" data-kind="clarity" data-title="Say it in fewer words" data-reason="Five words doing the work of one."><span class="was" data-was="at the exact moment that" aria-hidden="true"></span><span class="now">as</span></span> you type.</h1>
+        <!--gf:paper-turn page-->
       </div>
-      <div class="paper-art" aria-hidden="true"><svg class="gf-buddy" data-mood="surprised" data-demo-buddy viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-1-face"><g transform="translate(0 0)"><g transform="translate(0 0)"><path d="M-1.55 0.52C-1.55 0.44 -1.54 0.15 -1.52 0.01C-1.5 -0.14 -1.47 -0.24 -1.43 -0.35C-1.39 -0.47 -1.34 -0.57 -1.29 -0.66C-1.23 -0.76 -1.17 -0.85 -1.1 -0.93C-1.02 -1.01 -0.94 -1.08 -0.86 -1.15C-0.78 -1.21 -0.69 -1.27 -0.59 -1.32C-0.5 -1.37 -0.4 -1.41 -0.3 -1.45C-0.2 -1.49 -0.1 -1.52 0 -1.55C0.1 -1.58 0.2 -1.61 0.3 -1.62C0.4 -1.64 0.5 -1.66 0.59 -1.66C0.69 -1.65 0.78 -1.64 0.86 -1.62C0.94 -1.59 1.02 -1.55 1.1 -1.5C1.17 -1.44 1.23 -1.37 1.29 -1.29C1.34 -1.2 1.39 -1.1 1.43 -0.98C1.47 -0.86 1.5 -0.74 1.52 -0.57C1.54 -0.39 1.55 -0.03 1.55 0.08L1.55 0.08C1.55 0.19 1.54 0.55 1.52 0.73C1.5 0.91 1.47 1.04 1.43 1.17C1.39 1.3 1.34 1.42 1.29 1.52C1.23 1.62 1.17 1.71 1.1 1.79C1.02 1.86 0.94 1.92 0.86 1.97C0.78 2.02 0.69 2.06 0.59 2.09C0.5 2.11 0.4 2.13 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.13 -0.5 2.12 -0.59 2.09C-0.69 2.07 -0.78 2.04 -0.86 2C-0.94 1.95 -1.02 1.9 -1.1 1.84C-1.17 1.78 -1.23 1.71 -1.29 1.63C-1.34 1.55 -1.39 1.47 -1.43 1.37C-1.47 1.27 -1.5 1.17 -1.52 1.03C-1.54 0.89 -1.55 0.61 -1.55 0.52Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.53" transform="translate(8.87 10.57)" style="fill:#fff;stroke:none"/><path d="M-1.55 0.08C-1.55 -0.03 -1.54 -0.39 -1.52 -0.57C-1.5 -0.74 -1.47 -0.86 -1.43 -0.98C-1.39 -1.1 -1.34 -1.2 -1.29 -1.29C-1.23 -1.37 -1.17 -1.44 -1.1 -1.5C-1.02 -1.55 -0.94 -1.59 -0.86 -1.62C-0.78 -1.64 -0.69 -1.65 -0.59 -1.66C-0.5 -1.66 -0.4 -1.64 -0.3 -1.62C-0.2 -1.61 -0.1 -1.58 0 -1.55C0.1 -1.52 0.2 -1.49 0.3 -1.45C0.4 -1.41 0.5 -1.37 0.59 -1.32C0.69 -1.27 0.78 -1.21 0.86 -1.15C0.94 -1.08 1.02 -1.01 1.1 -0.93C1.17 -0.85 1.23 -0.76 1.29 -0.66C1.34 -0.57 1.39 -0.47 1.43 -0.35C1.47 -0.24 1.5 -0.14 1.52 0.01C1.54 0.15 1.55 0.44 1.55 0.52L1.55 0.52C1.55 0.61 1.54 0.89 1.52 1.03C1.5 1.17 1.47 1.27 1.43 1.37C1.39 1.47 1.34 1.55 1.29 1.63C1.23 1.71 1.17 1.78 1.1 1.84C1.02 1.9 0.94 1.95 0.86 2C0.78 2.04 0.69 2.07 0.59 2.09C0.5 2.12 0.4 2.13 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.13 -0.5 2.11 -0.59 2.09C-0.69 2.06 -0.78 2.02 -0.86 1.97C-0.94 1.92 -1.02 1.86 -1.1 1.79C-1.17 1.71 -1.23 1.62 -1.29 1.52C-1.34 1.42 -1.39 1.3 -1.43 1.17C-1.47 1.04 -1.5 0.91 -1.52 0.73C-1.54 0.55 -1.55 0.19 -1.55 0.08Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.53" transform="translate(14.27 10.23)" style="fill:#fff;stroke:none"/></g><path d="M-1.15 0C-0.38 0.13 0.38 -0.97 1.15 0C0.38 -0.26 -0.38 0.84 -1.15 0Z" transform="translate(12 15.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.5;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-1-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(2.5 12 12) translate(12 20.5) scale(1 0.99) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7436 3.5037L9.8292 3.5264L11.879 3.5698L13.8929 3.6339L15.8711 3.7186L17.8135 3.824L19.72 3.95L19.9385 5.949L20.1211 7.9686L20.2679 10.0089L20.379 12.0698L20.4542 14.1514L20.4936 16.2537L20.5 18.375L20.5 20.5L18.375 20.4423L16.25 20.401L14.125 20.3763L12 20.368L9.875 20.3763L7.75 20.401L5.625 20.4423L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-1-face" transform="matrix(1 0.0005 0 0.9922 0 0.0217)" clip-path="url(#gfb-1-c0)"/></g></svg></div>
-      <div class="paper-practice">
-        <div class="demo" data-demo>
-          <div class="demo-sheet">
-            <div class="demo-bar">
-              <span class="demo-label" id="demo-label">Try the checker</span>
-              <button type="button" class="demo-reset" data-demo-reset hidden>Reset</button>
-            </div>
-            <div class="demo-text" id="demo-text" role="textbox" aria-readonly="true" aria-multiline="false" aria-labelledby="demo-label" aria-describedby="demo-hint">I left my notebook at the <mark class="mk" data-kind="correctness" data-fix="library" data-title="Spelling" data-reason="“Library” has an r after the b.">libary</mark>.</div>
-            <div class="gf-card demo-card" data-kind="correctness" data-demo-card role="region" aria-label="Writing suggestion" hidden>
-              <div class="card-top"><span class="gf-mark"></span><span class="card-kind" data-card-kind>Spelling</span></div>
-              <div class="card-proof"><p class="gf-proof" data-card-proof></p></div>
-              <div class="card-actions">
-                <button type="button" class="fake-btn primary" data-demo-accept>Accept</button>
-                <button type="button" class="fake-btn ghost" data-demo-dismiss>Dismiss</button>
-              </div>
-              <p class="card-reason" data-card-reason></p>
-            </div>
-          </div>
-          <div class="demo-info">
-            <p class="demo-hint" id="demo-hint"><span class="when-picture">Edit the sentence or select an underline.</span><span class="when-live">The extension is checking this field.</span></p>
-            <p class="demo-status visually-hidden" role="status" data-demo-status></p>
-          </div>
-          <noscript><p>The underline shows a spelling suggestion for “library”.</p></noscript>
-        </div>
+      <div class="page-face" data-page-face aria-hidden="true">
+        <div class="when-live" data-face><!--gf:face surprised--></div>
+        <div class="when-still"><!--gf:face clear--></div>
+      </div>
+      <div class="hero-say">
+        <p class="lede">grammarfree is a free Chrome extension that underlines spelling, grammar and style in the text boxes you already write in.</p>
+        <p class="invite when-live" data-invite>We left eleven mistakes and clumsy phrases on this page. Click an underline to fix one.</p>
+        <p class="invite when-still">We wrote this page with eleven mistakes and clumsy phrases, then fixed them.</p>
         <div class="actions">
-          <a class="btn btn-primary" href="/start" data-store="pending">Install the Chrome beta</a>
           <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Add to Chrome</a>
+          <a class="btn btn-primary" href="/start" data-store="pending">Install the beta</a>
         </div>
       </div>
     </div>
     <!--gf:paper-turn hero-->
   </section>
 
-  <section class="paper-privacy paper-sheet" id="how-it-works" aria-labelledby="privacy-title">
-    <div class="wrap paper-split">
-      <h2 id="privacy-title">On-device spelling and grammar</h2>
-      <div>
-        <p>Harper runs the checks offline. There’s no grammarfree account or server.</p>
-        <p>If you turn on online AI for rewrites or tone suggestions, Chrome sends the relevant text directly to the provider you choose.</p>
-        <a href="/privacy">See what’s shared</a>
+  <section class="paper-sheet sky" id="marks" aria-labelledby="marks-title">
+    <div class="wrap">
+      <h2 class="visually-hidden" id="marks-title">What the four marks mean</h2>
+      <div class="mark-row">
+        <div class="hold"><p class="strip">A red squiggle means a word is <span class="slip" id="s-definitely" data-kind="correctness" data-local data-title="Fix the spelling" data-reason="There is a “finite” in the middle of “definitely”."><span class="was" data-was="definately" aria-hidden="true"></span><span class="now">definitely</span></span> wrong.</p></div>
+        <p class="aside">Spelling, grammar and punctuation. Found on your computer, with no AI.</p>
+      </div>
+      <div class="mark-row">
+        <div class="hold"><p class="strip">A blue line means you could say it in <span class="slip" id="s-fewer" data-kind="clarity" data-title="Say it in fewer words" data-reason="“Fewer” already means a smaller number."><span class="was" data-was="a smaller number of" aria-hidden="true"></span><span class="now">fewer</span></span> words.</p></div>
+        <p class="aside">Wordy or tangled phrasing. Some is found on your computer, and the rest needs an AI.</p>
+      </div>
+      <div class="mark-row">
+        <div class="hold"><p class="strip">Green dots sit under words that are <span class="slip" id="s-dull" data-kind="engagement" data-title="Use a stronger word" data-reason="One exact word beats “very” and a weak one."><span class="was" data-was="very boring" aria-hidden="true"></span><span class="now">dull</span></span>.</p></div>
+        <p class="aside">Bland or overused words and weak verbs. Most of these need an AI.</p>
+      </div>
+      <div class="mark-row">
+        <div class="hold"><p class="strip">Purple dashes show where you <span class="slip" id="s-sound" data-kind="delivery" data-title="Sound sure of it" data-reason="Two hedges in a row make a reader doubt you."><span class="was" data-was="sort of maybe sound" aria-hidden="true"></span><span class="now">sound</span></span> unsure.</p></div>
+        <p class="aside">Tone and formality. This kind needs an AI.</p>
+      </div>
+    </div>
+    <!--gf:paper-turn marks-->
+  </section>
+
+  <section class="paper-sheet lilac" id="your-words" aria-labelledby="voice-title">
+    <div class="wrap">
+      <div class="hold"><h2 class="strip" id="voice-title">If it <span class="slip" id="s-aint" data-kind="delivery" data-fix="works" data-title="More formal" data-reason="Fine for a cover letter. Not what we meant here, so dismiss it."><span class="was" data-was="ain’t broke" aria-hidden="true"></span><span class="now">ain’t broke</span></span>, dismiss it.</h2></div>
+      <p class="aside">Every mark is a suggestion. grammarfree changes nothing you wrote until you say so, and undo takes a fix back like your own typing.</p>
+      <div class="rewrite" data-rewrite>
+        <div>
+          <div class="hold"><h3 class="strip">Stuck on a <span class="slip" id="s-hard" data-kind="engagement" data-title="Use a stronger word" data-reason="“Really” is usually standing in for a better word."><span class="was" data-was="really hard" aria-hidden="true"></span><span class="now">tough</span></span> sentence?</h3></div>
+          <p class="aside">Connect an AI and ask for a rewrite. When you use one, the buddy folds itself into a crane.</p>
+          <div class="letter">
+            <p data-before>I just wanted to see if Tuesday might work for you.</p>
+            <p data-after aria-live="polite">Does Tuesday work for you?</p>
+          </div>
+          <button class="btn btn-quiet when-live" type="button" data-rewrite-it>Rewrite it</button>
+        </div>
+        <div class="fold-art" data-paper-pose="crane" aria-hidden="true"><!--gf:fold crane--></div>
+      </div>
+    </div>
+    <!--gf:paper-turn words-->
+  </section>
+
+  <section class="paper-sheet mint" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="hold"><h2 class="strip" id="privacy-title"><span class="slip" id="s-note" data-kind="clarity" data-title="Get to the point" data-reason="If it’s important, just say it."><span class="was" data-was="It is important to note that spelling" aria-hidden="true"></span><span class="now">Spelling</span></span> and grammar are checked on your computer.</h2></div>
+      <dl class="facts">
+        <div><dt>It reads</dt><dd>The text box you’re writing in, and the site’s address, so you can turn it off there.</dd></div>
+        <div><dt>It doesn’t read</dt><dd>The rest of the page, your browsing history, or password, email and number fields.</dd></div>
+        <div><dt>If you connect an AI</dt><dd>When you pause, the paragraphs you’re writing go straight from Chrome to the provider you picked, with your writing goals and some of your dictionary. If that fails, they go to any backups you added.</dd></div>
+        <div><dt>We get</dt><dd>Nothing. There is no grammarfree account, and no grammarfree server for your words to go to.</dd></div>
+      </dl>
+      <p class="more"><a href="/privacy">Read the privacy policy</a> <a href="/docs/providers">Compare the AI providers</a></p>
+      <div class="pause">
+        <div>
+          <div class="hold"><h3 class="strip">Pause it on any site for an hour, or until <span class="slip" id="s-tomorrow" data-kind="correctness" data-local data-title="Fix the spelling" data-reason="One m, two r’s. Nobody remembers which."><span class="was" data-was="tommorow" aria-hidden="true"></span><span class="now">tomorrow</span></span>.</h3></div>
+          <p class="aside">The buddy pulls the paper up like a blanket, and the checks stop. <span class="when-live">It works on this page too.</span></p>
+          <button class="btn btn-quiet when-live" type="button" data-pause aria-pressed="false">Pause this page</button>
+        </div>
+        <div class="fold-art" data-paper-pose="tucked" aria-hidden="true"><!--gf:fold tucked--></div>
       </div>
     </div>
     <!--gf:paper-turn privacy-->
   </section>
 
-  <div class="paper-stack">
-    <section class="paper-folds paper-sheet" id="buddy" aria-labelledby="folds-title">
-      <div class="fold-ledger">
-        <div class="fold-examples">
-          <h2 id="folds-title">A buddy for your draft</h2>
-          <details name="buddy-example" data-fold="crane" open>
-            <summary>Rewrite a clumsy sentence</summary>
-            <p>Connect optional AI to try another phrasing. Apply a rewrite and the buddy folds into a crane.</p>
-            <div class="fold-proof">
-              <p data-before>I just wanted to see if Tuesday might work for you.</p>
-              <p data-after><strong data-example-label>Rewrite</strong> Does Tuesday work for you?</p>
-            </div>
-            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Apply sample rewrite</button></div>
-          </details>
-          <details name="buddy-example" data-fold="fan">
-            <summary>Clear the last suggestion</summary>
-            <p>Accept a correction right in the text box. The buddy opens into a fan when the last suggestion is fixed.</p>
-            <div class="fold-proof">
-              <p data-before>We <mark class="mk" data-kind="correctness">recieved</mark> your note.</p>
-              <p data-after><strong data-example-label>Corrected</strong> We received your note.</p>
-            </div>
-            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Accept correction</button></div>
-          </details>
-          <details name="buddy-example" data-fold="tucked">
-            <summary>Pause checking on a site</summary>
-            <p>Switch off grammarfree for a site from Chrome’s toolbar. The buddy tucks in and the checks stop there.</p>
-            <div class="fold-proof">
-              <p data-before><strong>Checking</strong> Meet me at the <mark class="mk" data-kind="correctness">libary</mark>.</p>
-              <p data-after><strong data-example-label>Paused</strong> Meet me at the libary.</p>
-            </div>
-            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Pause this example</button></div>
-          </details>
+  <section class="paper-sheet lemon last" id="get" aria-labelledby="get-title">
+    <div class="wrap">
+      <div class="hold"><h2 class="strip" id="get-title"><span class="slip" id="s-try" data-kind="delivery" data-title="Sound sure of it" data-reason="You don’t need permission. Neither do your readers."><span class="was" data-was="I just think maybe you should try" aria-hidden="true"></span><span class="now">Try</span></span> it on your own writing.</h2></div>
+      <div class="last-grid">
+        <div class="own when-live" data-own>
+          <p class="aside" id="own-hint">Type a sentence. Harper checks it here on your device, and it goes nowhere.</p>
+          <div class="own-box"><div class="own-text" id="own-text" role="textbox" contenteditable="plaintext-only" aria-multiline="false" aria-label="Your sentence" aria-describedby="own-hint" spellcheck="false" data-placeholder="Write something, typos and all"></div></div>
+          <div class="own-foot"><p role="status" data-own-status></p><button type="button" class="text-btn" data-own-sample>Use a messy one</button></div>
         </div>
-        <div class="fold-display" aria-hidden="true">
-          <div class="fold-art" data-paper-pose="crane"><!--gf:fold crane--></div>
-          <div class="fold-art" data-paper-pose="fan"><!--gf:fold fan--></div>
-          <div class="fold-art" data-paper-pose="tucked"><!--gf:fold tucked--></div>
-        </div>
-      </div>
-      <!--gf:paper-turn folds-->
-    </section>
-
-    <section class="paper-key paper-sheet" aria-labelledby="marks-title">
-      <div class="wrap">
-        <div class="paper-split">
-          <div><h2 id="marks-title">What the underlines mean</h2><p>Each kind of suggestion has its own stroke. <a href="/try">Try more text boxes</a>.</p></div>
-          <dl class="mark-proof">
-            <div><dt>Correctness</dt><dd>I left my notebook at the <mark class="mk" data-kind="correctness">libary</mark>.</dd></div>
-            <div><dt>Clarity</dt><dd><mark class="mk" data-kind="clarity">In order to</mark> save time, let’s meet online.</dd></div>
-            <div><dt>Engagement</dt><dd>The workshop was <mark class="mk" data-kind="engagement">very good</mark>.</dd></div>
-            <div><dt>Delivery</dt><dd><mark class="mk" data-kind="delivery">I just think maybe</mark> we should wait.</dd></div>
-          </dl>
-        </div>
-        <div class="paper-end">
-          <div><h2>Try it in your next draft</h2><p data-store="pending">The beta is a zip you load into desktop Chrome.</p></div>
-          <div class="actions">
-            <a class="btn btn-primary" href="/start" data-store="pending">Install the Chrome beta</a>
-            <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Add to Chrome</a>
+        <div class="get">
+          <div data-store="pending">
+            <p>grammarfree isn’t in the Chrome Web Store yet, so you load the beta into Chrome on a computer yourself. Four short steps, and no account.</p>
+            <p class="actions"><a class="btn btn-primary" href="/start">Install the beta</a></p>
+          </div>
+          <div data-store="live" hidden>
+            <p>Free and open source, with no account. Spelling and grammar work as soon as it’s in.</p>
+            <p class="actions"><a class="btn btn-primary" href="/start#install" data-install>Add to Chrome</a></p>
           </div>
         </div>
       </div>
-      <!--gf:paper-turn marks-->
-    </section>
-  </div>
+    </div>
+  </section>
 </main>
+
+<p class="visually-hidden" role="status" data-status></p>
+<aside class="corner when-live" aria-label="Mistakes left on this page">
+  <button type="button" data-next>
+    <span class="corner-note"><svg class="gf-buddy" data-mood="surprised" data-demo-buddy viewBox="0 0 24 24" aria-hidden="true"><defs><g id="gfb-1-face"><g transform="translate(0 0)"><g transform="translate(0 0)"><path d="M-1.55 0.52C-1.55 0.44 -1.54 0.15 -1.52 0.01C-1.5 -0.14 -1.47 -0.24 -1.43 -0.35C-1.39 -0.47 -1.34 -0.57 -1.29 -0.66C-1.23 -0.76 -1.17 -0.85 -1.1 -0.93C-1.02 -1.01 -0.94 -1.08 -0.86 -1.15C-0.78 -1.21 -0.69 -1.27 -0.59 -1.32C-0.5 -1.37 -0.4 -1.41 -0.3 -1.45C-0.2 -1.49 -0.1 -1.52 0 -1.55C0.1 -1.58 0.2 -1.61 0.3 -1.62C0.4 -1.64 0.5 -1.66 0.59 -1.66C0.69 -1.65 0.78 -1.64 0.86 -1.62C0.94 -1.59 1.02 -1.55 1.1 -1.5C1.17 -1.44 1.23 -1.37 1.29 -1.29C1.34 -1.2 1.39 -1.1 1.43 -0.98C1.47 -0.86 1.5 -0.74 1.52 -0.57C1.54 -0.39 1.55 -0.03 1.55 0.08L1.55 0.08C1.55 0.19 1.54 0.55 1.52 0.73C1.5 0.91 1.47 1.04 1.43 1.17C1.39 1.3 1.34 1.42 1.29 1.52C1.23 1.62 1.17 1.71 1.1 1.79C1.02 1.86 0.94 1.92 0.86 1.97C0.78 2.02 0.69 2.06 0.59 2.09C0.5 2.11 0.4 2.13 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.13 -0.5 2.12 -0.59 2.09C-0.69 2.07 -0.78 2.04 -0.86 2C-0.94 1.95 -1.02 1.9 -1.1 1.84C-1.17 1.78 -1.23 1.71 -1.29 1.63C-1.34 1.55 -1.39 1.47 -1.43 1.37C-1.47 1.27 -1.5 1.17 -1.52 1.03C-1.54 0.89 -1.55 0.61 -1.55 0.52Z" transform="translate(9.3 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.53" transform="translate(8.87 10.57)" style="fill:#fff;stroke:none"/><path d="M-1.55 0.08C-1.55 -0.03 -1.54 -0.39 -1.52 -0.57C-1.5 -0.74 -1.47 -0.86 -1.43 -0.98C-1.39 -1.1 -1.34 -1.2 -1.29 -1.29C-1.23 -1.37 -1.17 -1.44 -1.1 -1.5C-1.02 -1.55 -0.94 -1.59 -0.86 -1.62C-0.78 -1.64 -0.69 -1.65 -0.59 -1.66C-0.5 -1.66 -0.4 -1.64 -0.3 -1.62C-0.2 -1.61 -0.1 -1.58 0 -1.55C0.1 -1.52 0.2 -1.49 0.3 -1.45C0.4 -1.41 0.5 -1.37 0.59 -1.32C0.69 -1.27 0.78 -1.21 0.86 -1.15C0.94 -1.08 1.02 -1.01 1.1 -0.93C1.17 -0.85 1.23 -0.76 1.29 -0.66C1.34 -0.57 1.39 -0.47 1.43 -0.35C1.47 -0.24 1.5 -0.14 1.52 0.01C1.54 0.15 1.55 0.44 1.55 0.52L1.55 0.52C1.55 0.61 1.54 0.89 1.52 1.03C1.5 1.17 1.47 1.27 1.43 1.37C1.39 1.47 1.34 1.55 1.29 1.63C1.23 1.71 1.17 1.78 1.1 1.84C1.02 1.9 0.94 1.95 0.86 2C0.78 2.04 0.69 2.07 0.59 2.09C0.5 2.12 0.4 2.13 0.3 2.14C0.2 2.15 0.1 2.15 0 2.15C-0.1 2.15 -0.2 2.15 -0.3 2.14C-0.4 2.13 -0.5 2.11 -0.59 2.09C-0.69 2.06 -0.78 2.02 -0.86 1.97C-0.94 1.92 -1.02 1.86 -1.1 1.79C-1.17 1.71 -1.23 1.62 -1.29 1.52C-1.34 1.42 -1.39 1.3 -1.43 1.17C-1.47 1.04 -1.5 0.91 -1.52 0.73C-1.54 0.55 -1.55 0.19 -1.55 0.08Z" transform="translate(14.7 11)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.3;stroke-linejoin:round"/><circle r="0.53" transform="translate(14.27 10.23)" style="fill:#fff;stroke:none"/></g><path d="M-1.15 0C-0.38 0.13 0.38 -0.97 1.15 0C0.38 -0.26 -0.38 0.84 -1.15 0Z" transform="translate(12 15.7)" style="fill:var(--gf-sticky-ink);stroke:var(--gf-sticky-ink);stroke-width:0.5;stroke-linecap:round;stroke-linejoin:round"/></g></g><clipPath id="gfb-1-c0"><path d="M3.5 3.5L20.5 3.5L20.5 20.5L3.5 20.5Z"/></clipPath></defs><g transform="translate(0 0) rotate(2.5 12 12) translate(12 20.5) scale(1 0.99) skewX(0) skewY(0) translate(-12 -20.5)"><path d="M3.5 3.5h17v17h-17z" transform="rotate(2.8 3.5 20.5) translate(0.55 0.55)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-b, var(--gf-buddy-paper, var(--gf-sticky))) 86%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5h17v17h-17z" transform="rotate(1.4 3.5 20.5) translate(0.3 0.3)" style="fill:color-mix(in srgb, var(--gf-sticky-pad-a, var(--gf-buddy-paper, var(--gf-sticky))) 93%, #000);stroke:rgb(0 0 0 / 0.1);stroke-width:0.35;stroke-linejoin:round"/><path d="M3.5 3.5L5.625 3.5L7.7436 3.5037L9.8292 3.5264L11.879 3.5698L13.8929 3.6339L15.8711 3.7186L17.8135 3.824L19.72 3.95L19.9385 5.949L20.1211 7.9686L20.2679 10.0089L20.379 12.0698L20.4542 14.1514L20.4936 16.2537L20.5 18.375L20.5 20.5L18.375 20.4423L16.25 20.401L14.125 20.3763L12 20.368L9.875 20.3763L7.75 20.401L5.625 20.4423L3.5 20.5L3.5 18.375L3.5 16.25L3.5 14.125L3.5 12L3.5 9.875L3.5 7.75L3.5 5.625Z" style="fill:var(--gf-buddy-paper, var(--gf-sticky));stroke:rgb(0 0 0 / 0.1)" stroke-width="0.26" stroke-linejoin="round"/><use href="#gfb-1-face" transform="matrix(1 0.0005 0 0.9922 0 0.0217)" clip-path="url(#gfb-1-c0)"/></g></svg><span class="buddy-tag" data-kind="correctness" data-tag>11</span></span>
+    <span class="corner-left" data-left>11 left on this page</span>
+    <span class="corner-next" data-next-label>Next</span>
+  </button>
+</aside>
+
+<template id="all-clear">
+  <div class="all-clear" role="dialog" aria-labelledby="all-clear-title" tabindex="-1">
+    <div class="fold-art" data-fan aria-hidden="true"><!--gf:fold fan--></div>
+    <div class="all-clear-say">
+      <h2 id="all-clear-title">All clear. Nothing left to fix.</h2>
+      <p>The buddy does this in your own text boxes too.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Add to Chrome</a>
+        <a class="btn btn-primary" href="/start" data-store="pending">Install the beta</a>
+        <button type="button" class="text-btn" data-again>Put the mistakes back</button>
+        <button type="button" class="text-btn" data-close>Close</button>
+      </div>
+    </div>
+  </div>
+</template>
 <!--gf:footer-->
 </body>
 </html>

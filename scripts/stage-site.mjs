@@ -9,6 +9,7 @@
 //   <!--gf:docs-nav-->    the docs menu, with the current page marked.
 //   <!--gf:logo name-->   a provider's logo from src/ui/logos/<name>.svg (the extension draws the
 //                          same files), as a decorative inline SVG.
+//   <!--gf:face mood-->   the buddy's face alone, for the home page, where the page is its paper.
 //   <!--gf:fold name-->   a still of a paper model from the buddy engine.
 //   <!--gf:paper-turn id-->  the tucked model's rolled edge, cropped to a wide sheet.
 // site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
@@ -38,14 +39,22 @@ if (within(source, target) || within(target, source)) {
 }
 
 const jiti = createJiti(import.meta.url);
-const { redrawStillBuddies, stillBuddy } = await jiti.import('../src/ui/buddy/still.ts');
-const { BuddyMotion, scene } = await jiti.import('../src/ui/buddy/character.ts');
+const { EYE, GLINT, MOUTH, redrawStillBuddies, stillBuddy } = await jiti.import('../src/ui/buddy/still.ts');
+const { BuddyMotion, describe, scene } = await jiti.import('../src/ui/buddy/character.ts');
 
 // Use the real facets and the shadows they cast. Crop out the face and the
 // pad, and stretch only the length of the crease to meet the page sheet.
 const turnMotion = new BuddyMotion({ mood: 'clear', reduced: true });
 turnMotion.hold('tucked', .72);
 const turnPaper = scene({ ...turnMotion.step(0), flex: { bow: .42, curl: 0, sag: .08 } }, 500).paper;
+
+/** The face the engine holds in `mood`, without the note it is printed on (src/site/face.tsx draws the live one). */
+function stillFace(mood) {
+  const f = describe(new BuddyMotion({ mood, reduced: true }).step(0), 600);
+  const eyes = ['L', 'R'].map((k) => `<path d="${f[`eye${k}:d`]}" transform="${f[`eye${k}:transform`]}" style="${EYE}"/><circle r="${f[`glint${k}:r`]}" transform="${f[`glint${k}:transform`]}" style="${GLINT}"/>`).join('');
+  return `<svg class="face" viewBox="6.5 7.6 11 9.9" aria-hidden="true"><g transform="${f['rig:transform']}"><g transform="${f['look:transform']}">` +
+    `<g transform="${f['eyes:transform']}">${eyes}</g><path d="${f['mouth:d']}" transform="${f['mouth:transform']}" style="${MOUTH}"/></g></g></svg>`;
+}
 
 function paperTurn(id) {
   const shadow = `turn-${id}-shadow`;
@@ -246,6 +255,7 @@ function stagePage(html, page) {
     .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
   out = redrawStillBuddies(out).replace(/<!--gf:fold (crane|fan|tucked)-->/g, (_, pose) =>
     stillBuddy(pose === 'tucked' ? 'asleep' : 'clear', `gfb-fold-${pose}`, '', pose, 600))
+    .replace(/<!--gf:face (\w+)-->/g, (_, mood) => stillFace(mood))
     .replace(/<!--gf:paper-turn ([\w-]+)-->/g, (_, id) => paperTurn(id));
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
