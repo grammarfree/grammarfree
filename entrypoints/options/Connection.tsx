@@ -54,6 +54,10 @@ function hintFor(kind: ProviderKind, message: string): string | undefined {
   return undefined;
 }
 
+/** Has what its provider needs before it can list its models. */
+const listable = (p: ProviderConfig) =>
+  p.kind === 'chatgpt' ? !!p.account : p.kind !== 'chrome-ai' && !!(PROVIDERS[p.kind].needsKey ? p.apiKey : p.baseUrl);
+
 function insecure(baseUrl?: string) {
   try {
     const url = new URL(baseUrl ?? '');
@@ -193,18 +197,24 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     return copy;
   });
 
-  const ready = kind === 'chatgpt' ? !!draft.account : kind !== 'chrome-ai' && (info.needsKey ? !!draft.apiKey : !!draft.baseUrl);
+  const ready = listable(draft);
+  // The list is for the stored setup, which the worker checks: a draft may still be unsaved, or change as it is saved.
+  const saved = settings.provider;
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const savedReady = listable(saved);
   useEffect(() => {
-    if (!ready) return setModels([]);
+    if (!savedReady) return setModels([]);
     let stale = false;
     const t = setTimeout(async () => {
-      if (!(await mayContact(draft)) || stale) return;
-      const res = await send({ type: 'models', provider: draft });
+      if (!(await mayContact(saved)) || stale) return;
+      // Another model doesn't change the list, so it isn't asked for again, but the worker refuses an old one.
+      const res = await send({ type: 'models', provider: savedRef.current });
       if (!stale && res.ok) setModels(res.data);
     }, 600);
     return () => { stale = true; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, draft.baseUrl, draft.apiKey, draft.account, ready, granted]);
+  }, [saved.kind, saved.baseUrl, saved.apiKey, saved.account, savedReady, granted]);
 
   const refresh = async () => {
     const mine = gen.current;

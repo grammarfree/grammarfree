@@ -2,7 +2,7 @@ import {
   CALLBACK_PORTS, ChatGptError, buildAuthorizeUrl, exchangeCode, isCallback, jwksLoader, newAttempt, newHostId, parseCallback,
   redirectUriFor, verifyIdToken, type Jwks,
 } from './oauth';
-import { revoke, type SessionDeps } from './session';
+import { revoke, within, type SessionDeps } from './session';
 import { chromeKV, currentEpoch, ensureHostId, eraseWatch, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptState, type ChatGptStatus } from './store';
 
 /*
@@ -44,6 +44,8 @@ export interface FlowDeps extends SessionDeps {
 }
 
 export const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
+/** How long OpenAI may take to turn the code into tokens. */
+export const EXCHANGE_TIMEOUT_MS = 15_000;
 
 /**
  * A listener on 127.0.0.1 would mean the redirect lands on someone else's
@@ -181,18 +183,20 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
   // Saved before the exchange, so a retry after an expired code reuses it instead of registering again.
   if (!before.account) await store((s) => ({ ...s, account: { clientId } }));
 
-  const tokens = await exchangeCode(f, { clientId, code: callback.code, verifier: attempt.verifier, redirectUri }, now());
-  if (!tokens.idToken) throw new ChatGptError('invalid-id-token', 'OpenAI answered without an ID token, so the sign-in could not be verified.');
-  const jwks = deps.jwks ?? (jwksCache ??= jwksLoader(f));
-  const claims = await verifyIdToken(tokens.idToken, { clientId, nonce: attempt.nonce, now: now(), jwks });
-  if (before.account?.subject && before.account.subject !== claims.sub) {
-    throw new ChatGptError('account-mismatch', 'That ChatGPT account is not the one grammarfree was connected to. Sign out first to switch accounts.');
-  }
-  // The scope the token response actually granted decides whether the plan is usable (planEnabled).
+  // Not stopped by a sign-out: tokens OpenAI has already made could then not be revoked.
+  const tokens = await within(f, EXCHANGE_TIMEOUT_MS, undefined, (timed) =>
+    exchangeCode(timed, { clientId, code: callback.code, verifier: attempt.verifier, redirectUri }, now()));
   try {
+    if (!tokens.idToken) throw new ChatGptError('invalid-id-token', 'OpenAI answered without an ID token, so the sign-in could not be verified.');
+    const jwks = deps.jwks ?? (jwksCache ??= jwksLoader(f));
+    const claims = await verifyIdToken(tokens.idToken, { clientId, nonce: attempt.nonce, now: now(), jwks });
+    if (before.account?.subject && before.account.subject !== claims.sub) {
+      throw new ChatGptError('account-mismatch', 'That ChatGPT account is not the one grammarfree was connected to. Sign out first to switch accounts.');
+    }
+    // The scope the token response actually granted decides whether the plan is usable (planEnabled).
     return statusOf(await store((s) => ({ ...s, account: { clientId, issuer: claims.iss, subject: claims.sub, email: claims.email }, tokens })));
   } catch (e) {
-    // Cancelled while the tokens were on their way: nobody else knows of them, so they are ended here.
+    // Refused, or cancelled while the tokens were on their way: nobody else knows of them, so they are ended here.
     void revoke({ account: { clientId }, tokens }, { fetch: f });
     throw e;
   }

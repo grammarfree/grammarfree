@@ -9,7 +9,7 @@ export interface SessionDeps {
 }
 
 /** Keep the timer through body decoding, then release it even on failure. */
-async function within<T>(f: typeof fetch, ms: number, caller: AbortSignal | undefined, run: (timed: typeof fetch) => Promise<T>): Promise<T> {
+export async function within<T>(f: typeof fetch, ms: number, caller: AbortSignal | undefined, run: (timed: typeof fetch) => Promise<T>): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {

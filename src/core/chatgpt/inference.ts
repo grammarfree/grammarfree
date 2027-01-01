@@ -1,5 +1,6 @@
 import { ChatGptError, RESOURCE } from './oauth';
 import { getAccessToken, type SessionDeps } from './session';
+import { loadState } from './store';
 
 /*
   Inference on the user's ChatGPT plan: the Responses API with the OAuth access
@@ -145,6 +146,9 @@ export async function listChatGptModels(deps: SessionDeps = {}): Promise<string[
   const deadline = AbortSignal.timeout(15_000);
   const signal = deps.signal ? AbortSignal.any([deadline, deps.signal]) : deadline;
   const token = await getAccessToken({ ...deps, signal });
+  // Renewing the sign-in can take seconds. Signed out or erased since: the token goes nowhere.
+  if (!(await loadState(deps.kv)).tokens) throw new ChatGptError('not-signed-in', 'Sign in with ChatGPT in grammarfree settings.');
+  signal.throwIfAborted();
   const res = await f(`${RESOURCE}/models`, { signal, headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) throw await failure(res);
   const data = (await res.json()) as { models?: { slug?: string; visibility?: string }[] };
