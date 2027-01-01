@@ -1,0 +1,279 @@
+/*
+  The two paper pages: home and /start. Coloured sheets lie over each other down the page. White paper on
+  them is writing: on the home page each sentence with a planted mistake is on its own strip, which runs off
+  the left edge, so every sentence starts on the same line. The marks need the white: on the lemon the
+  Engagement dots are 2.67:1, and on the sky, lilac and mint most of the four fall under 3:1.
+  The sheets, the header, the buttons, the card and the proof come from site.css.
+*/
+
+:is(.paper-home, .paper-start) {
+  /* The product's strokes (src/ui/tokens.css) with their colour drawn in. A mask can't follow a phrase
+     over a line break, and a background can. tests/site-proof.test.ts holds the two together. */
+  --mark-correctness: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M0 3.5Q2.5 .9 5 3.5T10 3.5' fill='none' stroke='%23e5484d' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --mark-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7' viewBox='0 0 32 7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%233e6bef' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --mark-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%231f9d63'/%3E%3C/svg%3E");
+  --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%238d4fd8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* How far the corner note needs the writing to stay off the right edge. */
+  --lane: 7.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :is(.paper-home, .paper-start) {
+    --mark-correctness: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M0 3.5Q2.5 .9 5 3.5T10 3.5' fill='none' stroke='%23ff7b7b' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+    --mark-clarity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='7' viewBox='0 0 32 7'%3E%3Cpath d='M0 3.6C5 2.6 11 4.3 16 3.4S27 4.6 32 3.6' fill='none' stroke='%237c9bff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    --mark-engagement: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7'%3E%3Ccircle cx='3.5' cy='3.5' r='1.6' fill='%234cc38a'/%3E%3C/svg%3E");
+    --mark-delivery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M2 3.6L7.6 3.3' fill='none' stroke='%23b78cf5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+:is(.paper-home, .paper-start) [data-kind='correctness'] { --m: var(--mark-correctness); }
+:is(.paper-home, .paper-start) [data-kind='clarity'] { --m: var(--mark-clarity); }
+:is(.paper-home, .paper-start) [data-kind='engagement'] { --m: var(--mark-engagement); }
+:is(.paper-home, .paper-start) [data-kind='delivery'] { --m: var(--mark-delivery); }
+
+/* ---- Words with a mark -------------------------------------------------------------------- */
+
+/* Without scripts: the right words, with the swipe the product puts on a fix. */
+.was { display: none; }
+.slip:not(#s-aint) .now { background: linear-gradient(transparent 52%, color-mix(in srgb, var(--c) 30%, transparent) 52% 80%, transparent 80%); }
+
+@media (scripting: none), (scripting: initial-only), print { .when-live { display: none !important; } }
+@media screen and (scripting: enabled) {
+  .when-still { display: none !important; }
+  .slip .now { background: none !important; }
+  .slip:not([data-done]) { cursor: pointer; border-radius: 4px; }
+  .slip:not([data-done]) .was, .slip[data-done='kept'] .was { display: inline; }
+  .was::before { content: attr(data-was); }
+  /* The right words stay for screen readers; the visitor sees the mistake drawn in their place. */
+  .slip:not([data-done]) .now, .slip[data-done='kept'] .now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .slip:not([data-done]) .was, .own-text mark {
+    --h: max(7px, 0.2em);
+    padding-bottom: 0.03em; border-radius: 4px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    background: var(--m) repeat-x 0 100% / auto var(--h);
+  }
+  :is(.slip:hover:not([data-done]) .was, .own-text mark:hover) { background-color: color-mix(in srgb, var(--c) var(--wash), transparent); }
+  :is(.slip[data-active] .was, .own-text mark[data-active]) { background-color: color-mix(in srgb, var(--c) var(--wash-open), transparent); }
+  /* A fix lands with the swipe, which then dries. */
+  .slip[data-done='fixed'] .now { animation: swipe 1600ms var(--gf-ease); }
+  .slip[data-done]:focus { outline: none; }
+  .slip[data-done]:focus-visible { outline: 2px solid var(--gf-focus); }
+  /* Paused, nothing is marked. The words stay as they are. */
+  [data-paused] .slip:not([data-done]) { cursor: auto; }
+  [data-paused] .slip:not([data-done]) .was { background: none; }
+}
+@keyframes swipe {
+  0%, 45% { background-color: color-mix(in srgb, var(--c) 26%, transparent); }
+  100% { background-color: transparent; }
+}
+
+/* ---- White paper: a strip for a sentence, a page for more ---------------------------------- */
+
+.strip, .strip-sheet, .own-box { position: relative; isolation: isolate; color: var(--gf-ink); }
+.strip { width: fit-content; max-width: 100%; padding: .34em .62em .46em 0; }
+:is(.strip, .strip-sheet, .own-box)::before, .strip::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 calc(-1 * var(--off)); background: var(--gf-paper); }
+/* Cut with scissors: no strip has quite the same end, and each lies a little off the sheet under it. */
+.strip::before, .strip::after { clip-path: polygon(0 0, 100% 3px, calc(100% - 7px) 100%, 0 calc(100% - 2px)); }
+.strip::after { z-index: -2; background: var(--cut); transform: translate(3px, 4px); }
+:is(.mark-row:nth-child(odd), .rewrite, .last) .strip::before, :is(.mark-row:nth-child(odd), .rewrite, .last) .strip::after { clip-path: polygon(0 3px, calc(100% - 9px) 0, 100% calc(100% - 3px), 0 100%); }
+
+:is(.paper-home, .paper-start) .wrap { padding-right: max(var(--gutter), var(--lane) - max(0px, (100vw - var(--wrap)) / 2 - var(--gutter))); }
+.paper-sheet > .wrap { padding-block: clamp(40px, 6vw, 88px); }
+.strip { font-size: clamp(1.75rem, 3.7vw, 3.25rem); font-weight: 750; line-height: 1.16; letter-spacing: -.032em; text-wrap: wrap; }
+h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
+.aside { max-width: 36rem; margin-top: 16px; font-size: 1.125rem; line-height: 1.5; }
+
+/* ---- First sheet: the page on the lemon, and the face the lemon is --------------------------- */
+
+.hero-grid { display: grid; grid-template: 'page face' auto 'say face' 1fr / minmax(0, 1.28fr) minmax(0, 1fr); column-gap: clamp(24px, 4vw, 64px); }
+.paper-sheet > .hero-grid { padding-top: clamp(20px, 2.6vw, 40px); padding-bottom: clamp(20px, 3vw, 44px); }
+.hero-page { grid-area: page; align-self: start; --gf-buddy-paper: var(--gf-paper); --gf-sticky-back: var(--page-back); --paper-turn-height: clamp(26px, 3vw, 44px);
+  padding: clamp(18px, 2.4vw, 34px) 0 calc(var(--paper-turn-height) + clamp(8px, 1.4vw, 20px)); }
+.hero-page::before { bottom: calc(var(--paper-turn-height) - 1px); }
+:is(.hero-page, .checklist)::after { content: ''; position: absolute; z-index: -2; top: 4px; right: -4px; bottom: calc(var(--paper-turn-height) * .5); width: 12px; background: var(--cut); }
+.hero-page .paper-turn { left: calc(-1 * var(--off)); width: calc(100% + var(--off)); max-width: none; }
+.hero h1 { max-width: 7.1em; font-size: clamp(2.5rem, min(5.9vw, 11vh), 6.25rem); font-weight: 800; line-height: 1.12; letter-spacing: -.045em; text-wrap: wrap; }
+.page-face { grid-area: face; align-self: center; pointer-events: none; }
+.face { display: block; width: 122%; max-width: none; margin-left: -4%; overflow: visible; }
+.hero-say { grid-area: say; margin-top: clamp(10px, 1.2vw, 18px); font-size: 1.1875rem; line-height: 1.5; }
+.lede { color: inherit; }
+.hero-say .lede { max-width: 33rem; }
+.hero-say .invite { margin-top: 8px; font-weight: 700; }
+.hero-say .actions { margin-top: 22px; gap: 10px 26px; }
+
+/* ---- What the marks mean --------------------------------------------------------------------- */
+
+.mark-row + .mark-row { margin-top: clamp(30px, 3.6vw, 52px); }
+.mark-row .aside { margin-top: 14px; }
+
+/* ---- Paper the visitor can fold --------------------------------------------------------------- */
+
+.rewrite, .pause { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); align-items: center; gap: 12px clamp(20px, 4vw, 64px); margin-top: clamp(44px, 5.5vw, 84px); }
+.fold-art { position: relative; aspect-ratio: 1.15; min-width: 0; }
+.fold-art .gf-buddy { position: absolute; inset: 0; margin: auto; width: auto; height: 100%; max-width: none; aspect-ratio: 1; overflow: visible;
+  --gf-buddy-paper: var(--gf-sticky); --gf-sticky-back: var(--gf-sticky-deep); }
+.fold-art[data-foldable] { cursor: grab; touch-action: pan-y; user-select: none; }
+.fold-art[data-foldable]:active { cursor: grabbing; }
+.letter { max-width: 30rem; margin-block: 20px 18px; font-size: 1.3125rem; line-height: 1.45; }
+.letter p + p { margin-top: 6px; font-weight: 700; }
+@media (scripting: enabled) {
+  .letter [data-after] { visibility: hidden; }
+  [data-applied] .letter [data-after] { visibility: visible; }
+  [data-applied] .letter [data-before] { text-decoration: line-through 1.5px; }
+}
+.pause .btn { margin-top: 20px; }
+.pause .fold-art { aspect-ratio: 1.5; }
+
+/* ---- Privacy ----------------------------------------------------------------------------------- */
+
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px clamp(28px, 5vw, 72px); margin-top: clamp(28px, 3.4vw, 46px); font-size: 1.125rem; line-height: 1.5; }
+.facts dt { font-size: 1.3125rem; font-weight: 750; letter-spacing: -.01em; }
+.facts dd { max-width: 30rem; margin-top: 4px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 28px; }
+
+/* ---- Their own words, and installing -------------------------------------------------------------- */
+
+.last-grid { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 36px clamp(24px, 4vw, 64px); align-items: end; margin-top: 16px; }
+.own .aside { margin-top: 0; }
+.own-box { --cut-end: polygon(0 0, 100% 4px, calc(100% - 6px) 100%, 0 calc(100% - 3px)); margin-top: 16px; padding: 18px 26px 26px 0; }
+.own-box::before { clip-path: var(--cut-end); }
+.own-text { min-height: 6.2rem; font: 400 clamp(1.375rem, 2.1vw, 1.75rem)/1.5 var(--gf-text); outline: none; overflow-wrap: anywhere; caret-color: var(--gf-focus); cursor: text; }
+.own-text:empty::before { content: attr(data-placeholder); color: var(--gf-graphite); }
+.own-text mark { color: inherit; cursor: pointer; }
+.own-box:has(.own-text:focus)::before { box-shadow: inset 0 -4px 0 var(--gf-focus), inset -4px 0 0 var(--gf-focus), inset 0 4px 0 var(--gf-focus); clip-path: none; }
+.own-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; min-height: 2.75rem; padding-top: 10px; align-items: center; }
+.get { font-size: 1.125rem; line-height: 1.5; }
+.get .actions { margin-top: 18px; }
+
+/* ---- The card, and the sheet after the last one ------------------------------------------------------ */
+
+.slip-card { position: absolute; z-index: 6; width: min(21rem, calc(100vw - 2 * var(--gutter))); max-width: none; letter-spacing: 0; }
+.slip-card button { font: 600 var(--gf-fs-lg)/1 var(--gf-ui); cursor: pointer; }
+.slip-card .fake-btn { height: 40px; }
+.slip-card .primary:hover { background: color-mix(in srgb, var(--gf-ink) 86%, var(--gf-paper)); }
+.slip-card .ghost { background: none; }
+.slip-card .ghost:hover { background: var(--gf-wash); color: var(--gf-ink); }
+.slip-card :is(.gf-proof, .card-reason, .card-kind) { font-size: 1rem; }
+.card-keys { display: none; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--gf-rule); font-size: .875rem; }
+.slip-card:has(:focus-visible) .card-keys { display: block; }
+
+/* The last sheet, in the pink that shows under the buddy's own note and nowhere else on the site. */
+.ending { padding: 0; outline: none; overflow: clip; }
+.ending > .wrap { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: center; min-height: min(100svh, 56rem); padding-block: calc(var(--paper-turn-height) + 24px); }
+/* The fan's box reaches under the words, which stay on top and take the clicks. */
+.ending-say { position: relative; z-index: 1; }
+.ending h2 { font-size: clamp(2.5rem, 5.4vw, 5.25rem); font-weight: 800; line-height: 1.02; letter-spacing: -.045em; }
+.ending p { margin-top: 18px; font-size: 1.1875rem; line-height: 1.5; }
+.ending .actions { margin-top: 24px; gap: 8px 24px; }
+/* The engine leaves room round a fold for it to move in, which the sheet has already. */
+.ending .fold-art { aspect-ratio: 1; margin: -14% -26% -14% -20%; }
+
+.text-btn { min-height: 44px; padding: 4px 0; border: 0; background: none; color: inherit; font: 600 1rem/1.3 var(--gf-ui); text-align: left;
+  text-decoration: underline 1px; text-underline-offset: .22em; cursor: pointer; }
+.text-btn:hover { text-decoration-thickness: 2px; }
+
+/* ---- The corner note -------------------------------------------------------------------------------- */
+
+/* It sits in a lane the writing keeps clear. Where there is no room for one it is a strip along the foot of the window. */
+.corner { position: fixed; z-index: 12; right: max(14px, (100vw - var(--wrap)) / 2 - var(--gutter) - var(--lane) + 10px); bottom: 22px; visibility: hidden; }
+.corner[data-here]:not([data-away]) { visibility: visible; }
+/* grammarfree itself is in the box, with its own buddy beside the words. One is enough. */
+.paper-home:has([data-live][data-seen] .own-text:focus) .corner { display: none; }
+.corner button { display: grid; justify-items: center; gap: 10px; width: 88px; padding: 6px 0 0; border: 0; background: none; color: inherit; font: 650 1rem/1.2 var(--gf-ui); cursor: pointer; }
+.corner-note { position: relative; }
+.corner .gf-buddy { width: 76px; height: 76px; }
+.corner .buddy-tag { top: -2px; right: -8px; }
+.corner-left { display: none; }
+.corner-next { padding: 6px 12px 7px; background: var(--gf-paper); color: var(--gf-ink); box-shadow: 2px 3px 0 var(--cut); white-space: nowrap; }
+.corner button:hover .corner-next { text-decoration: underline; text-underline-offset: .2em; }
+
+/* ---- /start ------------------------------------------------------------------------------------------- */
+
+.paper-start .paper-sheet h1 { max-width: 11ch; font-size: clamp(2.75rem, 7.4vw, 6.5rem); font-weight: 800; line-height: 1; letter-spacing: -.045em; }
+.paper-start .paper-sheet h2 { font-size: clamp(1.875rem, 4vw, 3.25rem); line-height: 1.08; letter-spacing: -.035em; max-width: 18ch; text-wrap: wrap; }
+.paper-start .lede { max-width: 33rem; margin-top: 18px; font-size: 1.1875rem; line-height: 1.5; }
+.paper-start .paper-sheet > .wrap { padding-top: clamp(24px, 3.4vw, 52px); }
+.install-grid { display: grid; grid-template: 'head buddy' auto 'list buddy' auto / minmax(0, 1fr) clamp(13rem, 24vw, 19rem); column-gap: clamp(32px, 5vw, 80px); }
+.install-head { grid-area: head; }
+.install-head .btn { margin-top: 24px; }
+.helper { grid-area: buddy; align-self: start; position: sticky; top: 28px; padding-top: 14px; text-align: center; font-weight: 700; font-size: 1.125rem; }
+.helper .gf-buddy { width: 100%; height: auto; aspect-ratio: 1; }
+.checklist { grid-area: list; margin-top: clamp(26px, 3.4vw, 48px); --gf-buddy-paper: var(--gf-paper); --gf-sticky-back: var(--page-back); --paper-turn-height: clamp(26px, 3vw, 44px); padding: 10px clamp(18px, 3vw, 44px) calc(var(--paper-turn-height) + 10px) 0; }
+.checklist::before { bottom: calc(var(--paper-turn-height) - 1px); }
+.checklist .paper-turn { left: calc(-1 * var(--off)); width: calc(100% + var(--off)); max-width: none; }
+.do { margin: 0; padding: 0; list-style: none; counter-reset: do; }
+.do > li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 20px; padding-block: clamp(20px, 2.4vw, 30px); counter-increment: do; }
+.do > li + li { border-top: 1px solid var(--gf-rule); }
+.do input { appearance: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; border: 2px solid var(--gf-ink); border-radius: 3px; background: none; cursor: pointer; }
+.do input::before { content: counter(do); font: 750 1.375rem/1 var(--gf-ui); }
+.do input:checked { background: var(--gf-sticky); border-color: var(--gf-sticky-ink); }
+.do input:checked::before { content: ''; width: 24px; height: 24px; background: var(--gf-sticky-ink);
+  -webkit-mask: var(--tick) center / contain no-repeat; mask: var(--tick) center / contain no-repeat;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13l5.5 5.5L20 6' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.do h3 { font-size: clamp(1.375rem, 2.3vw, 1.75rem); line-height: 1.2; letter-spacing: -.022em; padding-top: 5px; }
+.do h3 label { cursor: pointer; }
+.do li:has(:checked) h3 { color: var(--gf-graphite); text-decoration: line-through 2px; }
+.do :is(p, .btn, .chrome-bit) { margin-top: 12px; }
+.do p { max-width: 34rem; }
+.do .btn { --on: var(--gf-ink); --on-not: var(--gf-paper); }
+
+/* Chrome's extensions page, drawn small: only the control a step asks for is in ink. */
+.chrome-bit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; max-width: 30rem; padding: 10px 12px 10px 16px; border: 1px solid var(--gf-rule); color: var(--gf-graphite); }
+.chrome-bit .is-it { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--gf-r-control); color: var(--gf-ink); font-weight: 650; outline: 2px solid var(--gf-ink); }
+.switch { width: 30px; height: 18px; border-radius: 99px; background: var(--gf-ink); }
+.switch::after { content: ''; display: block; width: 14px; height: 14px; margin: 2px 2px 2px 14px; border-radius: 50%; background: var(--gf-paper); }
+
+.practise { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px clamp(28px, 5vw, 80px); align-items: start; }
+.practise .aside { margin-top: 14px; }
+.practise .field { min-height: 11rem; padding: 20px 24px; border: 0; border-radius: 0; box-shadow: 3px 4px 0 var(--cut); font-size: 1.375rem; line-height: 1.6; }
+.practise .field:focus { box-shadow: 0 0 0 3px var(--gf-focus); }
+.practise [data-found] { min-height: 1.6em; margin-top: 12px; font-weight: 700; }
+.later { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px clamp(28px, 5vw, 80px); align-items: start; }
+.later details { border-bottom: 1px solid var(--paper-crease); }
+.later details:first-of-type { margin-top: 20px; border-top: 1px solid var(--paper-crease); }
+.later summary { min-height: 48px; padding-block: 11px; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
+.later details p { max-width: 34rem; padding: 0 0 16px 18px; }
+.later details p + p { padding-top: 0; }
+.later code { background: color-mix(in srgb, var(--paper-ink) 10%, transparent); }
+
+/* ---- Narrower ------------------------------------------------------------------------------------------ */
+
+@media (max-width: 60rem) {
+  .later, .practise { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 52rem) {
+  :is(.paper-home, .paper-start) { --lane: 0px; }
+  .paper-home .site-foot { padding-bottom: calc(var(--bar) + 20px); }
+  .paper-home { --bar: calc(62px + env(safe-area-inset-bottom)); }
+  .hero-grid { grid-template: 'face' auto 'page' auto 'say' auto / minmax(0, 1fr); }
+  .paper-sheet > .hero-grid { padding-top: 2px; }
+  .face { width: min(74vw, 24rem); margin: 0 auto 12px; }
+  .hero h1 { font-size: clamp(2.5rem, 12.2vw, 5.25rem); }
+  .hero-page { padding-top: 12px; }
+  .rewrite, .pause, .last-grid, .facts { grid-template-columns: minmax(0, 1fr); }
+  .fold-art { width: min(100%, 24rem); margin-inline: auto; }
+  .ending > .wrap { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .ending .fold-art { order: -1; width: auto; aspect-ratio: 1.1; margin: -6% -20%; }
+
+  .corner { left: 0; right: 0; bottom: 0; }
+  .corner button { display: flex; align-items: center; gap: 16px; width: 100%; height: var(--bar); padding: 0 var(--gutter) env(safe-area-inset-bottom); background: var(--paper-lemon); color: var(--paper-day-ink); text-align: left; box-shadow: 0 -2px 0 var(--cut); }
+  .corner .gf-buddy { width: 42px; height: 42px; }
+  .corner-left { display: block; margin-left: 6px; }
+  .corner-next { margin-left: auto; padding: 10px 16px 11px; box-shadow: none; background: var(--paper-day-ink); color: #fff; }
+  .paper-home:has(.own-text:focus) .corner { display: none; }
+
+  .install-grid { grid-template: 'head' auto 'buddy' auto 'list' auto / minmax(0, 1fr); }
+  .helper { position: static; display: flex; align-items: center; gap: 18px; text-align: left; }
+  .helper .gf-buddy { width: 92px; }
+  .checklist { margin-top: 10px; }
+  .do > li { gap: 0 14px; }
+}
+@media (max-width: 30rem) {
+  .hero-say .btn, .ending .btn { width: 100%; }
+}
+
+@media (forced-colors: active) {
+  .slip:not([data-done]) .was, .own-text mark { forced-color-adjust: none; color: CanvasText; }
+  .slip-card, .own-box, .corner button { border: 1px solid CanvasText; }
+  .switch, .do input:checked::before { forced-color-adjust: none; background: CanvasText; }
+  .face { forced-color-adjust: none; }
+}

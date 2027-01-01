@@ -28,6 +28,7 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 
 ### Improved
 
+- **Website**: The whole site is now made of the buddy's paper. On the home page you fix eleven mistakes while the buddy's face keeps score, and `/start` is a four-step list you can tick off. Notes, the samples on Try it, the privacy policy, the changelog and the docs each have a sheet of their own, and the docs menu opens from a bar on a phone. To go back to the old site, revert the pull request that added this line.
 - **Fix all does more, and undoes in one step**: Misspellings with several candidates now count when the first is clearly the word meant, and one undo (or redo) takes the whole Fix all, across formatting and paragraphs too, except in editors with their own undo. A capitalised word, which may be a name, only counts when its letters were swapped.
 - **Smarter non-prose field filtering**: Automatically skips search, find, filter, query, command-palette, username/login, autofill, PII, and tiny short-code inputs.
 - **Cleaner focus & unfocus behavior**: Clicking away from a field or switching tabs immediately closes open cards/toolbars and hides the corner buddy.

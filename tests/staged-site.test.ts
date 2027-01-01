@@ -68,15 +68,15 @@ describe('staged pages', () => {
     expect([picture.readUInt32BE(16), picture.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 
-  it('marks where you are in the header and the docs menu', () => {
+  it('marks where you are in the header, footer and docs menu', () => {
     const at = (route: string) => pages.find((p) => p.route === route)!.html;
     const current = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(current(at('/'))).toEqual(['/ page']);
+    expect(current(at('/'))).toEqual(['/ page', '/ page']);
     expect(current(at('/notes'))).toEqual(['/notes page']);
-    expect(current(at('/start'))).toEqual(['/docs/ true', '/start page', '/start page']);
+    expect(current(at('/start'))).toEqual(['/start page']);
     // In docs, the header's Docs link shows the section; the docs menu shows the page.
     expect(current(at('/docs/checks'))).toEqual(['/docs/ true', '/docs/checks page']);
-    expect(current(at('/docs/'))).toEqual(['/docs/ page', '/docs/ page']);
+    expect(current(at('/docs/'))).toEqual(['/docs/ page', '/docs/ page', '/docs/ page']);
     for (const { route, html } of pages) {
       if (!html.includes('class="docs-nav"')) continue;
       expect(count(html, 'class="docs-nav"'), route).toBe(1);
