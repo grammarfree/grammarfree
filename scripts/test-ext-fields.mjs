@@ -48,6 +48,9 @@ const PAGES = {
   ckeditor: CKEDITOR,
   input: '<!doctype html><input type="text" style="width:600px;font-size:16px">',
   rich: '<!doctype html><div contenteditable style="width:600px;min-height:120px;font:16px sans-serif"></div>',
+  // A rich editor beside a field that rewrites what is typed in it, as an input mask does.
+  two: `<!doctype html><div contenteditable style="width:600px;min-height:120px;font:16px sans-serif"></div>
+<textarea spellcheck="false" oninput="this.value = this.value.toUpperCase()"></textarea>`,
   frame: '<!doctype html><iframe src="/__fields/inner" style="width:600px;height:0;border:0"></iframe>',
   inner: '<!doctype html><textarea style="width:500px;height:120px"></textarea>',
   search: `<!doctype html><input type="search" value="${TYPO}" style="width:500px;font-size:16px">`,
@@ -143,31 +146,93 @@ export async function testFields({ context, worker, base, record, log }) {
     log('Fix all takes one undo and one redo in a textarea, an input, a contenteditable and CKEditor');
   };
 
-  // Across formatting and paragraphs nothing in between is retyped: one undo step per stretch of plain text.
-  const fixAllFormatted = async () => {
-    const page = await open('rich');
+  // Across formatting and paragraphs nothing in between is retyped, so the browser has a step per stretch of
+  // plain text. One press still takes them all back.
+  const fixedIn = async (name, html, want) => {
+    const page = await open(name);
     const field = page.locator('[contenteditable]');
-    const html = '<p>I <b>recieve</b> teh package</p><p>and definately beleive it.</p>';
     await field.evaluate((el, h) => { el.innerHTML = h; }, html);
     await field.click();
     await underlined(page, 'a formatted contenteditable');
     await page.waitForTimeout(800);
     await page.locator('grammarfree-ui .buddy-btn').click();
     await page.locator('grammarfree-ui .fix-all button').click({ timeout: 5000 });
-    await page.waitForTimeout(500);
-    const got = await field.innerHTML();
-    const want = '<p>I <b>receive</b> the package</p><p>and definitely believe it.</p>';
-    if (got !== want) throw new Error(`Fix all in formatted text gave ${JSON.stringify(got)}`);
+    const reads = async (expected, what) => {
+      await page.waitForTimeout(300);
+      const now = await field.innerHTML();
+      if (now !== expected) throw new Error(`${what} gave ${JSON.stringify(now)}, not ${JSON.stringify(expected)}`);
+    };
+    await reads(want, 'Fix all in formatted text');
     await field.focus();
-    for (let i = 0; i < 3; i++) await field.press(undoKey);
-    const back = await field.innerHTML();
-    if (back !== html) throw new Error(`three undos after Fix all in formatted text gave ${JSON.stringify(back)}`);
-    log('Fix all leaves formatting alone');
+    return { page, field, reads };
+  };
+
+  const fixAllFormatted = async () => {
+    const html = '<p>I <b>recieve</b> teh package</p><p>and definately beleive it.</p>';
+    const want = '<p>I <b>receive</b> the package</p><p>and definitely believe it.</p>';
+    const { page, field, reads } = await fixedIn('rich', html, want);
+    for (const [key, expected, what] of [[undoKey, html, 'one undo'], [redoKey, want, 'one redo'], [undoKey, html, 'another undo']]) {
+      await field.press(key);
+      await reads(expected, `${what} after Fix all in formatted text`);
+    }
+    log('Fix all leaves formatting alone, and is one undo and one redo across it');
     await page.close();
   };
 
+  // The browser's history is the document's. Undo never takes back more than its own step once anything else is on it.
+  const undoTakesNoMore = async () => {
+    const two = (first, second) => `<p>${first}</p><p>${second}</p>`;
+    const wrong = two('I recieve it', 'and definately so');
+    const fixed = two('I receive it', 'and definitely so');
+    const half = two('I recieve it', 'and definitely so');
+
+    // The same correction made by hand leaves the text as Fix all had it on the way.
+    let { page, field, reads } = await fixedIn('two', wrong, fixed);
+    await field.press(undoKey);
+    await reads(wrong, 'one undo after Fix all');
+    const select = (from, to) => field.evaluate((el, [a, b]) => {
+      const text = el.lastChild.firstChild;
+      getSelection().setBaseAndExtent(text, a, text, b);
+    }, [from, to]);
+    await select(4, 14);
+    // Each goes in at once: letter by letter, the browser may make several steps of it.
+    await page.keyboard.insertText('definitely');
+    await select(17, 17);
+    await page.keyboard.insertText(', yes');
+    await reads(half.replace('so', 'so, yes'), 'a correction by hand');
+    await field.press(undoKey);
+    await reads(half, 'undoing what was typed after a correction by hand');
+    await page.close();
+
+    // The page moves on to another field as soon as it hears the undo, and text goes in there.
+    ({ page, field, reads } = await fixedIn('two', wrong, fixed));
+    await field.evaluate((el) => el.addEventListener('input', () => {
+      document.querySelector('textarea').focus();
+      document.execCommand('insertText', false, 'typed elsewhere');
+    }, { once: true }));
+    await field.press(undoKey);
+    await reads(half, 'an undo the page answered by moving on');
+    const other = await page.locator('textarea').inputValue();
+    if (other !== 'TYPED ELSEWHERE') throw new Error(`undoing a Fix all left ${JSON.stringify(other)} in another field`);
+    await page.close();
+
+    // Typed straight after Fix all. The browser may join it to the last fix or not; redo brings it back either way.
+    ({ page, field, reads } = await fixedIn('two', wrong, fixed));
+    await page.keyboard.type('d');
+    const typed = two('I received it', 'and definitely so');
+    await reads(typed, 'typing straight after Fix all');
+    await field.press(undoKey);
+    await page.waitForTimeout(300);
+    const undone = await field.innerHTML();
+    if (undone !== fixed && undone !== half) throw new Error(`undo after typing straight after Fix all gave ${JSON.stringify(undone)}`);
+    await field.press(redoKey);
+    await reads(typed, 'redo after typing straight after Fix all');
+    await page.close();
+    log('undo after a Fix all takes back nothing else, in the field or beside it');
+  };
+
   // Run here, one at a time like the rest below.
-  for (const test of [fixAll, fixAllFormatted]) await test();
+  for (const test of [fixAll, fixAllFormatted, undoTakesNoMore]) await test();
 
   const growingFrame = async () => {
     const page = await open('frame');
