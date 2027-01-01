@@ -11,9 +11,13 @@ export default ({ mode }: { mode: string }) => {
       outDir: '.output/site',
       emptyOutDir: false,
       minify: true,
-      lib: lab
-        ? { entry: 'src/site/lab.tsx', formats: ['iife' as const], name: 'GrammarfreeBuddyLab', fileName: () => 'buddy-lab.js' }
-        : { entry: 'src/site/buddy.tsx', formats: ['iife' as const], name: 'GrammarfreeBuddy', fileName: () => 'buddy.js' },
+      ...(lab
+        ? { lib: { entry: 'src/site/lab.tsx', formats: ['iife' as const], name: 'GrammarfreeBuddyLab', fileName: () => 'buddy-lab.js' } }
+        : { rollupOptions: {
+            input: { buddy: 'src/site/buddy.tsx', 'home-check': 'src/site/home-check.ts' },
+            output: { entryFileNames: '[name].js' },
+            preserveEntrySignatures: 'strict' as const,
+          } }),
     },
   };
 };

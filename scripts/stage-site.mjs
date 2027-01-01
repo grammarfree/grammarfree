@@ -9,6 +9,9 @@
 //   <!--gf:docs-nav-->    the docs menu, with the current page marked.
 //   <!--gf:logo name-->   a provider's logo from src/ui/logos/<name>.svg (the extension draws the
 //                          same files), as a decorative inline SVG.
+//   <!--gf:face mood-->   the buddy's face alone, for the home page, where the page is its paper.
+//   <!--gf:fold name-->   a still of a paper model from the buddy engine.
+//   <!--gf:paper-turn id-->  the tucked model's rolled edge, cropped to a wide sheet.
 // site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
 // fonts come from public/fonts (the copy the extension ships), and every buddy picture is redrawn
 // from the engine. The bundles (buddy.js, buddy-lab.js) are added afterwards by
@@ -35,7 +38,40 @@ if (within(source, target) || within(target, source)) {
   throw new Error(`stage-site: refusing to stage into ${target}, which overlaps site/`);
 }
 
-const { redrawStillBuddies } = await createJiti(import.meta.url).import('../src/ui/buddy/still.ts');
+const jiti = createJiti(import.meta.url);
+const { EYE, GLINT, MOUTH, redrawStillBuddies, stillBuddy } = await jiti.import('../src/ui/buddy/still.ts');
+const { BuddyMotion, describe, scene } = await jiti.import('../src/ui/buddy/character.ts');
+
+// Use the real facets and the shadows they cast. Crop out the face and the
+// pad, and stretch only the length of the crease to meet the page sheet.
+const turnMotion = new BuddyMotion({ mood: 'clear', reduced: true });
+turnMotion.hold('tucked', .72);
+const turnPaper = scene({ ...turnMotion.step(0), flex: { bow: .42, curl: 0, sag: .08 } }, 500).paper;
+
+/** The face the engine holds in `mood`, without the note it is printed on (src/site/face.tsx draws the live one). */
+function stillFace(mood) {
+  const f = describe(new BuddyMotion({ mood, reduced: true }).step(0), 600);
+  const eyes = ['L', 'R'].map((k) => `<path d="${f[`eye${k}:d`]}" transform="${f[`eye${k}:transform`]}" style="${EYE}"/><circle r="${f[`glint${k}:r`]}" transform="${f[`glint${k}:transform`]}" style="${GLINT}"/>`).join('');
+  return `<svg class="face" viewBox="6.5 7.6 11 9.9" aria-hidden="true"><g transform="${f['rig:transform']}"><g transform="${f['look:transform']}">` +
+    `<g transform="${f['eyes:transform']}">${eyes}</g><path d="${f['mouth:d']}" transform="${f['mouth:transform']}" style="${MOUTH}"/></g></g></svg>`;
+}
+
+function paperTurn(id) {
+  const shadow = `turn-${id}-shadow`;
+  const panels = turnPaper.slots.map((slot, i) => {
+    const clip = `turn-${id}-${i}`;
+    const cast = slot.cast && `<clipPath id="${clip}"><path d="${slot.cast.outline}"/></clipPath>` +
+      `<path d="${slot.cast.wide}" fill="#211d1a" opacity="${slot.cast.opacity}" clip-path="url(#${clip})" filter="url(#${shadow})"/>`;
+    return `<path d="${slot.d}" style="${slot.style}"/>${cast || ''}` +
+      (slot.seams.d ? `<path d="${slot.seams.d}" style="${slot.seams.style}" stroke-width="${slot.seams.width}"/>` : '');
+  }).join('');
+  const edge = turnPaper.ground.d;
+  return `<svg class="paper-turn" viewBox="4 14.2 16 6" preserveAspectRatio="none" aria-hidden="true">` +
+    `<defs><filter id="${shadow}" filterUnits="userSpaceOnUse" x="3" y="12" width="18" height="9"><feGaussianBlur stdDeviation="0 .19"/></filter></defs>` +
+    `<g transform="matrix(1 -.075 0 1 0 .9)">` +
+    `<path d="${edge}" transform="translate(0 .43)" fill="#211d1a" opacity="${turnPaper.ground.opacity}" filter="url(#${shadow})"/>` +
+    `<path d="${edge}" transform="translate(0 .13)" fill="var(--gf-sticky-back)"/>${panels}</g></svg>`;
+}
 
 const partial = (name) => readFileSync(join(source, '_partials', `${name}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\n/, '');
 const PARTS = { header: partial('header'), footer: partial('footer'), docsNav: partial('docs-nav') };
@@ -61,16 +97,19 @@ function routeOf(page) {
   return `/${path}`;
 }
 
-/** Marks the link to this page with aria-current="page"; with `sections`, a link to a folder ("/docs/") is "true" inside it (including /start and /changelog). */
+/** Marks the current page, or the current section in the main menu. */
 function markCurrent(html, route, sections = false) {
   return html.replace(/<a ([^>]*?)href="([^"]+)"/g, (whole, before, href) => {
-    const inSection =
-      href === '/docs/'
-        ? route.startsWith('/docs/') || route === '/start' || route === '/changelog'
-        : href.endsWith('/') && href !== '/' && route.startsWith(href);
+    const inSection = href.endsWith('/') && href !== '/' && route.startsWith(href);
     const state = href === route ? 'page' : sections && inSection ? 'true' : null;
     return state ? `<a ${before}href="${href}" aria-current="${state}"` : whole;
   });
+}
+
+/** The docs menu, whose button on a phone is the name of the page. */
+function docsNav(route) {
+  const nav = markCurrent(PARTS.docsNav, route);
+  return nav.replace('<!--gf:docs-here-->', () => /aria-current="page"[^>]*>([^<]+)</.exec(nav)?.[1] ?? 'Docs');
 }
 
 const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -85,7 +124,7 @@ function inlineMd(s) {
   return out;
 }
 
-/** Renders CHANGELOG.md into clean release cards for /changelog (overlaid live with GitHub Releases in site.js). */
+/** Renders CHANGELOG.md into one dated strip for each release, for /changelog (overlaid live with GitHub Releases in site.js). */
 function renderChangelogReleases() {
   const path = join(root, 'CHANGELOG.md');
   if (!existsSync(path)) return '';
@@ -124,32 +163,33 @@ function renderChangelogReleases() {
       if (!t) { flushList(); continue; }
       if (t.startsWith('### ')) {
         flushList();
-        blocks.push(`<h3>${escHtml(t.slice(4).trim())}</h3>`);
+        blocks.push(`<h4>${escHtml(t.slice(4).trim())}</h4>`);
       } else if (t.startsWith('- ')) {
         list.push(t.slice(2).trim());
       } else {
         flushList();
-        blocks.push(`<p class="release-summary">${inlineMd(t)}</p>`);
+        blocks.push(`<p>${inlineMd(t)}</p>`);
       }
     }
     flushList();
 
     const label = unreleased ? 'Coming in the next beta' : `grammarfree ${version}`;
-    const badge = unreleased ? 'Unreleased' : isBeta ? 'Pre-release' : 'Release';
+    const day = date && new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     cards.push(
-      `<article class="release-card" id="release-${escHtml(ghTag)}">` +
+      `<article class="release" id="release-${escHtml(ghTag)}">` +
         `<header class="release-head">` +
-          `<div class="release-id">` +
-            `<span class="release-badge" data-kind="${isBeta ? 'beta' : 'stable'}">${badge}</span>` +
-            `<h2>${escHtml(label)}</h2>` +
-            (date ? `<time datetime="${escHtml(date)}">${escHtml(date)}</time>` : '') +
-          `</div>` +
-          `<div class="release-links">` +
-            (zipUrl ? `<a class="btn btn-quiet btn-sm" href="${zipUrl}">Download zip</a>` : '') +
-            `<a class="btn btn-ghost btn-sm" href="${relUrl}">${unreleased ? 'Commits on main' : 'GitHub'}</a>` +
-          `</div>` +
+          (day ? `<time class="release-date" datetime="${escHtml(date)}">${escHtml(day)}</time>` : `<span class="release-date">${unreleased ? 'Next' : escHtml(version)}</span>`) +
+          `<h3>${escHtml(label)}</h3>` +
+          (isBeta && !unreleased ? `<p>A beta, so expect rough edges.</p>` : '') +
+          `<ul class="release-links">` +
+            (zipUrl ? `<li><a href="${zipUrl}">Download the zip</a></li>` : '') +
+            `<li><a href="${relUrl}">${unreleased ? 'See the commits' : 'See it on GitHub'}</a></li>` +
+          `</ul>` +
         `</header>` +
-        `<div class="release-body">${blocks.join('')}</div>` +
+        // What is coming is a long list, so the releases that are out come before it in sight.
+        (unreleased
+          ? `<details class="release-body prose"><summary>${body.match(/^- /gm)?.length ?? 0} changes so far</summary>${blocks.join('')}</details>`
+          : `<div class="release-body prose">${blocks.join('')}</div>`) +
       `</article>`,
     );
   }
@@ -189,7 +229,7 @@ function head(inner, page, route) {
     '<link rel="preload" href="/fonts/atkinson-latin-normal.woff2" as="font" type="font/woff2" crossorigin>',
     '<link rel="stylesheet" href="/site.css">',
     '<script src="/site.js" defer></script>',
-    m[1] === 'no-buddy' ? undefined : '<script src="/buddy.js" defer></script>',
+    m[1] === 'no-buddy' ? undefined : '<script src="/buddy.js" type="module"></script>',
     ...own,
     ...(descText === undefined
       ? []
@@ -216,13 +256,17 @@ function stagePage(html, page) {
   let out = html.replace(/<head>\n([\s\S]*?)<\/head>/, (_, inner) => `<head>\n${head(inner, page, route)}</head>`);
   out = out
     .replace('<!--gf:header-->\n', () => markCurrent(PARTS.header, route, true))
-    .replace('<!--gf:footer-->', () => PARTS.footer.trimEnd())
-    .replace('<!--gf:docs-nav-->\n', () => markCurrent(PARTS.docsNav, route))
+    .replace('<!--gf:footer-->', () => markCurrent(PARTS.footer.trimEnd(), route))
+    .replace('<!--gf:docs-nav-->\n', () => docsNav(route))
     .replace('<!--gf:releases-->', () => RELEASES_HTML)
     .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
+  out = redrawStillBuddies(out).replace(/<!--gf:fold (crane|fan|tucked)-->/g, (_, pose) =>
+    stillBuddy(pose === 'tucked' ? 'asleep' : 'clear', `gfb-fold-${pose}`, '', pose, 600))
+    .replace(/<!--gf:face (\w+)-->/g, (_, mood) => stillFace(mood))
+    .replace(/<!--gf:paper-turn ([\w-]+)-->/g, (_, id) => paperTurn(id));
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
-  return redrawStillBuddies(out);
+  return out;
 }
 
 /** site.css with the extension's tokens and the buddy's styles inlined. */

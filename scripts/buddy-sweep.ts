@@ -464,11 +464,11 @@ const SURFACES: Surface[] = [
     setMood: (page, mood) => page.getByLabel('Mood', { exact: true }).selectOption(mood),
   },
   {
-    // The home page's own buddy, drawn by .output/site/buddy.js at the size the site shows it.
+    // The buddy on /start, drawn by .output/site/buddy.js at the size the site shows it.
     name: 'site',
-    url: '/',
+    url: '/start',
     selector: 'svg.gf-buddy[data-demo-buddy]',
-    dpr: 4,
+    dpr: 1,
     pad: 0.5,
     setMood: (page, mood) => page.evaluate((m) => document.querySelectorAll<SVGElement>('svg.gf-buddy[data-demo-buddy]').forEach((el) => (el.dataset.mood = m)), mood),
   },

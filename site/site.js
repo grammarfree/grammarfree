@@ -5,9 +5,12 @@
 const WEB_STORE_URL = '';
 
 if (WEB_STORE_URL) {
-  for (const link of document.querySelectorAll('a[data-install]')) link.href = WEB_STORE_URL;
-  for (const el of document.querySelectorAll('[data-store="pending"]')) el.hidden = true;
-  for (const el of document.querySelectorAll('[data-store="live"]')) el.hidden = false;
+  // The end of the home page waits in a template, which a search of the document doesn't reach.
+  for (const part of [document, ...[...document.querySelectorAll('template')].map((t) => t.content)]) {
+    for (const link of part.querySelectorAll('a[data-install]')) link.href = WEB_STORE_URL;
+    for (const el of part.querySelectorAll('[data-store="pending"]')) el.hidden = true;
+    for (const el of part.querySelectorAll('[data-store="live"]')) el.hidden = false;
+  }
 }
 
 // "Reset text" puts a surface's fields back to the text the page shipped with.
@@ -76,7 +79,7 @@ if (shortenBtn && postField) {
     const before = postField.value;
     const tags = [...document.querySelectorAll('[data-hashtag][aria-pressed="true"]')].map((b) => b.dataset.hashtag).filter(Boolean);
     const trimmed =
-      'Big news: the Riverside community garden is finally open! A few plots are still left — stop by Saturday morning for free coffee and grow your own tomatoes.';
+      'Big news: the Riverside community garden is finally open! A few plots are still left, so stop by Saturday morning for free coffee and grow your own tomatoes.';
     postField.value = tags.length ? `${trimmed} ${tags.join(' ')}` : trimmed;
     postField.dispatchEvent(new Event('input', { bubbles: true }));
     if (postCount) updateCount(postCount);
@@ -203,7 +206,7 @@ function setUpTryInteractive(notice) {
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'try-pop-empty';
-      empty.textContent = 'All clear here — nicely done!';
+      empty.textContent = 'All clear here. Nicely done.';
       tryPopover.append(empty);
     } else {
       for (const item of items) {
@@ -337,270 +340,35 @@ function setUpTryInteractive(notice) {
   renderTriggers();
 }
 
-// Home page: clickable "Four kinds" sample words.
-for (const btn of document.querySelectorAll('[data-sample-fix]')) {
-  const originalHtml = btn.innerHTML;
-  const fix = btn.dataset.sampleFix;
-  btn.addEventListener('click', () => {
-    const fixed = btn.hasAttribute('data-fixed');
-    if (fixed) {
-      btn.removeAttribute('data-fixed');
-      btn.innerHTML = originalHtml;
-    } else {
-      btn.setAttribute('data-fixed', '');
-      btn.textContent = fix;
-    }
-  });
-}
-
-// The home page's interactive hero demo: click any underlined phrase to inspect & accept/dismiss,
-// or edit the text directly. Steps aside automatically if grammarfree itself is running.
-const demo = document.querySelector('[data-demo]');
-if (demo) setUpDemo(demo);
-
-function setUpDemo(demo) {
-  const KINDS = ['correctness', 'clarity', 'engagement', 'delivery'];
-  const sheet = demo.querySelector('.demo-sheet');
-  const text = demo.querySelector('.demo-text');
-  if (!text) return;
-  const initialDemoHtml = text.innerHTML;
-  const card = demo.querySelector('[data-demo-card]');
-  const cardKind = card?.querySelector('[data-card-kind]');
-  const cardProof = card?.querySelector('[data-card-proof]');
-  const cardReason = card?.querySelector('[data-card-reason]');
-  const acceptBtn = card?.querySelector('[data-demo-accept]');
-  const altBtn = card?.querySelector('[data-demo-alt]');
-  const dismissBtn = card?.querySelector('[data-demo-dismiss]');
-  const resetBtn = demo.querySelector('[data-demo-reset]');
-  const tag = demo.querySelector('[data-demo-tag]');
-  const fieldBuddy = demo.querySelector('.field-buddy');
-
-  let marks = [];
-  let selected = null;
-
-  function scanMarks() {
-    marks = [...text.querySelectorAll('mark.mk')].map((el) => ({
-      el,
-      kind: el.dataset.kind ?? 'correctness',
-      original: el.textContent ?? '',
-      fix: el.dataset.fix ?? '',
-      alt: el.dataset.alt ?? '',
-      title: el.dataset.title ?? 'Suggestion',
-      reason: el.dataset.reason ?? '',
-      dismissed: false,
-    }));
-    selected = null;
-    for (const m of marks) {
-      m.el.addEventListener('click', (e) => {
-        if (demo.hasAttribute('data-live') || m.el.hasAttribute('data-done')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        selected = selected === m ? null : m;
-        update();
-      });
-    }
-  }
-
-  function positionCard(m) {
-    if (!card || !sheet || !m || !m.el.isConnected) return;
-    const sr = sheet.getBoundingClientRect();
-    const mr = m.el.getBoundingClientRect();
-    const cardW = card.offsetWidth || Math.min(336, sr.width - 24);
-    const left = Math.max(12, Math.min(mr.left - sr.left - 12, sr.width - cardW - 12));
-    const top = mr.bottom - sr.top + 8;
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
-  }
-
-  function renderCard(m) {
-    if (!card) return;
-    if (!m || demo.hasAttribute('data-live')) {
-      card.hidden = true;
-      return;
-    }
-    card.dataset.kind = m.kind;
-    if (cardKind) cardKind.textContent = m.title;
-    if (cardReason) cardReason.textContent = m.reason;
-    if (cardProof) {
-      cardProof.replaceChildren();
-      const del = document.createElement('del');
-      del.textContent = m.original;
-      const ins = document.createElement('ins');
-      ins.textContent = m.fix;
-      cardProof.append(del, ' ', ins);
-    }
-    if (altBtn) {
-      altBtn.hidden = !m.alt;
-      altBtn.textContent = m.alt;
-    }
-    card.hidden = false;
-    positionCard(m);
-  }
-
-  function update() {
-    const counts = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
-    for (const mark of marks) {
-      const done = mark.dismissed || !mark.el.isConnected || mark.el.textContent !== mark.original;
-      mark.el.toggleAttribute('data-done', done);
-      if (!done && mark.kind in counts) counts[mark.kind] += 1;
-    }
-    if (selected && selected.el.hasAttribute('data-done')) selected = null;
-    for (const m of marks) m.el.toggleAttribute('data-active', m === selected && !m.el.hasAttribute('data-done'));
-
-    const total = KINDS.reduce((sum, kind) => sum + counts[kind], 0);
-    const top = KINDS.find((kind) => counts[kind] > 0);
-
-    renderCard(selected);
-    if (resetBtn) resetBtn.hidden = total === marks.length;
-    if (tag) {
-      tag.hidden = total === 0;
-      tag.textContent = String(total);
-      if (top) tag.dataset.kind = top;
-    }
-    const mood = counts.correctness ? 'surprised' : total ? 'curious' : 'clear';
-    for (const buddy of document.querySelectorAll('[data-demo-buddy]')) buddy.dataset.mood = mood;
-  }
-
-  acceptBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected || !selected.fix) return;
-    selected.el.textContent = selected.fix;
-    selected = null;
-    update();
-  });
-  altBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected || !selected.alt) return;
-    selected.el.textContent = selected.alt;
-    selected = null;
-    update();
-  });
-  dismissBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!selected) return;
-    selected.dismissed = true;
-    selected = null;
-    update();
-  });
-  resetBtn?.addEventListener('click', () => {
-    text.innerHTML = initialDemoHtml;
-    scanMarks();
-    update();
-  });
-  fieldBuddy?.addEventListener('click', (e) => {
-    if (demo.hasAttribute('data-live')) return;
-    e.stopPropagation();
-    if (selected) {
-      selected = null;
-    } else {
-      selected = marks.find((m) => !m.el.hasAttribute('data-done')) ?? null;
-    }
-    update();
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!selected || !card || card.hidden) return;
-    if (card.contains(e.target) || selected.el.contains(e.target)) return;
-    selected = null;
-    update();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && selected) {
-      selected = null;
-      update();
-    }
-  });
-  window.addEventListener('resize', () => {
-    if (selected) positionCard(selected);
-  });
-
-  text.addEventListener('input', () => {
-    selected = null;
-    update();
-  });
-  scanMarks();
-  update();
-
-  const observer = new MutationObserver(checkLive);
-  function checkLive() {
-    if (!document.querySelector('grammarfree-ui')) return;
-    demo.setAttribute('data-live', '');
-    selected = null;
-    renderCard(null);
-    observer.disconnect();
-  }
-  observer.observe(document.documentElement, { childList: true });
-  checkLive();
-}
-
-// Progressive enhancement: navigation stays visible if JavaScript is unavailable.
-const menuButton = document.querySelector('.menu-toggle');
-const mainNav = document.getElementById('main-nav');
-if (menuButton && mainNav) {
-  const mobile = matchMedia('(max-width: 40rem)');
-  function setMenu(open) {
-    menuButton.setAttribute('aria-expanded', String(open));
-    mainNav.toggleAttribute('data-collapsed', mobile.matches && !open);
-  }
-  function syncMenu() {
-    menuButton.hidden = !mobile.matches;
-    setMenu(false);
-  }
-  menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') !== 'true'));
-  mainNav.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && mobile.matches) { setMenu(false); menuButton.focus(); }
-  });
-  mobile.addEventListener('change', syncMenu);
-  syncMenu();
-}
-
-// The docs menu is a sidebar on wide screens. On narrow ones it folds under a button,
-// and stays open when JavaScript is unavailable.
+// On a narrow screen the docs menu folds under the bar that names the page. site.css folds it from the
+// first paint, and leaves it open when JavaScript is unavailable.
 const docsButton = document.querySelector('.docs-toggle');
-const docsLinks = document.getElementById('docs-links');
-if (docsButton && docsLinks) {
-  const narrow = matchMedia('(max-width: 56rem)');
-  function setDocsMenu(open) {
-    docsButton.setAttribute('aria-expanded', String(open));
-    docsLinks.toggleAttribute('data-collapsed', narrow.matches && !open);
-  }
-  function syncDocsMenu() {
-    docsButton.hidden = !narrow.matches;
-    setDocsMenu(false);
-  }
-  docsButton.addEventListener('click', () => setDocsMenu(docsButton.getAttribute('aria-expanded') !== 'true'));
-  narrow.addEventListener('change', syncDocsMenu);
-  syncDocsMenu();
+if (docsButton) {
+  const nav = docsButton.parentElement;
+  const open = (on) => docsButton.setAttribute('aria-expanded', String(on));
+  const isOpen = () => docsButton.getAttribute('aria-expanded') === 'true';
+  docsButton.addEventListener('click', () => open(!isOpen()));
+  document.addEventListener('click', (e) => { if (!nav.contains(e.target)) open(false); });
+  nav.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    open(false);
+    docsButton.focus();
+  });
 }
 
-// /start: branded AI provider tab switcher with deep-link hash support (#chatgpt, #gemini, #ollama, etc.).
-for (const switcher of document.querySelectorAll('[data-provider-tabs]')) {
-  const tabs = [...switcher.querySelectorAll('[role="tab"]')];
-  const panels = [...switcher.querySelectorAll('[role="tabpanel"]')];
-  function selectTab(id, focus = false) {
-    const target = tabs.find((t) => t.dataset.tab === id) ?? tabs[0];
-    if (!target) return;
-    for (const t of tabs) t.setAttribute('aria-selected', String(t === target));
-    for (const p of panels) p.hidden = p.id !== target.dataset.tab;
-    if (focus) target.focus();
-  }
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
-    tab.addEventListener('keydown', (e) => {
-      const i = tabs.indexOf(tab);
-      if (e.key === 'ArrowRight') { e.preventDefault(); selectTab(tabs[(i + 1) % tabs.length].dataset.tab, true); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab(tabs[(i - 1 + tabs.length) % tabs.length].dataset.tab, true); }
-    });
-  }
-  function syncHash() {
-    const id = location.hash.slice(1);
-    if (id && panels.some((p) => p.id === id)) {
-      selectTab(id);
-      switcher.scrollIntoView({ block: 'nearest' });
-    }
-  }
-  addEventListener('hashchange', syncHash);
-  syncHash();
+// "On this page" marks the part being read, in the policy and the docs.
+const tocLinks = [...document.querySelectorAll('.toc a')];
+if (tocLinks.length) {
+  const parts = tocLinks.map((a) => document.getElementById(a.hash.slice(1)));
+  let queued = false;
+  const mark = () => {
+    queued = false;
+    const atFoot = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const at = atFoot ? parts.length - 1 : Math.max(0, parts.findLastIndex((part) => part && part.getBoundingClientRect().top < innerHeight * 0.3));
+    tocLinks.forEach((a, i) => (i === at ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  mark();
 }
 
 // /changelog: live progressive sync with GitHub Releases (10-min sessionStorage cache, graceful fallback to build-time log).
@@ -611,6 +379,11 @@ async function syncGithubReleases(container) {
   const CACHE_KEY = 'gf-gh-releases-v2';
   const TTL_MS = 10 * 60 * 1000;
   const syncNote = document.querySelector('[data-gh-sync]');
+  const say = (text) => {
+    if (syncNote) syncNote.textContent = text;
+    container.dataset.settled = '';
+  };
+  const NO_ANSWER = 'GitHub didn’t answer, so this is the list from when the site was last published.';
   let releases = null;
   try {
     const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
@@ -621,22 +394,22 @@ async function syncGithubReleases(container) {
       const res = await fetch('https://api.github.com/repos/grammarfree/grammarfree/releases?per_page=20', {
         headers: { Accept: 'application/vnd.github+json' },
       });
-      if (!res.ok) return;
+      if (!res.ok) return say(NO_ANSWER);
       const data = await res.json();
-      if (!Array.isArray(data)) return;
+      if (!Array.isArray(data)) return say(NO_ANSWER);
       // Numbered releases only: the rolling `beta` release is a download alias for the newest beta.
       releases = data
         .filter((r) => !r.draft && /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(r.tag_name || ''))
         .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime());
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: releases })); } catch {}
     } catch {
-      return;
+      return say(NO_ANSWER);
     }
   }
-  if (!releases?.length) return;
+  if (!releases?.length) return say('GitHub has no numbered releases yet.');
 
   function appendInline(parent, text) {
-    const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https:\/\/github\.com\/[^\s)]+)/g;
     let last = 0;
     for (const m of text.matchAll(re)) {
       if (m.index > last) parent.append(text.slice(last, m.index));
@@ -649,6 +422,13 @@ async function syncGithubReleases(container) {
         const c = document.createElement('code');
         c.textContent = tok.slice(1, -1);
         parent.append(c);
+      } else if (tok.startsWith('https:')) {
+        // GitHub's own notes write their links out in full.
+        const a = document.createElement('a');
+        a.href = tok;
+        const pull = tok.match(/\/pull\/(\d+)$/);
+        a.textContent = pull ? `#${pull[1]}` : 'see it on GitHub';
+        parent.append(a);
       } else {
         const lm = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
         if (lm) {
@@ -665,7 +445,7 @@ async function syncGithubReleases(container) {
 
   function renderBody(md) {
     const wrap = document.createElement('div');
-    wrap.className = 'release-body';
+    wrap.className = 'release-body prose';
     // Strip repetitive install/update boilerplate and build-SHA footers so the web changelog stays crisp & human-readable.
     const trimmed = String(md || '')
       .replace(/###\s+Install[^\n]*[\s\S]*?(?=\n#{1,3}\s+|$)/gi, '')
@@ -680,9 +460,9 @@ async function syncGithubReleases(container) {
       if (!t) { ul = null; continue; }
       if (/^#{2,3} /.test(t)) {
         ul = null;
-        const h3 = document.createElement('h3');
-        h3.textContent = t.replace(/^#+ /, '').trim();
-        wrap.append(h3);
+        const h4 = document.createElement('h4');
+        h4.textContent = t.replace(/^#+ /, '').trim();
+        wrap.append(h4);
       } else if (t.startsWith('- ') || t.startsWith('* ')) {
         if (!ul) { ul = document.createElement('ul'); wrap.append(ul); }
         const li = document.createElement('li');
@@ -691,7 +471,6 @@ async function syncGithubReleases(container) {
       } else {
         ul = null;
         const p = document.createElement('p');
-        p.className = 'release-summary';
         appendInline(p, t);
         wrap.append(p);
       }
@@ -702,58 +481,49 @@ async function syncGithubReleases(container) {
   const frag = document.createDocumentFragment();
   for (const r of releases) {
     const card = document.createElement('article');
-    card.className = 'release-card';
+    card.className = 'release';
     card.id = `release-${r.tag_name}`;
 
+    // The same parts as the list scripts/stage-site.mjs writes.
     const head = document.createElement('header');
     head.className = 'release-head';
-    const idBox = document.createElement('div');
-    idBox.className = 'release-id';
-
-    const badge = document.createElement('span');
-    badge.className = 'release-badge';
-    badge.dataset.kind = r.prerelease ? 'beta' : 'stable';
-    badge.textContent = r.prerelease ? 'Pre-release' : 'Release';
-
-    const h2 = document.createElement('h2');
-    h2.textContent = r.name || r.tag_name;
-
-    idBox.append(badge, h2);
-    if (r.published_at) {
-      const time = document.createElement('time');
-      time.dateTime = r.published_at;
-      time.textContent = new Date(r.published_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-      idBox.append(time);
+    const time = document.createElement('time');
+    time.className = 'release-date';
+    time.dateTime = r.published_at ?? '';
+    time.textContent = r.published_at ? new Date(r.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : r.tag_name;
+    const name = document.createElement('h3');
+    name.textContent = r.name || r.tag_name;
+    head.append(time, name);
+    if (r.prerelease) {
+      const beta = document.createElement('p');
+      beta.textContent = 'A beta, so expect rough edges.';
+      head.append(beta);
     }
 
-    const links = document.createElement('div');
+    const links = document.createElement('ul');
     links.className = 'release-links';
+    const link = (href, text) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = text;
+      li.append(a);
+      links.append(li);
+    };
     const zip = (r.assets || []).find((a) => /-chrome\.zip$/i.test(a.name));
-    if (zip?.browser_download_url) {
-      const dl = document.createElement('a');
-      dl.className = 'btn btn-quiet btn-sm';
-      dl.href = zip.browser_download_url;
-      const mb = zip.size ? ` (${(zip.size / 1e6).toFixed(1)} MB)` : '';
-      dl.textContent = `Download zip${mb}`;
-      links.append(dl);
-    }
-    const gh = document.createElement('a');
-    gh.className = 'btn btn-ghost btn-sm';
-    gh.href = r.html_url;
-    gh.textContent = 'GitHub';
-    links.append(gh);
-
-    head.append(idBox, links);
+    if (zip?.browser_download_url) link(zip.browser_download_url, `Download the zip${zip.size ? ` (${(zip.size / 1e6).toFixed(1)} MB)` : ''}`);
+    link(r.html_url, 'See it on GitHub');
+    head.append(links);
     card.append(head, renderBody(r.body));
     frag.append(card);
   }
   // The build-time [Unreleased] card from CHANGELOG.md stays on top of the live list.
   const unreleased = container.querySelector('#release-unreleased');
   container.replaceChildren(...(unreleased ? [unreleased] : []), frag);
-  if (syncNote) syncNote.textContent = `Live from GitHub · ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}`;
+  say(`Straight from GitHub: ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}.`);
 }
 
-// Clips: small looping pictures of grammarfree at work. Each has a pause button, stops while
+// Clips: small moving pictures of grammarfree at work. Each plays once, has a pause button, stops while
 // off screen, and holds one still frame for people who ask for less motion.
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const CLIP_ICONS = {
@@ -787,7 +557,7 @@ for (const clip of document.querySelectorAll('[data-clip]')) {
   sync();
 }
 
-// Runs a clip's steps in a loop: each is [milliseconds to hold, what to change]. While the
+// Runs a clip's steps in turn: each is [milliseconds to hold, what to change]. While the
 // system asks for reduced motion it draws `still` instead, and picks up again if that changes.
 function playClip(clip, steps, still) {
   let index = 0, timer = 0, left = 0, since = 0;
@@ -804,6 +574,8 @@ function playClip(clip, steps, still) {
     change();
     index = (index + 1) % steps.length;
     left = ms;
+    // Once through is enough to see it. The button plays it again.
+    if (index === 0) clip.querySelector('[data-clip-toggle]')?.click();
     if (running()) schedule();
   }
   clip.addEventListener('clipstate', () => {
