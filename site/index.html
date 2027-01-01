@@ -8,7 +8,7 @@
 <body class="paper-home">
 <!--gf:header-->
 <main id="main">
-  <section class="paper-hero" aria-labelledby="hero-title">
+  <section class="paper-hero paper-sheet" aria-labelledby="hero-title">
     <div class="wrap paper-hero-grid">
       <div class="paper-intro">
         <h1 id="hero-title">Catch typos as you type.</h1>
@@ -45,73 +45,85 @@
         </div>
       </div>
     </div>
+    <!--gf:paper-turn hero-->
   </section>
 
-  <section class="paper-privacy" id="how-it-works" aria-labelledby="privacy-title">
+  <section class="paper-privacy paper-sheet" id="how-it-works" aria-labelledby="privacy-title">
     <div class="wrap paper-split">
-      <h2 id="privacy-title">Spelling and grammar stay on your device.</h2>
+      <h2 id="privacy-title">On-device spelling and grammar</h2>
       <div>
         <p>Harper runs the checks offline. There’s no grammarfree account or server.</p>
         <p>If you turn on online AI for rewrites or tone suggestions, Chrome sends the relevant text directly to the provider you choose.</p>
         <a href="/privacy">See what’s shared</a>
       </div>
     </div>
+    <!--gf:paper-turn privacy-->
   </section>
 
-  <section class="paper-folds" id="buddy" aria-labelledby="folds-title">
-    <h2 id="folds-title" class="visually-hidden">The buddy’s folds</h2>
-    <article class="fold-sheet fold-rewrite">
-      <div class="wrap paper-split">
-        <div>
-          <h3>A rewrite landed.</h3>
-          <p>Apply an AI rewrite and the buddy folds into a crane.</p>
-          <button class="btn paper-quiet" type="button" data-play-fold hidden>Fold the crane</button>
+  <div class="paper-stack">
+    <section class="paper-folds paper-sheet" id="buddy" aria-labelledby="folds-title">
+      <div class="fold-ledger">
+        <div class="fold-examples">
+          <h2 id="folds-title">A buddy for your draft</h2>
+          <details name="buddy-example" data-fold="crane" open>
+            <summary>Rewrite a clumsy sentence</summary>
+            <p>Connect optional AI to try another phrasing. Apply a rewrite and the buddy folds into a crane.</p>
+            <div class="fold-proof">
+              <p data-before>I just wanted to see if Tuesday might work for you.</p>
+              <p data-after><strong data-example-label>Rewrite</strong> Does Tuesday work for you?</p>
+            </div>
+            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Apply sample rewrite</button></div>
+          </details>
+          <details name="buddy-example" data-fold="fan">
+            <summary>Clear the last suggestion</summary>
+            <p>Accept a correction right in the text box. The buddy opens into a fan when the last suggestion is fixed.</p>
+            <div class="fold-proof">
+              <p data-before>We <mark class="mk" data-kind="correctness">recieved</mark> your note.</p>
+              <p data-after><strong data-example-label>Corrected</strong> We received your note.</p>
+            </div>
+            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Accept correction</button></div>
+          </details>
+          <details name="buddy-example" data-fold="tucked">
+            <summary>Pause checking on a site</summary>
+            <p>Switch off grammarfree for a site from Chrome’s toolbar. The buddy tucks in and the checks stop there.</p>
+            <div class="fold-proof">
+              <p data-before><strong>Checking</strong> Meet me at the <mark class="mk" data-kind="correctness">libary</mark>.</p>
+              <p data-after><strong data-example-label>Paused</strong> Meet me at the libary.</p>
+            </div>
+            <div class="fold-actions"><button class="btn paper-quiet" type="button" data-play-fold hidden>Pause this example</button></div>
+          </details>
         </div>
-        <div class="fold-art" data-paper-pose="crane" aria-hidden="true"><!--gf:fold crane--></div>
-      </div>
-    </article>
-    <article class="fold-sheet fold-clear">
-      <div class="wrap paper-split">
-        <div>
-          <h3>Nothing left to fix.</h3>
-          <p>Fix the last suggestion and the buddy opens into a fan.</p>
-          <button class="btn paper-quiet" type="button" data-play-fold hidden>Fold the fan</button>
+        <div class="fold-display" aria-hidden="true">
+          <div class="fold-art" data-paper-pose="crane"><!--gf:fold crane--></div>
+          <div class="fold-art" data-paper-pose="fan"><!--gf:fold fan--></div>
+          <div class="fold-art" data-paper-pose="tucked"><!--gf:fold tucked--></div>
         </div>
-        <div class="fold-art" data-paper-pose="fan" aria-hidden="true"><!--gf:fold fan--></div>
       </div>
-    </article>
-    <article class="fold-sheet fold-paused">
-      <div class="wrap paper-split">
-        <div>
-          <h3>Checking is paused.</h3>
-          <p>Pause grammarfree on a site and the buddy tucks itself under its paper blanket.</p>
-          <button class="btn paper-quiet" type="button" data-play-fold hidden>Tuck in the buddy</button>
-        </div>
-        <div class="fold-art" data-paper-pose="tucked" aria-hidden="true"><!--gf:fold tucked--></div>
-      </div>
-    </article>
-  </section>
+      <!--gf:paper-turn folds-->
+    </section>
 
-  <section class="paper-key" aria-labelledby="marks-title">
-    <div class="wrap paper-split">
-      <div><h2 id="marks-title">Read the lines.</h2><p>Each kind of suggestion has its own stroke. <a href="/try">Try them in more text boxes.</a></p></div>
-      <dl>
-        <div><dt><mark class="mk" data-kind="correctness">Correctness</mark></dt><dd>Spelling, grammar and punctuation</dd></div>
-        <div><dt><mark class="mk" data-kind="clarity">Clarity</mark></dt><dd>Wordiness and tangled phrasing</dd></div>
-        <div><dt><mark class="mk" data-kind="engagement">Engagement</mark></dt><dd>Filler and weak verbs</dd></div>
-        <div><dt><mark class="mk" data-kind="delivery">Delivery</mark></dt><dd>Tone and confidence</dd></div>
-      </dl>
-    </div>
-  </section>
-  <section class="paper-end" aria-labelledby="install-title">
-    <div class="wrap paper-split">
-      <div><h2 id="install-title">Take it to your next draft.</h2><p data-store="pending">The beta is a zip you load into desktop Chrome.</p></div>
-      <div class="actions">
-        <a class="btn btn-primary" href="/start" data-store="pending">Install the Chrome beta</a>
-        <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Add to Chrome</a>
+    <section class="paper-key paper-sheet" aria-labelledby="marks-title">
+      <div class="wrap">
+        <div class="paper-split">
+          <div><h2 id="marks-title">What the underlines mean</h2><p>Each kind of suggestion has its own stroke. <a href="/try">Try more text boxes</a>.</p></div>
+          <dl class="mark-proof">
+            <div><dt>Correctness</dt><dd>I left my notebook at the <mark class="mk" data-kind="correctness">libary</mark>.</dd></div>
+            <div><dt>Clarity</dt><dd><mark class="mk" data-kind="clarity">In order to</mark> save time, let’s meet online.</dd></div>
+            <div><dt>Engagement</dt><dd>The workshop was <mark class="mk" data-kind="engagement">very good</mark>.</dd></div>
+            <div><dt>Delivery</dt><dd><mark class="mk" data-kind="delivery">I just think maybe</mark> we should wait.</dd></div>
+          </dl>
+        </div>
+        <div class="paper-end">
+          <div><h2>Try it in your next draft</h2><p data-store="pending">The beta is a zip you load into desktop Chrome.</p></div>
+          <div class="actions">
+            <a class="btn btn-primary" href="/start" data-store="pending">Install the Chrome beta</a>
+            <a class="btn btn-primary" href="/start#install" data-install data-store="live" hidden>Add to Chrome</a>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+      <!--gf:paper-turn marks-->
+    </section>
+  </div>
 </main>
 <!--gf:footer-->
 </body>

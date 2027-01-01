@@ -391,12 +391,18 @@ if (demo) {
     ins.textContent = mark.dataset.fix || 'Remove this text';
     card.querySelector('[data-card-proof]').replaceChildren(del, ' ', ins);
     card.hidden = false;
-    const sheet = card.parentElement.getBoundingClientRect();
-    const anchor = mark.getBoundingClientRect();
-    card.style.left = `${Math.max(8, Math.min(anchor.left - sheet.left, sheet.width - card.offsetWidth - 8))}px`;
-    card.style.top = `${anchor.bottom - sheet.top + 8}px`;
+    positionCard();
     accept.focus();
   }
+
+  function positionCard() {
+    if (!current || card.hidden) return;
+    const sheet = card.parentElement.getBoundingClientRect();
+    const anchor = current.getBoundingClientRect();
+    card.style.left = `${Math.max(8, Math.min(anchor.left - sheet.left, sheet.width - card.offsetWidth - 8))}px`;
+    card.style.top = `${anchor.bottom - sheet.top + 8}px`;
+  }
+  window.addEventListener('resize', positionCard);
 
   function resolveMark(keep) {
     if (!current) return;

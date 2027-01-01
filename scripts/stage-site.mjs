@@ -10,6 +10,7 @@
 //   <!--gf:logo name-->   a provider's logo from src/ui/logos/<name>.svg (the extension draws the
 //                          same files), as a decorative inline SVG.
 //   <!--gf:fold name-->   a still of a paper model from the buddy engine.
+//   <!--gf:paper-turn id-->  the tucked model's rolled edge, cropped to a wide sheet.
 // site.css gets src/ui/tokens.css (the extension's tokens, one source) and buddy.css inlined,
 // fonts come from public/fonts (the copy the extension ships), and every buddy picture is redrawn
 // from the engine. The bundles (buddy.js, buddy-lab.js) are added afterwards by
@@ -36,7 +37,32 @@ if (within(source, target) || within(target, source)) {
   throw new Error(`stage-site: refusing to stage into ${target}, which overlaps site/`);
 }
 
-const { redrawStillBuddies, stillBuddy } = await createJiti(import.meta.url).import('../src/ui/buddy/still.ts');
+const jiti = createJiti(import.meta.url);
+const { redrawStillBuddies, stillBuddy } = await jiti.import('../src/ui/buddy/still.ts');
+const { BuddyMotion, scene } = await jiti.import('../src/ui/buddy/character.ts');
+
+// Use the real facets and the shadows they cast. Crop out the face and the
+// pad, and stretch only the length of the crease to meet the page sheet.
+const turnMotion = new BuddyMotion({ mood: 'clear', reduced: true });
+turnMotion.hold('tucked', .72);
+const turnPaper = scene({ ...turnMotion.step(0), flex: { bow: .42, curl: 0, sag: .08 } }, 500).paper;
+
+function paperTurn(id) {
+  const shadow = `turn-${id}-shadow`;
+  const panels = turnPaper.slots.map((slot, i) => {
+    const clip = `turn-${id}-${i}`;
+    const cast = slot.cast && `<clipPath id="${clip}"><path d="${slot.cast.outline}"/></clipPath>` +
+      `<path d="${slot.cast.wide}" fill="#211d1a" opacity="${slot.cast.opacity}" clip-path="url(#${clip})" filter="url(#${shadow})"/>`;
+    return `<path d="${slot.d}" style="${slot.style}"/>${cast || ''}` +
+      (slot.seams.d ? `<path d="${slot.seams.d}" style="${slot.seams.style}" stroke-width="${slot.seams.width}"/>` : '');
+  }).join('');
+  const edge = turnPaper.ground.d;
+  return `<svg class="paper-turn" viewBox="4 14.2 16 6" preserveAspectRatio="none" aria-hidden="true">` +
+    `<defs><filter id="${shadow}" filterUnits="userSpaceOnUse" x="3" y="12" width="18" height="9"><feGaussianBlur stdDeviation="0 .19"/></filter></defs>` +
+    `<g transform="matrix(1 -.075 0 1 0 .9)">` +
+    `<path d="${edge}" transform="translate(0 .43)" fill="#211d1a" opacity="${turnPaper.ground.opacity}" filter="url(#${shadow})"/>` +
+    `<path d="${edge}" transform="translate(0 .13)" fill="var(--gf-sticky-back)"/>${panels}</g></svg>`;
+}
 
 const partial = (name) => readFileSync(join(source, '_partials', `${name}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\n/, '');
 const PARTS = { header: partial('header'), footer: partial('footer'), docsNav: partial('docs-nav') };
@@ -219,7 +245,8 @@ function stagePage(html, page) {
     .replace('<!--gf:releases-->', () => RELEASES_HTML)
     .replace(/<!--gf:logo ([\w-]+)-->/g, (_, name) => logo(name));
   out = redrawStillBuddies(out).replace(/<!--gf:fold (crane|fan|tucked)-->/g, (_, pose) =>
-    stillBuddy(pose === 'tucked' ? 'asleep' : 'clear', `gfb-fold-${pose}`, '', pose, 320));
+    stillBuddy(pose === 'tucked' ? 'asleep' : 'clear', `gfb-fold-${pose}`, '', pose, 600))
+    .replace(/<!--gf:paper-turn ([\w-]+)-->/g, (_, id) => paperTurn(id));
   const left = out.match(/<!--gf:[\w-]+[^>]*-->/);
   if (left) throw new Error(`stage-site: ${page}: unknown marker ${left[0]}`);
   return out;

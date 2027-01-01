@@ -60,30 +60,43 @@ for (const svg of document.querySelectorAll<SVGSVGElement>('svg.gf-buddy')) {
     upgrade(svg);
     continue;
   }
-  const button = stage.closest('.fold-sheet')?.querySelector<HTMLButtonElement>('[data-play-fold]');
   const pose = stage.dataset.paperPose as PoseName;
+  const example = stage.closest('.paper-folds')?.querySelector<HTMLElement>(`[data-fold="${pose}"]`);
+  const button = example?.querySelector<HTMLButtonElement>('[data-play-fold]');
+  const result = example?.querySelector('[data-after]');
+  const label = result?.querySelector('[data-example-label]');
   const mood = moodOf(svg);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
-  const draw = (scrub: number) => render(<Buddy mood={mood} size={320} pose={pose} scrub={scrub} look={false} still />, stage);
+  const draw = (scrub: number) => render(<Buddy mood={mood} size={600} pose={pose} scrub={scrub} look={false} still />, stage);
   const finish = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     draw(1);
-    if (button) button.hidden = motion.matches;
   };
   finish();
+  if (button) button.hidden = false;
+  result?.setAttribute('aria-live', 'polite');
   motion.addEventListener('change', finish);
   new IntersectionObserver(([entry]) => {
-    if (!entry?.isIntersecting && frame) finish();
+    if (entry?.isIntersecting || !frame) return;
+    const box = stage.getBoundingClientRect();
+    if (!box.height || box.bottom <= 0 || box.top >= window.innerHeight) finish();
   }).observe(stage);
   button?.addEventListener('click', () => {
+    example?.setAttribute('data-applied', '');
+    if (label) label.textContent = pose === 'crane' ? 'Rewrite applied' : pose === 'fan' ? 'All clear' : 'Checking paused';
+    button.textContent = motion.matches ? 'Example applied' : 'Replay fold';
+    if (motion.matches) {
+      finish();
+      return;
+    }
     cancelAnimationFrame(frame);
     const box = stage.getBoundingClientRect();
     if (box.bottom > window.innerHeight || box.top < 0) stage.scrollIntoView({ block: 'nearest' });
     const start = performance.now();
     const step = (now: number) => {
-      const progress = Math.min((now - start) / 1150, 1);
+      const progress = Math.min((now - start) / 1500, 1);
       draw(progress);
       frame = progress < 1 ? requestAnimationFrame(step) : 0;
     };
