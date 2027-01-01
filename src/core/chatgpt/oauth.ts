@@ -174,9 +174,10 @@ export interface TokenSet {
 
 type Fetch = typeof fetch;
 
-async function postForm(f: Fetch, url: string, body: Record<string, string>): Promise<Response> {
+async function postForm(f: Fetch, url: string, body: Record<string, string>, init: RequestInit = {}): Promise<Response> {
   try {
     return await f(url, {
+      ...init,
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams(body),
@@ -247,7 +248,7 @@ export async function refreshTokens(f: Fetch, i: { clientId: string; refreshToke
 /** An empty 200 means revoked, including when the token was already dead. Returns whether OpenAI confirmed. */
 export async function revokeRefreshToken(f: Fetch, i: { clientId: string; refreshToken: string }): Promise<boolean> {
   try {
-    const res = await postForm(f, REVOKE_URL, { token: i.refreshToken, token_type_hint: 'refresh_token', client_id: i.clientId });
+    const res = await postForm(f, REVOKE_URL, { token: i.refreshToken, token_type_hint: 'refresh_token', client_id: i.clientId }, { redirect: 'error' });
     return res.ok;
   } catch {
     return false;

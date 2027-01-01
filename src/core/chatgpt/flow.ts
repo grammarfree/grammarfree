@@ -2,8 +2,8 @@ import {
   CALLBACK_PORTS, ChatGptError, buildAuthorizeUrl, exchangeCode, isCallback, jwksLoader, newAttempt, newHostId, parseCallback,
   redirectUriFor, verifyIdToken, type Jwks,
 } from './oauth';
-import type { SessionDeps } from './session';
-import { chromeKV, currentEpoch, ensureHostId, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptState, type ChatGptStatus } from './store';
+import { revoke, type SessionDeps } from './session';
+import { chromeKV, currentEpoch, ensureHostId, eraseWatch, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptState, type ChatGptStatus } from './store';
 
 /*
   The interactive half of sign-in, run in the background worker.
@@ -135,17 +135,20 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
   const tabs = deps.tabs ?? (chrome.tabs as unknown as TabsApi);
   const crypto = deps.crypto ?? globalThis.crypto;
 
+  // A sign-out or an erase from here on wins: storing anything then would sign the user back in. An erase is
+  // noticed in storage too, as the message that stops this sign-in may never arrive.
   const epoch = currentEpoch();
-  // An erase while this waited its turn has already told this sign-in to stop, so no new id is made for it.
-  const hostId = await ensureHostId(kv, () => {
-    if (currentEpoch() !== epoch) throw cancelled();
+  const erased = await eraseWatch(kv);
+  const stopIfEnded = async () => {
+    if (currentEpoch() !== epoch || (await erased())) throw cancelled();
+  };
+  const hostId = await ensureHostId(kv, async () => {
+    await stopIfEnded();
     return newHostId();
   });
-  // A sign-out or an erase meanwhile wins: storing then would sign the user back in. An erase takes the
-  // host id with it, so this holds even when the message that stops this sign-in never arrived.
   const store = (change: (s: ChatGptState) => ChatGptState) =>
-    withLock(() => writeState((s) => {
-      if (currentEpoch() !== epoch || s.hostId !== hostId) throw cancelled();
+    withLock(() => writeState(async (s) => {
+      await stopIfEnded();
       return change(s);
     }, kv));
   const before = await loadState(kv);
@@ -163,7 +166,7 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     loginHint: before.account?.email,
   });
   // Signed out or erased while the port was picked: open no tab.
-  if (currentEpoch() !== epoch) throw cancelled();
+  await stopIfEnded();
   const callbackUrl = await waitForCallback(
     tabs,
     async () => (await tabs.create({ url, active: true })).id,
@@ -171,7 +174,7 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     deps.timeoutMs ?? SIGN_IN_TIMEOUT_MS,
     deps.tick,
   );
-  if (currentEpoch() !== epoch) throw cancelled();
+  await stopIfEnded();
   const callback = parseCallback(callbackUrl, attempt, before.account?.clientId);
   const clientId = before.account?.clientId ?? callback.clientId!;
 
@@ -186,6 +189,11 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     throw new ChatGptError('account-mismatch', 'That ChatGPT account is not the one grammarfree was connected to. Sign out first to switch accounts.');
   }
   // The scope the token response actually granted decides whether the plan is usable (planEnabled).
-  const next = await store((s) => ({ ...s, account: { clientId, issuer: claims.iss, subject: claims.sub, email: claims.email }, tokens }));
-  return statusOf(next);
+  try {
+    return statusOf(await store((s) => ({ ...s, account: { clientId, issuer: claims.iss, subject: claims.sub, email: claims.email }, tokens })));
+  } catch (e) {
+    // Cancelled while the tokens were on their way: nobody else knows of them, so they are ended here.
+    void revoke({ account: { clientId }, tokens }, { fetch: f });
+    throw e;
+  }
 }

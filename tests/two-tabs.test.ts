@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let cells: unknown[] = [];
 let at = 0;
-/** What the component does as it mounts. Only Styles' own are run: Connection's need a page. */
+/** What a component does as it mounts. */
 let onMount: (() => void)[] = [];
 const cell = (init: () => unknown) => {
   const i = at++;
@@ -23,6 +23,7 @@ vi.mock('preact/hooks', () => ({
   useRef: (current: unknown) => cells[cell(() => ({ current }))],
   useEffect: (run: () => void, deps: unknown[]) => void (deps.length || onMount.push(run)),
   useId: () => 'id',
+  useCallback: (f: unknown) => f,
 }));
 let file = '';
 vi.mock('../src/pages/files', () => ({ pickFile: async () => ({ name: 'made-up.json', text: file }), download: () => {}, datedName: () => '' }));
@@ -33,7 +34,8 @@ import { ConnectionResult } from '../src/pages/ConnectionResult';
 import { changeSettings, eraseAll, loadSettings, SETTINGS_VERSION, updateSettings, type SettingsPatch } from '../src/core/storage';
 import { blankStyle, exportStyles, STYLE_LIMITS } from '../src/core/styles';
 import type { ProviderConfig, Request, Settings } from '../src/core/types';
-import { SETUP_CHANGED } from '../src/pages/connection';
+import { SETUP_CHANGED } from '../src/core/storage';
+import { useSettings } from '../src/pages/hooks';
 
 let stored: Record<string, any> = {};
 /** Chrome's question about access to a site, and the worker's answer to a connection test. */
@@ -65,7 +67,10 @@ vi.stubGlobal('chrome', {
   storage: {
     local: {
       get: async (keys: string | null) => structuredClone(keys === null ? stored : { [keys]: stored[keys] }),
-      set: async (items: object) => void Object.assign(stored, structuredClone(items)),
+      set: async (items: object) => {
+        Object.assign(stored, structuredClone(items));
+        onChanged.forEach((f) => f(Object.fromEntries(Object.entries(items).map(([k, newValue]) => [k, { newValue }])), 'local'));
+      },
       remove: async (keys: string | string[]) => [keys].flat().forEach((k) => delete stored[k]),
       clear: async () => {
         const gone = Object.fromEntries(Object.entries(stored).map(([k, oldValue]) => [k, { oldValue }]));
@@ -103,10 +108,6 @@ async function tab(component: typeof Connection | typeof Styles) {
     at = 0;
     return [...nodes(component({ settings: shown, update }))];
   };
-  if (component === Styles) {
-    render();
-    [...onMount].forEach((run) => run());
-  }
   const find = (match: (n: Node) => boolean) => {
     const found = render().find(match);
     if (!found) throw new Error('not on the page');
@@ -139,6 +140,9 @@ const removeButton = (index: number) => {
 const gemini: ProviderConfig = { kind: 'gemini', baseUrl: 'https://g.example', model: 'g', apiKey: 'made-up-g' };
 const other: ProviderConfig = { kind: 'openai-compatible', baseUrl: 'https://one.example', model: 'one', apiKey: 'made-up-one' };
 const newer = { ...other, baseUrl: 'https://two.example', model: 'two', apiKey: 'made-up-two' };
+
+/** All that is left after an erase: a mark that says it happened. */
+const ERASED = { settings: { version: SETTINGS_VERSION, erased: expect.any(String) } };
 
 const held = <T,>() => {
   let release!: (value: T) => void;
@@ -245,7 +249,7 @@ describe('testing the connection', () => {
     prompt.release(true);
     test.release({ ok: true, data: [] });
     await page.settle();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
     expect(results(page)).toEqual([]);
     expect(page.find(button('Test connection')).disabled).toBe(false);
   });
@@ -261,6 +265,33 @@ describe('a test that runs after another window chose a provider', () => {
     expect(sent).toContainEqual({ type: 'test', provider: gemini });
     expect(page.render().filter((n) => n.type === ConnectionResult).map((n) => n.props!.outcome)).toEqual([{ ok: false, message: SETUP_CHANGED }]);
     expect(stored.connection).toBeUndefined();
+  });
+});
+
+describe("typing OpenAI's retired default model on its own address", () => {
+  const openai = { ...other, baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.1' };
+  const typed = async () => {
+    await updateSettings({ provider: openai });
+    const page = await tab(Connection);
+    page.find((n) => n.props?.id === 'id-model').onInput({ currentTarget: { value: 'gpt-5-mini' } });
+    return page;
+  };
+  const moved = { ...openai, model: 'gpt-6-luna' };
+
+  it('tests the model it is saved as, and keeps the result', async () => {
+    const page = await typed();
+    await page.press(button('Test connection'));
+    await page.settle();
+    expect(sent).toContainEqual({ type: 'test', provider: moved });
+    expect(stored.connection).toMatchObject({ ok: true });
+    expect(page.find((n) => n.props?.id === 'id-model').value).toBe('gpt-6-luna');
+  });
+
+  it('refreshes the list with the model it is saved as', async () => {
+    const page = await typed();
+    await page.press(button('Refresh'));
+    await page.settle();
+    expect(sent).toContainEqual({ type: 'models', provider: moved });
   });
 });
 
@@ -293,7 +324,7 @@ describe('refreshing the model list', () => {
     prompt.release(true);
     await page.settle();
     expect(asked()).toEqual([]);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('asks with the setup shown here, a key just typed included', async () => {
@@ -462,32 +493,37 @@ describe('adding a style when another tab has taken the last place', () => {
   });
 });
 
-describe('undoing a deleted style after everything was erased in another tab', () => {
+describe('a page open while everything is erased in another tab', () => {
   const style = (name: string) => ({ ...blankStyle(), id: `style:${name}`, name, instructions: 'made-up secret' });
 
-  it('restores nothing, even once something else was saved, and takes the notice away', async () => {
+  it('cannot restore a deleted style with an Undo it still shows, even once something else was saved', async () => {
     await updateSettings({ styles: [style('s0')], siteStyles: { 'made-up.example': 'style:s0' } });
     const page = await tab(Styles);
     await page.press(labelled('Delete s0'));
-    // Pressed just before the notice goes.
     const { onClick: undo } = page.find(button('Undo'));
     await eraseAll();
-    expect(page.render().some(button('Undo'))).toBe(false);
     await undo();
-    expect(JSON.stringify(stored)).not.toContain('made-up');
+    expect(stored).toEqual(ERASED);
     await updateSettings({ dialect: 'british' });
     await undo();
-    await page.settle();
     expect(JSON.stringify(stored)).not.toContain('made-up');
   });
 
-  it('still undoes a delete made after the erase', async () => {
-    await updateSettings({ styles: [style('s0')] });
-    const page = await tab(Styles);
+  it('saves nothing from before the erase once it shows the emptied settings, and then saves as usual', async () => {
+    await updateSettings({ provider: gemini });
+    [cells, at, onMount, onChanged] = [[], 0, [], []];
+    const render = () => ((at = 0), useSettings());
+    render();
+    onMount.forEach((run) => run());
+    await vi.waitFor(() => expect(render().settings?.provider).toEqual(gemini));
+    // What a key field, its timer or an Undo on the page would save with.
+    const before = render().update;
     await eraseAll();
-    await updateSettings({ styles: [style('s0')] });
-    await page.press(labelled('Delete s0'));
-    await page.press(button('Undo'));
-    expect(stored.settings.styles).toHaveLength(1);
+    await vi.waitFor(() => expect(render().settings).toMatchObject({ erased: expect.any(String), provider: { kind: 'gemini' } }));
+    expect(render().settings!.provider.apiKey).toBeUndefined();
+    expect(await before({ provider: gemini })).toBe(false);
+    expect(stored).toEqual(ERASED);
+    await render().update({ dialect: 'british' });
+    expect(stored.settings.dialect).toBe('british');
   });
 });

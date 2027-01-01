@@ -1,4 +1,5 @@
 import { locked } from '../storage';
+import type { Settings } from '../types';
 import { DIRECT_SCOPE, isHostId, newHostId, type TokenSet } from './oauth';
 
 /*
@@ -70,17 +71,27 @@ export const withLock = <T>(work: () => Promise<T>, signal?: AbortSignal): Promi
  * Changes the stored state from what is stored at write time. Call inside withLock if you read first.
  * It also takes the settings lock, as erasing does, so an erase can't come between the read and the write.
  */
-export const writeState = (change: (s: ChatGptState) => ChatGptState, kv: KV = chromeKV()): Promise<ChatGptState> =>
+export const writeState = (change: (s: ChatGptState) => ChatGptState | Promise<ChatGptState>, kv: KV = chromeKV()): Promise<ChatGptState> =>
   locked(async () => {
     const cur = await loadState(kv);
-    const next = change(cur);
+    const next = await change(cur);
     if (next !== cur) await kv.set({ [STORAGE_KEY]: next });
     return next;
   });
 
+/**
+ * Notes which erase was the last one (Settings.erased). The function it gives says whether there has been
+ * another since; inside writeState's `change` that answer holds for the write.
+ */
+export async function eraseWatch(kv: KV = chromeKV()): Promise<() => Promise<boolean>> {
+  const last = async () => ((await kv.get('settings')).settings as Partial<Settings> | undefined)?.erased;
+  const before = await last();
+  return async () => (await last()) !== before;
+}
+
 /** The host id, made and saved before the first sign-in so every later one reuses it. */
-export const ensureHostId = (kv: KV = chromeKV(), make: () => string = newHostId): Promise<string> =>
-  withLock(async () => (await writeState((s) => (s.hostId ? s : { ...s, hostId: make() }), kv)).hostId!);
+export const ensureHostId = (kv: KV = chromeKV(), make: () => string | Promise<string> = newHostId): Promise<string> =>
+  withLock(async () => (await writeState(async (s) => (s.hostId ? s : { ...s, hostId: await make() }), kv)).hostId!);
 
 /** What a page may know: who is signed in and whether the plan is usable. Never a token. */
 export interface ChatGptStatus {

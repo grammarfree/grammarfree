@@ -106,7 +106,8 @@ export async function complete(
   model: string | undefined,
   system: string,
   user: string,
-  opts: { signal?: AbortSignal } = {},
+  /** `confirm` throws if the request may no longer go out. Renewing the sign-in first can take seconds. */
+  opts: { signal?: AbortSignal; confirm?: () => Promise<void> } = {},
   deps: SessionDeps = {},
 ): Promise<string> {
   const f = deps.fetch ?? fetch;
@@ -114,6 +115,7 @@ export async function complete(
   // Not cancelled with the request: the refresh token rotates, so a refresh cut short
   // could end the sign-in. It has its own time limit.
   const token = await getAccessToken(deps);
+  await opts.confirm?.();
   opts.signal?.throwIfAborted();
   let res: Response;
   try {

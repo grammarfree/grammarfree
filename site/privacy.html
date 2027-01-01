@@ -103,7 +103,7 @@
       <p>The provider you connect, and any backup that gets a request, receives the text described above and handles it under its own terms and privacy policy, not this one. Check them before sending anything sensitive.</p>
       <ul>
         <li><strong>Google Gemini, free tier.</strong> Google may use text sent on the free tier to improve its products, and people may review it. Read the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>. For private writing, use a paid key or an AI on your own computer.</li>
-        <li><strong>ChatGPT.</strong> With Continue with ChatGPT, the text goes to OpenAI under your ChatGPT account and plan, and OpenAI’s terms apply. grammarfree can’t see your chats. Signing out revokes the sign-in with OpenAI. So does erasing all grammarfree data, if OpenAI can be reached then; if not, disconnect grammarfree in your ChatGPT settings.</li>
+        <li><strong>ChatGPT.</strong> With Continue with ChatGPT, the text goes to OpenAI under your ChatGPT account and plan, and OpenAI’s terms apply. grammarfree can’t see your chats. When you sign out, or erase all grammarfree data, grammarfree deletes the sign-in here and asks OpenAI to end it there too. That request can fail, for example when you’re offline, and after an erase you aren’t told. To be sure, end it yourself: in ChatGPT, open Settings, Security and login, then Sign in with ChatGPT under Login connections, choose grammarfree and choose Disconnect.</li>
         <li><strong>OpenAI API keys, OpenRouter, Groq, Together, Anthropic and others.</strong> Their own terms apply to anything you send them.</li>
         <li><strong>Chrome built-in AI, Ollama and LM Studio</strong> on your computer don’t send your text to anyone.</li>
       </ul>
@@ -125,7 +125,7 @@
       <h2 id="delete">Deleting your data</h2>
       <ul>
         <li>To delete everything, remove grammarfree: open <code>chrome://extensions</code> and choose <strong>Remove</strong> on grammarfree. Chrome deletes everything it stored.</li>
-        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, ChatGPT sign-in, styles, dictionary, dismissals, reports and counts above in one go.</li>
+        <li>To keep the extension but erase its data, open Settings, go to <strong>Your data</strong> and choose <strong>Erase all grammarfree data</strong>. That clears the settings, keys, ChatGPT sign-in, styles, dictionary, dismissals, reports and counts above in one go. One random code stays, which says only that an erase happened and is new each time. It lets grammarfree drop anything a page opened before the erase still tries to save. If you were signed in with ChatGPT, see <a href="#third-parties">AI providers</a> for how that ends.</li>
         <li>To delete one kind, remove its words, styles or sites in Settings, or choose <strong>Clear reports</strong>. Files you exported are yours; they sit wherever your browser saved them, and deleting them is up to you.</li>
         <li>To stop a key from working anywhere, delete or revoke it on the provider’s website.</li>
       </ul>

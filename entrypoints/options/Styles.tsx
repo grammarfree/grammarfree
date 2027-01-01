@@ -31,18 +31,6 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
   const uid = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  /** How many times everything was erased while this page was open, here or in another tab. */
-  const erased = useRef(0);
-  useEffect(() => {
-    // Only an erase removes the settings. What a notice offers to undo went with them.
-    const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area !== 'local' || !changes.settings || changes.settings.newValue) return;
-      erased.current++;
-      setNote(null);
-    };
-    chrome.storage.onChanged.addListener(onChange);
-    return () => chrome.storage.onChanged.removeListener(onChange);
-  }, []);
   const own = settings.styles;
   const full = own.length >= STYLE_LIMITS.count;
   const noRoom: Note = { error: true, text: `You can keep up to ${STYLE_LIMITS.count} styles. Delete one to add another.` };
@@ -61,14 +49,12 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
 
   const remove = (style: WritingStyle) => {
     const index = own.findIndex((x) => x.id === style.id);
-    const erasedThen = erased.current;
     const before = { activeStyle: settings.activeStyle, siteStyles: settings.siteStyles };
     update((s) => ({ styles: s.styles.filter((x) => x.id !== style.id), ...forget(s, style.id) }));
     if (editing === style.id) setEditing(null);
     const undo = async () => {
       let room = true;
       await update((s) => {
-        if (erased.current !== erasedThen) return {};
         const there = s.styles.some((x) => x.id === style.id);
         room = there || s.styles.length < STYLE_LIMITS.count;
         if (there || !room) return {};

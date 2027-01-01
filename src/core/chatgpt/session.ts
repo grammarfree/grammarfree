@@ -107,14 +107,16 @@ export async function revoke({ account, tokens }: ChatGptState, deps: SessionDep
  * Drops every token here first, so sign-out never waits on the network, then
  * asks OpenAI to revoke the refresh token (twice at most, each bounded).
  * `revoked` says whether OpenAI confirmed, so the page can tell the user to
- * disconnect the app in ChatGPT settings when it is false.
+ * disconnect the app in ChatGPT settings when it is false. `local` is what else signing out
+ * changes here: it starts once the tokens are gone, without waiting for OpenAI.
  */
-export async function signOut(deps: SessionDeps = {}): Promise<{ revoked: boolean; status: ChatGptStatus }> {
+export async function signOut(deps: SessionDeps = {}, local: () => Promise<unknown> = async () => {}): Promise<{ revoked: boolean; status: ChatGptStatus }> {
   const kv = deps.kv ?? chromeKV();
   endSessions();
   const { before, status } = await withLock(async () => {
     const before = await loadState(kv);
     return { before, status: statusOf(await writeState(withoutTokens, kv)) };
   });
-  return { revoked: await revoke(before, deps), status };
+  const [revoked] = await Promise.all([revoke(before, deps), local()]);
+  return { revoked, status };
 }

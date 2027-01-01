@@ -79,6 +79,8 @@ describe('signOut', () => {
     const out = await signOut({ kv, fetch: f });
     expect(out).toEqual({ revoked: true, status: { signedIn: false, planEnabled: false } });
     expect(f).toHaveBeenCalledTimes(1);
+    // The token goes to OpenAI's address and nowhere it points to.
+    expect(f.mock.calls[0]![1]).toMatchObject({ redirect: 'error' });
     expect(JSON.stringify(kv.data)).not.toContain('refresh-1');
     expect(JSON.stringify(kv.data)).not.toContain('access-1');
     expect((await loadState(kv)).hostId).toBe(HOST);

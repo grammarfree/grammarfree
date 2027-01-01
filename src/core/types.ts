@@ -126,6 +126,11 @@ export interface WritingHelpers {
 export interface Settings {
   /** Schema version of the stored settings (SETTINGS_VERSION in storage.ts). */
   version: number;
+  /**
+   * Which erase was the last one, if there was any: a random value left by eraseAll that says nothing else.
+   * Whoever read the settings before an erase has another one than is stored, so what they still have to save is dropped.
+   */
+  erased?: string;
   provider: ProviderConfig;
   enabled: boolean;
   disabledSites: string[];

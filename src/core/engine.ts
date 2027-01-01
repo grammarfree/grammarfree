@@ -1,4 +1,4 @@
-import { isProviderConfigured, providerRevision } from './storage';
+import { isProviderConfigured, loadSettings, providerRevision, sameProvider, SETUP_CHANGED } from './storage';
 import { createProvider, mayContact, notAllowed, ProviderError, PROVIDERS } from './providers';
 import { abortable } from './providers/transport';
 import {
@@ -103,7 +103,7 @@ export class Engine {
   onCheckSent?: () => void;
 
   constructor(
-    private providerFor: (s: Settings) => Provider = (s) => createProvider(s.provider),
+    private providerFor: (s: Settings, confirm: () => Promise<void>) => Provider = (s, confirm) => createProvider(s.provider, confirm),
     /** Paragraph results kept, least recently used dropped first. */
     private cacheMax = 2000,
   ) {}
@@ -112,7 +112,13 @@ export class Engine {
     return JSON.stringify([await providerRevision(s.provider), s.dialect, goals, s.categories, s.strictness, s.writingHelpers]);
   }
 
-  private async callOne<T>(s: Settings, fn: (p: Provider) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  /** `exact`: only while this very setup is the stored one, as for a connection test. */
+  private async callOne<T>(s: Settings, fn: (p: Provider) => Promise<T>, signal?: AbortSignal, exact = false): Promise<T> {
+    // Asked right before each request goes out, as waiting for its turn or a refusal takes time.
+    const confirm = async () => {
+      const now = await loadSettings();
+      if (now.erased !== s.erased || (exact && !sameProvider(now.provider, s.provider))) throw new ProviderError(SETUP_CHANGED);
+    };
     const key = await providerRevision(s.provider, false);
     if (!(await mayContact(s.provider))) throw notAllowed(s.provider);
     for (const [id, entry] of this.limiters) {
@@ -124,7 +130,7 @@ export class Engine {
     try {
       await entry.budget.admit(signal);
       try {
-        return await fn(this.providerFor(s));
+        return await fn(this.providerFor(s, confirm));
       } catch (e) {
         if (e instanceof ProviderError && e.status === 429) entry.budget.pause(e.retryAfterSec ?? 30);
         throw e;
@@ -136,7 +142,7 @@ export class Engine {
 
   private async call<T>(s: Settings, fn: (p: Provider) => Promise<T>, { failover = true, signal }: { failover?: boolean; signal?: AbortSignal } = {}): Promise<T> {
     try {
-      return await this.callOne(s, fn, signal);
+      return await this.callOne(s, fn, signal, !failover);
     } catch (primaryErr) {
       if (!failover || signal?.aborted || (primaryErr instanceof DOMException && primaryErr.name === 'AbortError')) throw primaryErr;
       const backups = s.fallbackProviders ?? [];

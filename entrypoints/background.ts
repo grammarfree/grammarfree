@@ -8,12 +8,12 @@ import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, revoke, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
 import { endSessions, readState, STORAGE_KEY } from '../src/core/chatgpt/store';
-import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
+import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, locked, nextWake, recordStatsEvent, sameProvider, saveLeftChanges, SETUP_CHANGED, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
 import { BADGE_COLOR, BADGE_TEXT_COLOR, buttonState } from '../src/core/badge';
 import { checkForUpdate, dismissUpdate, getUpdateStatus, isStoreInstall, UPDATE_ALARM } from '../src/core/updates';
-import { sameProvider, SETUP_CHANGED } from '../src/pages/connection';
+import { isStored } from '../src/pages/connection';
 import { buddyShapes, drawIcon, type IconMood } from '../src/ui/buddy/icon';
 import { listenForDevReload } from '../src/dev/reload';
 
@@ -200,10 +200,12 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       return startChatGptSignIn();
     case 'chatgpt-sign-out': {
       modelListing?.abort();
-      const { revoked } = await chatGptSignOut();
-      // A sign-in that was open stops with the sign-out; let it finish before the settings are cleared.
-      await signingIn?.catch(() => {});
-      await updateSettings(signedOutPatch);
+      const open = signingIn;
+      const { revoked } = await chatGptSignOut({}, async () => {
+        // A sign-in that was open stops with the sign-out; let it finish before the settings are cleared.
+        await open?.catch(() => {});
+        await updateSettings(signedOutPatch);
+      });
       return { revoked };
     }
     // Sent by eraseAll before it clears storage: stops what signing out would, without writing anything. The
@@ -214,6 +216,8 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       return null;
     case 'models':
       if (!(await mayContact(req.provider))) throw notAllowed(req.provider);
+      // Erased or replaced since the page sent it: its key goes nowhere. The lock lets a save under way land first.
+      if (!(await locked(() => isStored(req.provider)))) throw new Error(SETUP_CHANGED);
       return listModels(req.provider);
     case 'accepted':
       if (counted(sender)) await recordStatsEvent({ kind: 'accepted', category: req.category });

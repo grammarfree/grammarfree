@@ -100,8 +100,14 @@ export async function testClosing({ context, worker, base, record, log }) {
   other.on('dialog', (d) => d.accept());
   await Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
   await other.waitForTimeout(1000);
-  const back = Object.keys(await everything()).filter((k) => k === 'settings' || k.startsWith('change:'));
-  if (back.length) throw new Error(`erasing during a save left ${back.join(', ')} behind`);
+  // What an erase leaves: the mark that it happened (Settings.erased), and nothing else.
+  const onlyMark = async (when) => {
+    const { settings, ...rest } = await everything();
+    const { version, erased, ...kept } = settings ?? {};
+    const back = [...Object.keys(rest), ...Object.keys(kept)];
+    if (back.length || typeof erased !== 'string') throw new Error(`${when} left ${back.join(', ') || 'no mark'} behind`);
+  };
+  await onlyMark('erasing during a save');
   log('erasing during a save leaves nothing behind');
   await stale.close();
 
@@ -124,18 +130,52 @@ export async function testClosing({ context, worker, base, record, log }) {
   const erase = () => Promise.all([other.waitForEvent('load'), other.getByRole('button', { name: 'Erase all grammarfree data' }).click()]);
   const { hostname } = new URL(base);
   await tabIs('a page that opened', { host: hostname, badge: '' });
+  // Keys typed in two more tabs: one saved and still in its field, one not saved yet.
+  const welcome = await open('welcome.html#ai');
+  await welcome.locator('summary').first().click();
+  await welcome.getByRole('button', { name: 'Create an OpenAI API key' }).click();
+  const typed = await context.newPage();
+  await typed.addInitScript(() => {
+    const later = window.setTimeout;
+    window.setTimeout = (f, ms, ...rest) => later(f, ms === 400 ? 4000 : ms, ...rest);
+  });
+  await typed.goto(url('options.html'));
+  await typed.locator('.provider-card', { hasText: 'Claude' }).click();
+  await typed.locator('.provider-setup').getByLabel('API key').fill('made-up-typed');
   const undoing = await open('options.html');
   await undoing.getByRole('button', { name: 'New style', exact: true }).click();
   await undoing.getByRole('button', { name: 'Delete New style' }).click();
   await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+  const key = welcome.getByLabel('API key').first();
+  await key.evaluate((el) => {
+    // Typed, and the page's own timer has not run yet.
+    const later = window.setTimeout;
+    window.setTimeout = (f, ms, ...rest) => later(f, ms === 600 ? 4000 : ms, ...rest);
+    el.value = 'made-up-welcome';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  });
   await erase();
   await undoing.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'detached', timeout: 5000 });
   await tabIs('after an erase', { host: '', badge: '' });
+  await typed.waitForFunction(() => !document.querySelector('.provider-setup input')?.value, null, { timeout: 5000 });
+  // Erased with the key still in the field: leaving the field must not save it.
+  if (await key.count()) {
+    await key.focus();
+    await key.blur();
+  }
+  await typed.waitForTimeout(4200);
+  await onlyMark('an erase with a typed key still to save');
+  await typed.close();
+  await welcome.close();
   await other.evaluate((host) => chrome.storage.local.set({ settings: { disabledSites: [host] } }), hostname);
   await tabIs('a site switched off after an erase', { badge: 'off' });
+  // The page that was off is busy, so it hears of the erase only after it. Its site stays forgotten.
+  const busy = site.evaluate(() => { for (const end = Date.now() + 1500; Date.now() < end;); });
   await erase();
-  await tabIs('erasing while the site is off', { badge: '' });
-  log('an erase takes away Undo in another tab and the sites of open tabs, whose buttons still follow the settings');
+  await busy;
+  await other.waitForTimeout(1000);
+  await tabIs('erasing while the site is off', { host: '', badge: '' });
+  log('an erase takes away Undo and typed keys in other tabs, and the sites of open tabs, whose buttons still follow the settings');
   await undoing.close();
   await site.close();
   await other.close();

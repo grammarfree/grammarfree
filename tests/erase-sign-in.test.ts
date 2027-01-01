@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JWKS_URL, REVOKE_URL, TOKEN_URL, type Jwks } from '../src/core/chatgpt/oauth';
-import { eraseAll, updateSettings } from '../src/core/storage';
+import { eraseAll, SETTINGS_VERSION, updateSettings } from '../src/core/storage';
 import type { Request, Response } from '../src/core/types';
 import { json, signer } from './helpers/chatgpt';
 
@@ -31,6 +31,8 @@ let sign: Awaited<ReturnType<typeof signer>>['sign'];
 let jwks: Jwks;
 let authorize: URL | undefined;
 const ID = 'gf';
+/** All that is left after an erase: a mark that says it happened. */
+const ERASED = { settings: { version: SETTINGS_VERSION, erased: expect.any(String) } };
 const page = { id: ID, url: `chrome-extension://${ID}/options.html` };
 
 const event = () => ({ addListener: () => {} });
@@ -150,7 +152,7 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     finishSigningIn();
     expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
     expect(log).toEqual(['tab closed', 'cleared']);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('stops the model lookup before clearing storage, and writes no settings', async () => {
@@ -164,7 +166,37 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     expect(await answer).toMatchObject({ ok: false });
     expect(log.indexOf('models aborted')).toBeGreaterThan(-1);
     expect(log.indexOf('models aborted')).toBeLessThan(log.indexOf('cleared'));
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
+  });
+
+  it('stores nothing when the worker never hears of an erase made while the sign-in waits its turn', async () => {
+    heard = false;
+    let free!: () => void;
+    void locks.request('grammarfree:chatgpt', () => new Promise<void>((ok) => (free = ok)));
+    const answer = post({ type: 'chatgpt-sign-in' });
+    await new Promise((ok) => setTimeout(ok, 5));
+    await eraseAll();
+    free();
+    // The sign-in would go on from here.
+    await Promise.race([answer, vi.waitFor(() => expect(authorize).toBeDefined())]);
+    if (authorize) finishSigningIn();
+    expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
+    expect(stored).toEqual(ERASED);
+    expect(authorize).toBeUndefined();
+  });
+
+  it.each([true, false])('revokes tokens that arrive for a sign-in already cancelled, worker told: %s', async (told) => {
+    heard = told;
+    const release = holding('token');
+    const answer = post({ type: 'chatgpt-sign-in' });
+    await vi.waitFor(() => expect(authorize).toBeDefined());
+    finishSigningIn();
+    await vi.waitFor(() => expect(log).toContain('token'));
+    await eraseAll();
+    release();
+    expect(await answer).toMatchObject({ ok: false });
+    await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh']));
+    expect(stored).toEqual(ERASED);
   });
 
   it.each(['the tab is open', 'the code is exchanged'])('stores nothing when the worker never hears of an erase made while %s', async (when) => {
@@ -182,7 +214,7 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     }
     release();
     expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('writes no settings when the worker never hears, and its save is queued behind the erase', async () => {
@@ -204,7 +236,7 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     free();
     await erased;
     const answered = await answer;
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
     expect(answered).toMatchObject({ ok: true, data: { signedIn: false, planEnabled: false } });
   });
 
@@ -225,7 +257,7 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     stored = { settings: { dialect: 'british' }, chatgpt: { hostId: 'made-up' } };
     const late = new Promise((ok) => setTimeout(ok, 200, 'still waiting'));
     expect(await Promise.race([eraseAll(), late])).toBeUndefined();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 });
 
@@ -239,7 +271,7 @@ describe('erasing while signed in with ChatGPT', () => {
     },
   });
   /** Makes the worker renew an expired sign-in. */
-  const renew = () => post({ type: 'models', provider: { kind: 'chatgpt' } });
+  const renew = () => post({ type: 'models', provider: { kind: 'chatgpt', account: 'made-up@example.com' } });
   const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms, 'still waiting'));
 
   it('revokes the sign-in at OpenAI, without storing it again', async () => {
@@ -247,7 +279,7 @@ describe('erasing while signed in with ChatGPT', () => {
     await eraseAll();
     await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh']));
     await pause(5);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it.each([
@@ -258,10 +290,24 @@ describe('erasing while signed in with ChatGPT', () => {
     revoking = answer;
     stored = signedIn();
     expect(await Promise.race([eraseAll(), pause(200)])).toBeUndefined();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
     await vi.waitFor(() => expect(revoked.length).toBeGreaterThan(0));
     await pause(5);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
+  });
+
+  it('signs out of Settings without waiting for OpenAI, whose late answer then changes nothing', async () => {
+    stored = signedIn();
+    let reply!: (r: globalThis.Response) => void;
+    revoking = () => new Promise((ok) => (reply = ok));
+    const out = post({ type: 'chatgpt-sign-out' });
+    await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh']));
+    await vi.waitFor(() => expect(stored.settings.provider.account).toBeUndefined());
+    // Signed in again before OpenAI answers.
+    await updateSettings({ provider: { kind: 'chatgpt', account: 'made-up-2@example.com' } });
+    reply(new Response(''));
+    expect(await out).toMatchObject({ ok: true, data: { revoked: true } });
+    expect(stored.settings.provider.account).toBe('made-up-2@example.com');
   });
 
   it('asks OpenAI nothing when there was no sign-in, or it was signed out', async () => {
@@ -280,11 +326,11 @@ describe('erasing while signed in with ChatGPT', () => {
     const answer = renew();
     await vi.waitFor(() => expect(log).toContain('token'));
     expect(await Promise.race([eraseAll(), pause(200)])).toBeUndefined();
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
     release();
     expect(await answer).toMatchObject({ ok: false });
     await vi.waitFor(() => expect(revoked).toEqual(['made-up-refresh', 'made-up-refresh-2']));
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('leaves no token and no email when a renewal and a settings save land inside the erase', async () => {
@@ -302,7 +348,7 @@ describe('erasing while signed in with ChatGPT', () => {
     await Promise.all([erased, saved]);
     await pause(5);
     expect(log).toContain('cleared');
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 
   it('stores nothing when a sign-in makes its host id after the clearing', async () => {
@@ -315,6 +361,6 @@ describe('erasing while signed in with ChatGPT', () => {
     free();
     await erased;
     expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
-    expect(stored).toEqual({});
+    expect(stored).toEqual(ERASED);
   });
 });

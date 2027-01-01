@@ -1,5 +1,5 @@
 import { PROVIDERS } from '../core/providers';
-import { locked, migrateSettings } from '../core/storage';
+import { locked, migrateSettings, sameProvider } from '../core/storage';
 import type { ProviderConfig } from '../core/types';
 
 /*
@@ -51,17 +51,11 @@ export async function loadLastTest(): Promise<LastTest | null> {
   return t && typeof t.sig === 'string' && typeof t.ok === 'boolean' && typeof t.at === 'number' ? (t as LastTest) : null;
 }
 
-export const sameProvider = (a: ProviderConfig, b: ProviderConfig) =>
-  a.kind === b.kind && (a.baseUrl ?? '') === (b.baseUrl ?? '') && (a.apiKey ?? '') === (b.apiKey ?? '') && (a.model ?? '') === (b.model ?? '') && (a.account ?? '') === (b.account ?? '');
-
 /** Whether `p` is the stored setup: not once everything was erased or another one was saved. */
 export async function isStored(p: ProviderConfig): Promise<boolean> {
   const { settings } = await chrome.storage.local.get('settings');
   return !!settings && sameProvider(migrateSettings(settings).provider, p);
 }
-
-/** What a page says when its setup is no longer the stored one, so a request with it was refused. */
-export const SETUP_CHANGED = "Your AI setup was changed in another window. Check what's shown here, then try again.";
 
 /**
  * Saves the result of testing `tested`, unless everything was erased or another provider saved meanwhile.
