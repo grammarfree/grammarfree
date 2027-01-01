@@ -13,8 +13,8 @@ export type Tab = 'review' | 'rewrite' | 'goals' | 'insights' | 'history';
  * action failed, for a few seconds or until the next interaction. Accepting leaves none.
  */
 export type Pill = {
-  /** The word's rect when the pill was made; the pill stays there. */
-  anchor: Box;
+  /** The word's rect when the pill was made; the pill stays there. Null for one about the assistant, which sits at its foot. */
+  anchor: Box | null;
   tone: 'dismissed' | 'info';
   /** Text before the bold word, the bold word, and any text after it. */
   lead: string;

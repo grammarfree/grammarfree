@@ -18,6 +18,7 @@ import { chromium } from 'playwright-core';
 import { testEditors } from './test-ext-editors.mjs';
 import { testAi } from './test-ext-ai.mjs';
 import { testFields, testRemembered } from './test-ext-fields.mjs';
+import { testUpdated } from './test-ext-updated.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const extDir = resolve(process.env.GF_EXT_DIR ?? join(root, '.output/chrome-mv3-test'));
@@ -204,6 +205,7 @@ try {
   await testEditors({ context, base, record, log });
 
   await testClosing({ context, worker, record, log });
+  await testUpdated({ context, worker, base, record, log });
   if (errors.length) fail(`${errors.length} runtime error(s) from the extension`);
   else log('OK: extension loaded, underlines drawn, a suggestion applied quietly and undone with the keyboard, harder fields and AI checks covered, no runtime errors');
 } catch (e) {

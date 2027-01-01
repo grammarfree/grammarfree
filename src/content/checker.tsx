@@ -1,6 +1,6 @@
 import { observeField, holds } from './observer';
 import { render } from 'preact';
-import { activeOn, isConfigured, DEFAULT_SETTINGS, nextWake, send } from '../core/storage';
+import { activeOn, cutOff, isConfigured, DEFAULT_SETTINGS, nextWake, send } from '../core/storage';
 import type { Settings } from '../core/types';
 import { applyBuddyPrefs } from '../ui/buddy/runner';
 import componentsCss from '../ui/components.css?inline';
@@ -253,6 +253,8 @@ const inOwnUi = (target: EventTarget | null) => host !== null && target === host
 // ---- Sessions ------------------------------------------------------------------------
 
 function activate(el: Field) {
+  // Updated before anything was drawn here: our fonts are out of reach and nothing can be checked, so leave the page be.
+  if (!host && cutOff()) return stop();
   ensureUi();
   store.focused = true;
   if (store.session?.el === el) return store.invalidateGeometry();

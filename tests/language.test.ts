@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { foreignParagraphs } from '../src/content/language';
 import { __setWasmUrl, lintLocal } from '../src/core/local';
 
@@ -52,4 +52,8 @@ it('judges each paragraph, and lets short ones follow the rest of the field', as
 it('checks as usual when the detector fails', async () => {
   const flags = await lintLocal(ES, { dialect: 'american', dictionary: [] });
   expect(await foreignParagraphs(ES, flags, [], () => Promise.reject(new Error('gone')))).toEqual({ spans: [], most: false });
+  // Chrome's own throws at once after an update.
+  vi.stubGlobal('chrome', { i18n: { detectLanguage: () => { throw new Error('Extension context invalidated.'); } } });
+  expect(await foreignParagraphs(ES, flags, [])).toEqual({ spans: [], most: false });
+  vi.unstubAllGlobals();
 });
