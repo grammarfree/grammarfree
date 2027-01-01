@@ -306,6 +306,34 @@ describe('sign-in flow', () => {
     expect(tabs.listeners()).toBe(0);
   });
 
+  it('opens no tab when the user signed out while a port was being chosen', async () => {
+    const h = await harness();
+    const tabs = fakeTabs(() => {});
+    let free!: (busy: boolean) => void;
+    const inUse = vi.fn(() => new Promise<boolean>((ok) => (free = ok)));
+    const settled = expect(signIn(h.deps(tabs, { inUse, timeoutMs: 20 }))).rejects.toMatchObject({ code: 'cancelled' });
+    await vi.waitFor(() => expect(inUse).toHaveBeenCalled());
+    await signOut({ kv: h.kv, fetch: vi.fn() });
+    free(false);
+    await settled;
+    expect(tabs.opened).toEqual([]);
+    expect(tabs.listeners()).toBe(0);
+  });
+
+  it('closes a tab that opens only after the user signed out', async () => {
+    const h = await harness();
+    const tabs = fakeTabs(() => {});
+    let opened!: (tab: { id: number }) => void;
+    tabs.create.mockImplementation(() => new Promise((ok) => (opened = ok)));
+    const settled = expect(signIn(h.deps(tabs))).rejects.toMatchObject({ code: 'cancelled' });
+    await vi.waitFor(() => expect(tabs.create).toHaveBeenCalled());
+    await signOut({ kv: h.kv, fetch: vi.fn() });
+    await settled;
+    expect(tabs.closed).toEqual([]);
+    opened({ id: 7 });
+    await vi.waitFor(() => expect(tabs.closed).toEqual([7]));
+  });
+
   it('does not report the plan as usable when the scope was not granted', async () => {
     const { jwks, sign } = await signer();
     const kv = memoryKV();

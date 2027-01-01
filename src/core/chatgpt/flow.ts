@@ -116,6 +116,8 @@ function waitForCallback(tabs: TabsApi, open: () => Promise<number | undefined>,
     open().then(
       (id) => {
         tabId = id;
+        // Stopped while the tab was opening: nobody is waiting for it any more.
+        if (done) return close();
         if (id === undefined) finish(() => reject(new ChatGptError('failed', "Chrome didn't open the ChatGPT sign-in tab.")));
       },
       (e) => finish(() => reject(e)),
@@ -156,6 +158,8 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     idTokenHint: before.tokens?.idToken,
     loginHint: before.account?.email,
   });
+  // Signed out or erased while the port was picked: open no tab.
+  if (currentEpoch() !== epoch) throw cancelled();
   const callbackUrl = await waitForCallback(
     tabs,
     async () => (await tabs.create({ url, active: true })).id,

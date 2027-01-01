@@ -14,6 +14,8 @@ let onMessage: Listener;
 let stored: Record<string, any> = {};
 /** False when the worker gets no message from the page that erases. */
 let heard = true;
+/** False when the worker gets it and never answers. */
+let answers = true;
 /** What happened, in order. */
 let log: string[] = [];
 /** Requests to OpenAI held here until released, by address. */
@@ -81,7 +83,8 @@ beforeAll(async () => {
       onMessage: { addListener: (f: Listener) => { onMessage = f; } },
       sendMessage: async (req: Request) => {
         if (!heard) throw new Error('Could not establish connection. Receiving end does not exist.');
-        return post(req);
+        const answer = post(req);
+        return answers ? answer : new Promise(() => {});
       },
     },
     storage: {
@@ -115,7 +118,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  [stored, heard, log, hold, authorize] = [{}, true, [], {}, undefined];
+  [stored, heard, answers, log, hold, authorize] = [{}, true, true, [], {}, undefined];
 });
 
 describe('erasing while a ChatGPT sign-in is open', () => {
@@ -158,6 +161,49 @@ describe('erasing while a ChatGPT sign-in is open', () => {
     }
     release();
     expect(await answer).toMatchObject({ ok: false, error: expect.stringContaining('cancelled') });
+    expect(stored).toEqual({});
+  });
+
+  it('writes no settings when the worker never hears, and its save is queued behind the erase', async () => {
+    heard = false;
+    const release = holding('models');
+    const answer = post({ type: 'chatgpt-sign-in' });
+    await vi.waitFor(() => expect(authorize).toBeDefined());
+    finishSigningIn();
+    await vi.waitFor(() => expect(log).toContain('models'));
+    const asked = vi.spyOn(locks, 'request');
+    const waiting = (n: number) => vi.waitFor(() => expect(asked.mock.calls.filter(([name]) => name === 'grammarfree:settings')).toHaveLength(n));
+    let free!: () => void;
+    void locks.request('grammarfree:settings', () => new Promise<void>((ok) => (free = ok)));
+    const erased = eraseAll();
+    await waiting(2);
+    release();
+    await waiting(3);
+    asked.mockRestore();
+    free();
+    await erased;
+    const answered = await answer;
+    expect(stored).toEqual({});
+    expect(answered).toMatchObject({ ok: true, data: { signedIn: false, planEnabled: false } });
+  });
+
+  it('still saves the account when the sign-in finishes, and clears it on signing out', async () => {
+    const answer = post({ type: 'chatgpt-sign-in' });
+    await vi.waitFor(() => expect(authorize).toBeDefined());
+    finishSigningIn();
+    expect(await answer).toMatchObject({ ok: true, data: { signedIn: true, email: 'made-up@example.com', planEnabled: true } });
+    expect(stored.settings.provider).toMatchObject({ kind: 'chatgpt', account: 'made-up@example.com' });
+    await post({ type: 'chatgpt-sign-out' });
+    expect(stored.settings.provider.kind).toBe('chatgpt');
+    expect(JSON.stringify(stored)).not.toContain('made-up@');
+    expect(stored.chatgpt.tokens).toBeUndefined();
+  });
+
+  it('erases everything even when the worker never answers', async () => {
+    answers = false;
+    stored = { settings: { dialect: 'british' }, chatgpt: { hostId: 'made-up' } };
+    const late = new Promise((ok) => setTimeout(ok, 200, 'still waiting'));
+    expect(await Promise.race([eraseAll(), late])).toBeUndefined();
     expect(stored).toEqual({});
   });
 });

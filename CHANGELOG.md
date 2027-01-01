@@ -49,8 +49,9 @@ Nothing is released yet. Betas are numbered `X.Y.Z-beta.N` and each one is a [Gi
 - **Editors in frames that load small**: grammarfree now starts once the frame has grown, instead of never.
 - **Half-finished Gemini and Ollama replies are refused**: a reply that was cut off or blocked now shows an error, instead of a rewrite with its end missing.
 - **Changes made from a card stick**: a word added to your dictionary, a dismissal or a setting changed on a web page is no longer lost if you close the page straight away.
-- **Erasing all data ends an open ChatGPT sign-in**: finishing one after erasing used to store the account again. The confirmation now names your ChatGPT sign-in, stats and dismissed words too.
+- **Erasing all data ends an open ChatGPT sign-in**: finishing one after erasing used to store the account again. An API key you were testing no longer comes back either. The confirmation now names your ChatGPT sign-in, stats and dismissed words too.
 - **Two Settings tabs no longer undo each other**: switching provider or editing backups keeps what was saved in another tab, and a style past the limit is refused with a message instead of vanishing.
+- **Copies of styles with long names stay**: duplicating one used to make a name over the limit, and the copy was gone the next time you opened Settings.
 - **Going back to an older version keeps your backups**: a backup provider the older build doesn't know is no longer dropped.
 
 [Unreleased]: https://github.com/grammarfree/grammarfree/commits/main

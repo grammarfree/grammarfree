@@ -62,7 +62,12 @@ export function Styles({ settings, update }: { settings: Settings; update: (p: S
         styles.splice(Math.min(index, styles.length), 0, style);
         return { styles, activeStyle: s.activeStyle ?? before.activeStyle, siteStyles: { ...before.siteStyles, ...s.siteStyles } };
       });
-      setNote(room ? null : { ...noRoom, undo });
+      // A newer notice stays, as it may hold the only Undo of another delete.
+      setNote((now) => {
+        const newer = now && now.undo !== undo;
+        if (room) return newer ? now : null;
+        return newer ? { ...now, error: true, text: `“${style.name}” couldn't be restored. ${noRoom.text} ${now.text}` } : { ...noRoom, undo };
+      });
     };
     setNote({ error: false, text: `Deleted “${style.name}”.`, undo });
   };

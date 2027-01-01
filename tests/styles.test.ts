@@ -100,6 +100,14 @@ describe('picking a style', () => {
     expect(freeName('New style', ['new style', 'New style 2'])).toBe('New style 3');
   });
 
+  it.each([50, 53, 56, STYLE_LIMITS.name])('duplicates a style with a name of %i characters so that every copy stays', (length) => {
+    const styles = [mine({ name: 'x'.repeat(length) })];
+    for (let i = 0; i < 12; i++) styles.push(duplicateStyle(styles[0]!, styles));
+    expect(styles[1]!.name).toMatch(/^x+ copy$/);
+    expect(styles[12]!.name).toMatch(/^x+ copy 12$/);
+    expect(cleanStoredStyles(styles)).toEqual(styles);
+  });
+
   it('finds a free name for a name at the length limit', () => {
     const long = 'x'.repeat(STYLE_LIMITS.name);
     const free = freeName(long, [long]);

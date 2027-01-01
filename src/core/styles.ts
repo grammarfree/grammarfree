@@ -136,7 +136,9 @@ export function freeName(name: string, taken: Iterable<string>): string {
 
 /** An editable copy with a new id and a free name. */
 export function duplicateStyle(style: WritingStyle, existing: WritingStyle[]): WritingStyle {
-  return { ...style, id: newStyleId(), name: freeName(`${style.name} copy`, existing.map((s) => s.name)) };
+  // " copy" and a number fit in the limit too: a style with a longer name is dropped on the next load.
+  const stem = style.name.slice(0, STYLE_LIMITS.name - ' copy 99'.length).trimEnd();
+  return { ...style, id: newStyleId(), name: freeName(`${stem} copy`, existing.map((s) => s.name)) };
 }
 
 // ---- Validation ----------------------------------------------------------------------

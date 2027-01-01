@@ -3,7 +3,7 @@ import { OTHER_WAYS } from '../../src/core/chatgpt/copy';
 import { mayContact, PROVIDERS } from '../../src/core/providers';
 import { isProviderConfigured, send, type SettingsPatch } from '../../src/core/storage';
 import type { ProviderConfig, ProviderKind, Settings, Suggestion } from '../../src/core/types';
-import { clearLastTest, CONN_LABEL, connState, loadLastTest, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
+import { clearLastTest, CONN_LABEL, connState, loadLastTest, sameProvider, saveLastTest, signature, type LastTest } from '../../src/pages/connection';
 import { ChatGptSignIn } from '../../src/pages/ChatGptSignIn';
 import { ensureOrigin } from '../../src/pages/permissions';
 import { ConnectionResult } from '../../src/pages/ConnectionResult';
@@ -78,9 +78,6 @@ export function KeyField(props: { id: string; value: string; onChange: (v: strin
     </div>
   );
 }
-
-const sameProvider = (a: ProviderConfig, b: ProviderConfig) =>
-  a.kind === b.kind && (a.baseUrl ?? '') === (b.baseUrl ?? '') && (a.apiKey ?? '') === (b.apiKey ?? '') && (a.model ?? '') === (b.model ?? '') && (a.account ?? '') === (b.account ?? '');
 
 export function Connection({ settings, update }: { settings: Settings; update: (p: SettingsPatch) => Promise<unknown> | void }) {
   const uid = useId();
@@ -227,6 +224,10 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     const mine = gen.current;
     const show = (t: TestState) => mine === gen.current && setTest(t);
     setTest({ status: 'pending' });
+    // Saved before Chrome asks for access, and never after: everything may be erased while it asks. Not awaited
+    // here, as asking needs the click.
+    const saved = Promise.resolve(persist(draft));
+    saved.catch(() => {});
     try {
       const access = await ensureOrigin(draft.baseUrl);
       if (!access.ok) {
@@ -237,14 +238,15 @@ export function Connection({ settings, update }: { settings: Settings; update: (
       return show({ status: 'error', message: "That server address doesn't look right.", hint: 'Include https:// or http://, e.g. https://api.openai.com/v1.' });
     }
     try {
-      await persist(draft);
+      await saved;
       const res = await send({ type: 'test' });
       // A test the worker never answered says nothing about the connection.
       const answered = res.ok || res.code !== 'no-answer';
       if (mine === gen.current && answered) {
         const t: LastTest = { sig: signature(draft), ok: res.ok, message: res.ok ? undefined : res.error, at: Date.now() };
-        setLast(t);
-        void saveLastTest(t);
+        // Erased or changed elsewhere meanwhile: the result says nothing about what is set up now.
+        if (!(await saveLastTest(t, draft))) return show({ status: 'idle' });
+        if (mine === gen.current) setLast(t);
       }
       if (res.ok) show({ status: 'ok', suggestions: res.data });
       else show({ status: 'error', message: res.error, hint: answered ? hintFor(kind, res.error) : undefined });

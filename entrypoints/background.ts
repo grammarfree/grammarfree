@@ -7,7 +7,7 @@ import { signIn as chatGptSignIn } from '../src/core/chatgpt/flow';
 import { listChatGptModels, pickModel } from '../src/core/chatgpt/inference';
 import { currentStatus, signOut as chatGptSignOut } from '../src/core/chatgpt/session';
 import { signedOutPatch, useChatGpt } from '../src/core/chatgpt/settings';
-import { endSessions } from '../src/core/chatgpt/store';
+import { endSessions, STORAGE_KEY } from '../src/core/chatgpt/store';
 import { activeOn, addReport, bumpStats, contentSettings, leftChange, loadSettings, nextWake, recordStatsEvent, saveLeftChanges, updateSettings, withWord } from '../src/core/storage';
 import { findStyle, styleForHost } from '../src/core/styles';
 import type { BuddyColor, Request, Response, ResponseMap, Settings } from '../src/core/types';
@@ -161,12 +161,13 @@ function startChatGptSignIn() {
     controller.signal.throwIfAborted();
     const current = await currentStatus();
     if (!current.planEnabled) return current;
+    // Only while the sign-in is still stored: an erase this worker never heard of may be ahead in the queue.
     await updateSettings(cur => {
       controller.signal.throwIfAborted();
       const previous = cur.provider.kind === 'chatgpt' ? cur.provider : cur.savedProviders.chatgpt;
       return useChatGpt(cur, status.email, pickModel(models, previous?.model));
-    });
-    return status;
+    }, STORAGE_KEY);
+    return currentStatus();
   })().finally(() => { signingIn = undefined; modelListing = undefined; });
   return signingIn;
 }

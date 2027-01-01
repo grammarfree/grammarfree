@@ -27,11 +27,15 @@ vi.mock('../src/pages/files', () => ({ pickFile: async () => ({ name: 'made-up.j
 
 import { Connection, KeyField } from '../entrypoints/options/Connection';
 import { Styles } from '../entrypoints/options/Styles';
-import { changeSettings, loadSettings, SETTINGS_VERSION, updateSettings, type SettingsPatch } from '../src/core/storage';
+import { ConnectionResult } from '../src/pages/ConnectionResult';
+import { changeSettings, eraseAll, loadSettings, SETTINGS_VERSION, updateSettings, type SettingsPatch } from '../src/core/storage';
 import { blankStyle, exportStyles, STYLE_LIMITS } from '../src/core/styles';
 import type { ProviderConfig, Settings } from '../src/core/types';
 
 let stored: Record<string, any> = {};
+/** Chrome's question about access to a site, and the worker's answer to a connection test. */
+let access: () => Promise<boolean>;
+let tested: () => Promise<unknown>;
 const queues = new Map<string, Promise<unknown>>();
 vi.stubGlobal('navigator', {
   locks: {
@@ -45,11 +49,14 @@ vi.stubGlobal('navigator', {
 });
 vi.stubGlobal('window', globalThis);
 vi.stubGlobal('chrome', {
+  permissions: { request: () => access() },
+  runtime: { sendMessage: async ({ type }: { type: string }) => (type === 'test' ? tested() : { ok: true, data: null }) },
   storage: {
     local: {
       get: async (keys: string | null) => structuredClone(keys === null ? stored : { [keys]: stored[keys] }),
       set: async (items: object) => void Object.assign(stored, structuredClone(items)),
       remove: async (keys: string | string[]) => [keys].flat().forEach((k) => delete stored[k]),
+      clear: async () => void (stored = {}),
     },
   },
 });
@@ -90,7 +97,12 @@ async function tab(component: typeof Connection | typeof Styles) {
     await Promise.all(saves);
     await new Promise((done) => setTimeout(done));
   };
-  return { find, press, alerts: () => render().filter((n) => n.props?.role === 'alert').map((n) => text(n)) };
+  const settle = async () => {
+    await new Promise((done) => setTimeout(done, 5));
+    await Promise.all(saves);
+    await new Promise((done) => setTimeout(done, 5));
+  };
+  return { find, press, render, settle, alerts: () => render().filter((n) => n.props?.role === 'alert').map((n) => text(n)) };
 }
 
 const labelled = (label: string) => (n: Node) => n.props?.['aria-label'] === label;
@@ -107,8 +119,59 @@ const gemini: ProviderConfig = { kind: 'gemini', baseUrl: 'https://g.example', m
 const other: ProviderConfig = { kind: 'openai-compatible', baseUrl: 'https://one.example', model: 'one', apiKey: 'made-up-one' };
 const newer = { ...other, baseUrl: 'https://two.example', model: 'two', apiKey: 'made-up-two' };
 
+const held = <T,>() => {
+  let release!: (value: T) => void;
+  const answer = new Promise<T>((ok) => (release = ok));
+  return { ask: vi.fn(() => answer), release };
+};
+
 beforeEach(() => {
   stored = {};
+  access = async () => true;
+  tested = async () => ({ ok: true, data: [] });
+});
+
+describe('testing the connection', () => {
+  const results = (page: Awaited<ReturnType<typeof tab>>) => page.render().filter((n) => n.type === ConnectionResult).map((n) => n.props!.outcome.ok);
+
+  it('saves what was typed, tests it and keeps the result', async () => {
+    await updateSettings({ provider: gemini });
+    const page = await tab(Connection);
+    page.find((n) => n.type === KeyField).onChange('made-up-typed');
+    await page.press(button('Test connection'));
+    await page.settle();
+    expect(stored.settings.provider.apiKey).toBe('made-up-typed');
+    expect(stored.connection).toMatchObject({ ok: true });
+    expect(results(page)).toEqual([true]);
+  });
+
+  it('asks for access within the click', async () => {
+    await updateSettings({ provider: gemini });
+    const page = await tab(Connection);
+    const prompt = held<boolean>();
+    access = prompt.ask;
+    page.find(button('Test connection')).onClick();
+    expect(prompt.ask).toHaveBeenCalledOnce();
+  });
+
+  it.each(['Chrome asks for access', 'the test runs'])('restores nothing and claims no success when everything is erased while %s', async (when) => {
+    await updateSettings({ provider: gemini });
+    const page = await tab(Connection);
+    const prompt = held<boolean>();
+    const test = held<unknown>();
+    if (when === 'the test runs') tested = test.ask;
+    else access = prompt.ask;
+    page.find(button('Test connection')).onClick();
+    await vi.waitFor(() => expect(when === 'the test runs' ? test.ask : prompt.ask).toHaveBeenCalled());
+    await page.settle();
+    await eraseAll();
+    prompt.release(true);
+    test.release({ ok: true, data: [] });
+    await page.settle();
+    expect(stored).toEqual({});
+    expect(results(page)).toEqual([]);
+    expect(page.find(button('Test connection')).disabled).toBe(false);
+  });
 });
 
 describe('choosing a provider in a tab that is behind', () => {
@@ -181,6 +244,18 @@ describe('backups from a newer version', () => {
   });
 });
 
+describe('a backup hidden because it is the provider in use', () => {
+  it.each([
+    ['one this version does not know', SETTINGS_VERSION, ['made-up-ai', 'gemini', 'anthropic'], ['made-up-ai', 'anthropic']],
+    ['settings from a newer version', SETTINGS_VERSION + 1, ['gemini', 'anthropic'], ['anthropic']],
+  ])('does not come back when the provider changes, with %s', async (_, version, fallbackProviders, left) => {
+    stored = { settings: { version, provider: gemini, fallbackProviders } };
+    await (await tab(Connection)).press(card('LM Studio'));
+    expect(stored.settings.fallbackProviders).toEqual(left);
+    expect((await loadSettings()).fallbackProviders).toEqual(['anthropic']);
+  });
+});
+
 describe('adding a style when another tab has taken the last place', () => {
   const style = (name: string) => ({ ...blankStyle(), id: `style:${name}`, name });
   const oneShort = () => updateSettings({ styles: Array.from({ length: STYLE_LIMITS.count - 1 }, (_, i) => style(`s${i}`)) });
@@ -217,6 +292,33 @@ describe('adding a style when another tab has taken the last place', () => {
     expect(names()).toHaveLength(STYLE_LIMITS.count);
     expect(names()).not.toContain('s0');
     expect(page.alerts()).toEqual([expect.stringContaining(full)]);
+  });
+
+  it('leaves the notice of a newer delete when an undo finishes late', async () => {
+    await updateSettings({ styles: [style('s0'), style('s1')] });
+    const page = await tab(Styles);
+    await page.press(labelled('Delete s0'));
+    page.find(button('Undo')).onClick();
+    page.find(labelled('Delete s1')).onClick();
+    await page.settle();
+    expect(names()).toEqual(['s0']);
+    await page.press(button('Undo'));
+    expect(names()).toEqual(['s0', 's1']);
+    expect(page.render().some(button('Undo'))).toBe(false);
+  });
+
+  it('says that a late undo was refused, and still offers to undo the newer delete', async () => {
+    await oneShort();
+    const page = await tab(Styles);
+    await page.press(labelled('Delete s0'));
+    await updateSettings((s) => ({ styles: [...s.styles, style('a'), style('b')] }));
+    page.find(button('Undo')).onClick();
+    page.find(labelled('Delete s1')).onClick();
+    await page.settle();
+    expect(page.alerts()).toEqual([expect.stringMatching(/“s0” couldn't be restored.*You can keep up to.*Deleted “s1”/)]);
+    await page.press(button('Undo'));
+    expect(names()).toContain('s1');
+    expect(names()).not.toContain('s0');
   });
 
   it('is still added while there is room', async () => {
