@@ -236,7 +236,8 @@ function setUp() {
   function arm(slip) {
     slip.dataset.now ??= $('.now', slip).textContent;
     slip.setAttribute('role', 'button');
-    slip.tabIndex = 0;
+    // Undo can put one back while the page is paused, when it can't be opened.
+    slip.tabIndex = paused ? -1 : 0;
     slip.setAttribute('aria-expanded', 'false');
     slip.setAttribute('aria-description', `Suggestion. Written here as “${wrong(slip)}”.`);
   }
@@ -381,6 +382,11 @@ function setUp() {
     const text = $('.own-text', own);
     const said = $('[data-own-status]', own);
     let timer, checker, revision = 0;
+    /** Whether an answer for the text as it stood is still on its way. */
+    let waiting = false;
+    /** What the visitor turned down, which a later check finds again. */
+    const dismissed = new Set();
+    const nameOf = (title, was) => `${title}\n${was}`;
     const marks = () => [...text.querySelectorAll('mark')];
     const live = () => own.hasAttribute('data-live');
 
@@ -390,19 +396,22 @@ function setUp() {
     }
 
     const ownItem = (mark) => {
-      const swap = (words) => (byKey) => {
+      const swap = (words, kept) => (byKey) => {
         const following = marks()[marks().indexOf(mark) + 1] ?? marks().find((m) => m !== mark);
         hide();
+        if (kept) dismissed.add(nameOf(mark.dataset.title, words));
         mark.replaceWith(words);
         text.normalize();
-        count();
+        // An answer on its way is about the old words, and would put them back.
+        if (waiting) check();
+        else count();
         if (byKey && following) show(ownItem(following), true);
         else text.focus({ preventScroll: true });
       };
-      return { mark, words: mark, block: text.parentElement, ...mark.dataset, was: mark.textContent, accept: swap(mark.dataset.fix), dismiss: swap(mark.textContent) };
+      return { mark, words: mark, block: text.parentElement, ...mark.dataset, was: mark.textContent, accept: swap(mark.dataset.fix), dismiss: swap(mark.textContent, true) };
     };
 
-    /** Redraws the text with its marks, keeping the caret at the same letter. */
+    /** Redraws the text with its marks, keeping the caret at the same letter and an open card with its words. */
     function draw(value, found) {
       const selection = getSelection();
       let caret = null;
@@ -412,16 +421,27 @@ function setUp() {
         range.setEnd(selection.focusNode, selection.focusOffset);
         caret = range.toString().length;
       }
+      const about = open?.block === text.parentElement ? open : null;
+      const held = about && card.contains(document.activeElement) ? document.activeElement : null;
+      let from = -1;
+      let again = null;
+      if (about) {
+        const before = document.createRange();
+        before.selectNodeContents(text);
+        before.setEndBefore(about.mark);
+        from = before.toString().length;
+      }
       const parts = [];
       let end = 0;
       for (const item of found) {
-        if (item.start < end || item.start === item.end) continue;
+        if (item.start < end || item.start === item.end || dismissed.has(nameOf(item.title, value.slice(item.start, item.end)))) continue;
         const mark = document.createElement('mark');
         Object.assign(mark.dataset, { kind: item.kind, fix: item.fix, title: item.title, reason: item.reason });
         mark.tabIndex = 0;
         mark.setAttribute('role', 'button');
         mark.setAttribute('aria-expanded', 'false');
         mark.textContent = value.slice(item.start, item.end);
+        if (item.start === from && mark.textContent === about.was) again = mark;
         parts.push(value.slice(end, item.start), mark);
         end = item.end;
       }
@@ -433,24 +453,39 @@ function setUp() {
         if (node) selection.collapse(node, caret);
       }
       count();
+      // The card's mark was redrawn with the rest. The card moves to the new one, or closes if there is none.
+      if (again) {
+        show(ownItem(again));
+        held?.focus({ preventScroll: true });
+        place();
+      } else if (about) {
+        hide();
+        if (held) text.focus({ preventScroll: true });
+      }
     }
 
     // Harper is a big download, so it comes with the first letter and not before.
     function check() {
       clearTimeout(timer);
+      waiting = false;
       const mine = ++revision;
       if (open?.block === text.parentElement) hide();
       const value = text.textContent;
-      if (!value.trim()) { text.replaceChildren(); return count(); }
+      if (!value.trim()) { dismissed.clear(); text.replaceChildren(); return count(); }
       if (value.length > 800) { said.textContent = 'Try a shorter sample, up to 800 characters.'; return; }
       said.textContent = 'Checking…';
+      waiting = true;
       timer = setTimeout(async () => {
         try {
           const found = await (await (checker ??= import('/home-check.js'))).check(value);
-          if (mine === revision && !live()) draw(value, found);
+          if (mine !== revision || live()) return;
+          waiting = false;
+          draw(value, found);
         } catch {
           checker = undefined;
-          if (mine === revision) said.textContent = 'The checker didn’t load. Type again to retry.';
+          if (mine !== revision) return;
+          waiting = false;
+          said.textContent = 'The checker didn’t load. Type again to retry.';
         }
       }, 240);
     }
@@ -469,6 +504,7 @@ function setUp() {
     text.addEventListener('input', (e) => { if (!live() && !e.isComposing) check(); });
     text.addEventListener('compositionend', () => { if (!live()) check(); });
     $('[data-own-sample]', own).addEventListener('click', () => {
+      dismissed.clear();
       text.textContent = 'Their going to recieve the reciept tommorow.';
       text.focus({ preventScroll: true });
       if (live()) text.dispatchEvent(new InputEvent('input', { bubbles: true }));
@@ -485,6 +521,8 @@ function setUp() {
       new IntersectionObserver(([entry]) => own.toggleAttribute('data-seen', entry.isIntersecting)).observe(text);
       if (open?.block === text.parentElement) hide();
       for (const mark of marks()) mark.replaceWith(mark.textContent);
+      // What it does with the words depends on its settings, so the page's own promise comes down.
+      $('#own-hint').textContent = 'Type a sentence. grammarfree checks it, with the AI you connected, if any.';
       said.textContent = 'grammarfree is checking this box.';
     }
     watcher.observe(document.documentElement, { childList: true });

@@ -87,6 +87,29 @@ describe('the home page as its own demo', () => {
   });
 });
 
+describe('the pages in states a click can leave them in', () => {
+  it('keeps a mistake put back while the page is paused out of the tab order, until it wakes up', () => {
+    const js = readFileSync('site/proof.js', 'utf8');
+    const arm = js.match(/  function arm\(slip\) \{[\s\S]*?\n  \}\n/)![0];
+    const tabIndex = (paused: boolean) => {
+      const slip = { dataset: { now: 'word' }, tabIndex: 5, setAttribute() {} };
+      new Function('slip', 'paused', 'wrong', `${arm}; arm(slip);`)(slip, paused, () => 'wrod');
+      return slip.tabIndex;
+    };
+    expect(tabIndex(true)).toBe(-1);
+    expect(tabIndex(false)).toBe(0);
+    expect(js).toContain('for (const slip of left()) slip.tabIndex = on ? -1 : 0;');
+  });
+
+  it('shows the list of notes on a phone after the sidebar was closed in a wider window', () => {
+    const notes = readFileSync('site/notes.css', 'utf8');
+    const closed = (rules: string) => /\.notes-app\[data-sidebar="closed"\] \.notes-side \{[^}]*visibility: (\w+)/.exec(rules)?.[1];
+    const [wide, phone] = notes.split('@media (max-width: 720px)');
+    expect(closed(wide!)).toBe('hidden');
+    expect(closed(phone!)).toBe('visible');
+  });
+});
+
 describe('the mistakes the page says are found on your computer', () => {
   __setWasmUrl(new URL('../node_modules/harper.js/dist/harper_wasm_slim_bg.wasm', import.meta.url).href);
 

@@ -15,6 +15,9 @@
 .notes-app[data-sidebar="closed"] .notes-side { visibility: hidden; padding-inline: 0; }
 .notes-app button { cursor: pointer; }
 
+/* The header fills the window as the app does, so the wordmark starts where the title does. */
+.paper-notes .site-head .wrap { max-width: none; padding-inline: 20px; }
+
 /* ---- The stack ------------------------------------------------------------------------------ */
 
 .notes-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 14px 0 16px 20px; overflow: hidden; }
@@ -103,6 +106,8 @@
   .notes-app, .notes-app[data-sidebar="closed"] { grid-template-columns: minmax(0, 1fr); }
   .notes-app[data-view="list"] .notes-editor, .notes-app[data-view="edit"] .notes-side { display: none; }
   .notes-side { padding-left: 0; }
+  /* There is no sidebar to close here, so one closed in a wider window shows again. */
+  .notes-app[data-sidebar="closed"] .notes-side { visibility: visible; }
   .notes-side > :not(.notes-list) { margin-left: 20px; }
   .notes-item { padding-left: 20px; }
   .notes-editor, .notes-app[data-sidebar="closed"] .notes-editor { margin: 6px 0 0; }

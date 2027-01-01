@@ -159,6 +159,8 @@ h3.strip { font-size: clamp(1.5rem, 2.7vw, 2.375rem); }
 /* The last sheet, in the pink that shows under the buddy's own note and nowhere else on the site. */
 .ending { padding: 0; outline: none; overflow: clip; }
 .ending > .wrap { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: center; min-height: min(100svh, 56rem); padding-block: calc(var(--paper-turn-height) + 24px); }
+/* The fan's box reaches under the words, which stay on top and take the clicks. */
+.ending-say { position: relative; z-index: 1; }
 .ending h2 { font-size: clamp(2.5rem, 5.4vw, 5.25rem); font-weight: 800; line-height: 1.02; letter-spacing: -.045em; }
 .ending p { margin-top: 18px; font-size: 1.1875rem; line-height: 1.5; }
 .ending .actions { margin-top: 24px; gap: 8px 24px; }
