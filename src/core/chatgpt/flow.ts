@@ -3,7 +3,7 @@ import {
   verifyIdToken, type Jwks,
 } from './oauth';
 import type { SessionDeps } from './session';
-import { chromeKV, currentEpoch, ensureHostId, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptStatus } from './store';
+import { chromeKV, currentEpoch, ensureHostId, onEndSessions, loadState, statusOf, withLock, writeState, type ChatGptState, type ChatGptStatus } from './store';
 
 /*
   The interactive half of sign-in, run in the background worker.
@@ -72,6 +72,8 @@ export async function pickPort(inUse: (port: number) => Promise<boolean>): Promi
   );
 }
 
+const cancelled = () => new ChatGptError('cancelled', 'Sign-in was cancelled because you signed out or erased your data.');
+
 function waitForCallback(tabs: TabsApi, open: () => Promise<number | undefined>, redirectUri: string, timeoutMs: number, tick?: () => void): Promise<string> {
   return new Promise((resolve, reject) => {
     let tabId: number | undefined;
@@ -109,11 +111,13 @@ function waitForCallback(tabs: TabsApi, open: () => Promise<number | undefined>,
     tabs.onRemoved.addListener(onRemoved);
     const stopOnSignOut = onEndSessions(() => finish(() => {
       close();
-      reject(new ChatGptError('cancelled', 'Sign-in was cancelled because you signed out.'));
+      reject(cancelled());
     }));
     open().then(
       (id) => {
         tabId = id;
+        // Stopped while the tab was opening: nobody is waiting for it any more.
+        if (done) return close();
         if (id === undefined) finish(() => reject(new ChatGptError('failed', "Chrome didn't open the ChatGPT sign-in tab.")));
       },
       (e) => finish(() => reject(e)),
@@ -132,8 +136,14 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
   const crypto = deps.crypto ?? globalThis.crypto;
 
   const epoch = currentEpoch();
-  const signedOutMeanwhile = () => new ChatGptError('cancelled', 'Sign-in was cancelled because you signed out.');
   const hostId = await ensureHostId(kv);
+  // A sign-out or an erase meanwhile wins: storing then would sign the user back in. An erase takes the
+  // host id with it, so this holds even when the message that stops this sign-in never arrived.
+  const store = (change: (s: ChatGptState) => ChatGptState) =>
+    withLock(() => writeState((s) => {
+      if (currentEpoch() !== epoch || s.hostId !== hostId) throw cancelled();
+      return change(s);
+    }, kv));
   const before = await loadState(kv);
   const port = await pickPort(deps.inUse ?? ((p) => portInUse(p, f)));
   const redirectUri = redirectUriFor(port);
@@ -148,6 +158,8 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     idTokenHint: before.tokens?.idToken,
     loginHint: before.account?.email,
   });
+  // Signed out or erased while the port was picked: open no tab.
+  if (currentEpoch() !== epoch) throw cancelled();
   const callbackUrl = await waitForCallback(
     tabs,
     async () => (await tabs.create({ url, active: true })).id,
@@ -155,12 +167,12 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     deps.timeoutMs ?? SIGN_IN_TIMEOUT_MS,
     deps.tick,
   );
-  if (currentEpoch() !== epoch) throw signedOutMeanwhile();
+  if (currentEpoch() !== epoch) throw cancelled();
   const callback = parseCallback(callbackUrl, attempt, before.account?.clientId);
   const clientId = before.account?.clientId ?? callback.clientId!;
 
   // Saved before the exchange, so a retry after an expired code reuses it instead of registering again.
-  if (!before.account) await withLock(() => writeState((s) => ({ ...s, account: { clientId } }), kv));
+  if (!before.account) await store((s) => ({ ...s, account: { clientId } }));
 
   const tokens = await exchangeCode(f, { clientId, code: callback.code, verifier: attempt.verifier, redirectUri }, now());
   if (!tokens.idToken) throw new ChatGptError('invalid-id-token', 'OpenAI answered without an ID token, so the sign-in could not be verified.');
@@ -170,10 +182,6 @@ export async function signIn(deps: FlowDeps = {}): Promise<ChatGptStatus> {
     throw new ChatGptError('account-mismatch', 'That ChatGPT account is not the one grammarfree was connected to. Sign out first to switch accounts.');
   }
   // The scope the token response actually granted decides whether the plan is usable (planEnabled).
-  const next = await withLock(() => {
-    // A sign-out during the exchange wins: storing now would sign the user back in.
-    if (currentEpoch() !== epoch) throw signedOutMeanwhile();
-    return writeState((s) => ({ ...s, account: { clientId, issuer: claims.iss, subject: claims.sub, email: claims.email }, tokens }), kv);
-  });
+  const next = await store((s) => ({ ...s, account: { clientId, issuer: claims.iss, subject: claims.sub, email: claims.email }, tokens }));
   return statusOf(next);
 }

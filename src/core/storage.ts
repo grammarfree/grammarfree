@@ -116,6 +116,17 @@ export function migrateSettings(raw: unknown, now = Date.now()): Settings {
 }
 
 /**
+ * The backups to store over ones this build doesn't know (a newer build's). Those stay: where they were while
+ * the list is untouched, else after the ones this build knows. A known one hidden because it was the provider
+ * in use goes, or it would be a backup again once the provider changes.
+ */
+function keepNewerBackups(raw: unknown, before: string[], after: string[]): { fallbackProviders?: unknown[] } {
+  if (!Array.isArray(raw)) return {};
+  const unknown = raw.filter((x) => !PROVIDER_KINDS.has(x));
+  return { fallbackProviders: same(before, after) ? raw.filter((x) => unknown.includes(x) || after.includes(x)) : [...after, ...unknown] };
+}
+
+/**
  * Styles to store over a newer build's: each style keeps the fields this build
  * doesn't know, and styles this build couldn't read stay, after the others.
  */
@@ -167,17 +178,17 @@ export const applyPatch = (s: Settings, patch: SettingsPatch): Settings => ({ ..
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const LOCK = 'grammarfree:settings';
-const locked = <T>(work: () => Promise<T>): Promise<T> => (globalThis.navigator?.locks ? navigator.locks.request(LOCK, work) : work());
+export const locked = <T>(work: () => Promise<T>): Promise<T> => (globalThis.navigator?.locks ? navigator.locks.request(LOCK, work) : work());
 
 /**
  * Settings are read, changed and written whole, so writers take turns through a
  * lock shared by the extension's pages and its worker. A content script's lock
  * would belong to the web page, so content scripts send their changes to the
- * worker instead of calling this.
+ * worker instead of calling this. `needs` is a storage key that must still be there for the change to count.
  */
-export function updateSettings(patch: SettingsPatch): Promise<Settings> {
+export function updateSettings(patch: SettingsPatch, needs?: string): Promise<Settings> {
   const at = place();
-  return locked(() => write(patch, at));
+  return locked(() => write(patch, at, needs));
 }
 
 /** What an open page is changing, one key per change, in the order they were made. It is null once saved. */
@@ -264,6 +275,7 @@ async function write(patch?: SettingsPatch, at = '', needs?: string, orphans: st
     if (touched.styles) touched.styles = keepNewerStyles(raw.styles, cur.styles, next.styles);
     settings = { ...raw, ...touched };
   }
+  if (isRecord(raw)) settings = { ...settings, ...keepNewerBackups(raw.fallbackProviders, cur.fallbackProviders, next.fallbackProviders) };
   // One write saves the settings and ends the changes in them: both land, or neither does.
   const save = (done: string[]) => chrome.storage.local.set({ settings, ...Object.fromEntries(done.map((k) => [k, null])) });
   try {
@@ -309,6 +321,10 @@ function mergeEntries(before: object, after: object, now: object): object {
 
 /** Erases everything. Under each writer's lock, so none of them puts back what it had read before. */
 export async function eraseAll(): Promise<void> {
+  // An open ChatGPT sign-in lives in the worker's memory, so the worker is told to stop it. Erasing doesn't wait
+  // for the answer, which may never come: a sign-in that goes on finds its host id (signIn) or its tokens
+  // (startChatGptSignIn) gone and saves nothing.
+  void send({ type: 'chatgpt-cancel-sign-in' });
   const clear = (): Promise<unknown> => chrome.storage.local.clear();
   await ['grammarfree:stats', 'grammarfree:reports', 'grammarfree:dismissals', LOCK].reduce((work, name) => () => navigator.locks.request(name, work), clear)();
   // Renewing a ChatGPT sign-in can take seconds, so erasing doesn't wait for it: a sign-in saved meanwhile goes after.
