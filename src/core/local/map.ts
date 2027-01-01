@@ -129,8 +129,10 @@ function isSlip(word: string, fix: string): boolean {
 /**
  * Whether the first replacement is safe to apply unasked (Fix all). It is when it is the only one. An unknown
  * word with several is clear only if it has five letters or more and the first candidate alone is one slip away.
- * A candidate that splits an unknown word ("adress" to "a dress") is never clear. A capitalised word may be a
- * name Harper doesn't know ("Yusuf" to "Usu"), so it must also be swapped letters ("Teh" to "The").
+ * A candidate that splits an unknown word ("adress" to "a dress") is never clear. An unknown word that starts with
+ * a capital may be a name Harper doesn't know ("Yusuf" to "Usu"), so even an only candidate must be two neighbouring
+ * letters swapped ("Teh" to "The"); "Definately" at the start of a sentence is left for the writer. None of this
+ * is asked of an AI correction, which was made with the sentence in view.
  */
 export function isClearFix(s: Pick<Suggestion, 'source' | 'lint' | 'original' | 'replacements'>): boolean {
   const [first, ...rest] = s.replacements;

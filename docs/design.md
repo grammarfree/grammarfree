@@ -278,11 +278,16 @@ until one is, rather than cover a word.
   accepts and Delete dismisses the focused row. "Fix N spelling and grammar
   mistakes" sits under the list when two or more have a clear fix: the only
   one, or, for a misspelled word of five letters or more, a first candidate
-  that alone is one typing slip away. A capitalised unknown word may be a name,
-  so it must also be two swapped letters ("Teh"). A rich editor is edited one
-  stretch of plain text at a time, so no formatting or line break is retyped.
-  One undo, or redo, still takes it all; editors with an undo of their own
-  (CKEditor, Slate, Lexical) take one per stretch. The
+  that alone is one typing slip away. A word Harper doesn't know that starts
+  with a capital may be a name, so its fix must also be two neighbouring letters
+  swapped: "Teh" counts, "Definately" at the start of a sentence doesn't. AI
+  corrections are made with the sentence in view and aren't held to this. A rich
+  editor is edited one stretch of plain text at a time, so no formatting or line
+  break is retyped. One undo still takes it all back, and one redo brings it all
+  back, as long as nothing else has been typed or changed on the page since.
+  After that it is one press per stretch, since the browser keeps one history for
+  the whole page and a press too many could take back something else. Editors with
+  an undo of their own (CKEditor, Slate, Lexical) always take one per stretch. The
   footer appears only when the AI check needs something (turning on,
   connecting, a retry), and not on Rewrite, which asks for an AI itself. The score lives in Insights. A Done fold at its foot lists
   every change made on the page (fixes, rewrites, synonyms, dismissals) with

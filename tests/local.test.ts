@@ -208,6 +208,14 @@ describe('clear fixes for Fix all', () => {
     expect(await fixFor('Recieve', 'Recieve it today.')).toBe('Receive');
   });
 
+  it('leaves any other misspelling that starts with a capital, unless an AI that read the sentence corrected it', async () => {
+    expect(await fixFor('definately')).toBe('definitely');
+    expect(await fixFor('Definately', 'Definately the end.')).toBeNull();
+    const fix = { original: 'Definately', replacements: ['Definitely'] };
+    expect(isClearFix({ ...fix, source: 'local', lint: 'Spelling' })).toBe(false);
+    expect(isClearFix({ ...fix, source: 'ai' })).toBe(true);
+  });
+
   // Harper's only candidate for the last five is another word: "Usu", "Tribal", "Annelids", "Kissoff", "Koran".
   it.each(['Priyanka', 'Siobhan', 'Lian', 'Hana', 'Aiden', 'Zoltan', 'Supabase', 'Yusuf', 'Thibault', 'Anneliese', 'Kristoff', 'Kiran'])('leaves the name %s alone', async (name) => {
     expect(await fixFor(name, `${name} will look at it today.`)).toBeNull();
