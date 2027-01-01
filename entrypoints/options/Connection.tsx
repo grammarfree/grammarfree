@@ -225,8 +225,9 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     const show = (t: TestState) => mine === gen.current && setTest(t);
     setTest({ status: 'pending' });
     // Saved before Chrome asks for access, and never after: everything may be erased while it asks. Not awaited
-    // here, as asking needs the click.
-    const saved = Promise.resolve(persist(draft));
+    // here, as asking needs the click. With nothing typed there is nothing to save, and another tab may have saved
+    // a newer key, so an empty change only waits for the saves before it.
+    const saved = Promise.resolve(unsaved.current ? persist(unsaved.current) : update({}));
     saved.catch(() => {});
     try {
       const access = await ensureOrigin(draft.baseUrl);
@@ -239,6 +240,8 @@ export function Connection({ settings, update }: { settings: Settings; update: (
     }
     try {
       await saved;
+      // The worker tests the provider in use. Once that changed, this test is no longer wanted.
+      if (mine !== gen.current) return;
       const res = await send({ type: 'test' });
       // A test the worker never answered says nothing about the connection.
       const answered = res.ok || res.code !== 'no-answer';

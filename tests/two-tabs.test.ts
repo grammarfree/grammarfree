@@ -154,9 +154,65 @@ describe('testing the connection', () => {
     expect(prompt.ask).toHaveBeenCalledOnce();
   });
 
-  it.each(['Chrome asks for access', 'the test runs'])('restores nothing and claims no success when everything is erased while %s', async (when) => {
+  it('keeps the result when nothing was ever saved', async () => {
+    const page = await tab(Connection);
+    await page.press(button('Test connection'));
+    await page.settle();
+    expect(stored.connection).toMatchObject({ ok: true });
+    expect(results(page)).toEqual([true]);
+  });
+
+  it.each([false, true])("leaves another tab's newer key alone when nothing was typed here, access allowed: %s", async (allowed) => {
+    await updateSettings({ provider: gemini, savedProviders: { gemini } });
+    const behind = await tab(Connection);
+    const rekeyed = { ...gemini, apiKey: 'made-up-new' };
+    await updateSettings({ provider: rekeyed, savedProviders: { gemini: rekeyed } });
+    access = async () => allowed;
+    await behind.press(button('Test connection'));
+    await behind.settle();
+    expect(await loadSettings()).toMatchObject({ provider: rekeyed, savedProviders: { gemini: rekeyed } });
+  });
+
+  it('brings no key back when everything was erased before the click', async () => {
+    await updateSettings({ provider: gemini });
+    const behind = await tab(Connection);
+    await eraseAll();
+    await behind.press(button('Test connection'));
+    await behind.settle();
+    expect(JSON.stringify(stored)).not.toContain('made-up');
+    expect(stored.connection).toBeUndefined();
+    expect(results(behind)).toEqual([]);
+  });
+
+  it.each(['Chrome asks for access', 'its save waits'])('tests nothing when another provider is chosen while %s', async (when) => {
     await updateSettings({ provider: gemini });
     const page = await tab(Connection);
+    const prompt = held<boolean>();
+    const turn = held<void>();
+    const test = vi.fn(tested);
+    tested = test;
+    if (when === 'its save waits') void navigator.locks.request('grammarfree:settings', turn.ask);
+    else access = prompt.ask;
+    page.find(button('Test connection')).onClick();
+    await new Promise((done) => setTimeout(done, 5));
+    page.find(card('Other API')).onClick();
+    prompt.release(true);
+    turn.release();
+    await page.settle();
+    expect(test).not.toHaveBeenCalled();
+    expect(results(page)).toEqual([]);
+    expect(page.find(button('Test connection')).disabled).toBe(false);
+  });
+
+  it.each([
+    ['Chrome asks for access', 'a typed key'],
+    ['the test runs', 'a typed key'],
+    ['Chrome asks for access', 'nothing typed'],
+    ['the test runs', 'nothing typed'],
+  ])('restores nothing and claims no success when everything is erased while %s, with %s', async (when, typed) => {
+    await updateSettings({ provider: gemini });
+    const page = await tab(Connection);
+    if (typed === 'a typed key') page.find((n) => n.type === KeyField).onChange('made-up-typed');
     const prompt = held<boolean>();
     const test = held<unknown>();
     if (when === 'the test runs') tested = test.ask;

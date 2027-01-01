@@ -47,6 +47,25 @@ describe('getAccessToken', () => {
     expect((await loadState(flaky)).tokens?.refreshToken).toBe('refresh-1');
   });
 
+  it.each([
+    ['erased', 'new tokens'],
+    ['erased', 'a dead refresh token'],
+    ['replaced', 'new tokens'],
+    ['replaced', 'a dead refresh token'],
+  ])('writes nothing when the sign-in was %s before OpenAI answers with %s', async (change, answer) => {
+    const kv = signedIn({ expiresAt: NOW });
+    const after = change === 'erased' ? {} : signedIn({ refreshToken: 'refresh-other' }).data;
+    const f = vi.fn(async () => {
+      delete kv.data[STORAGE_KEY];
+      Object.assign(kv.data, structuredClone(after));
+      return answer === 'new tokens' ? json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 }) : json({ error: 'invalid_grant' }, 400);
+    });
+    const result = await getAccessToken({ kv, fetch: f, now: () => NOW }).catch((e) => e);
+    expect(kv.data).toEqual(after);
+    expect(STORAGE_KEY in kv.data).toBe(change === 'replaced');
+    expect(result).toMatchObject({ code: 'not-signed-in' });
+  });
+
   it('asks for a sign-in when signed out, and refuses without the plan scope', async () => {
     await expect(getAccessToken({ kv: memoryKV(), now: () => NOW })).rejects.toMatchObject({ code: 'not-signed-in' });
     await expect(getAccessToken({ kv: signedIn({ scopes: ['openid'] }), now: () => NOW })).rejects.toMatchObject({ code: 'plan-not-enabled' });

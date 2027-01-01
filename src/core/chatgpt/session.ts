@@ -1,5 +1,5 @@
 import { ChatGptError, hasPlanScope, refreshTokens, revokeRefreshToken, type TokenSet } from './oauth';
-import { chromeKV, endSessions, loadState, statusOf, withLock, withoutTokens, writeState, type ChatGptStatus, type KV } from './store';
+import { chromeKV, endSessions, loadState, statusOf, withLock, withoutTokens, writeState, type ChatGptState, type ChatGptStatus, type KV } from './store';
 
 export interface SessionDeps {
   signal?: AbortSignal;
@@ -55,18 +55,23 @@ export function getAccessToken(deps: SessionDeps = {}): Promise<string> {
       throw new ChatGptError('not-signed-in', 'The ChatGPT sign-in expired. Sign in again.');
     }
     const request = { clientId: s.account.clientId, refreshToken: t.refreshToken };
+    // Erasing doesn't wait for this lock, so the sign-in may be gone by the time OpenAI answers. Then nothing is written.
+    const write = (change: (cur: ChatGptState) => ChatGptState) => writeState((cur) => {
+      if (cur.tokens?.refreshToken !== t.refreshToken) throw new ChatGptError('not-signed-in', 'Sign in with ChatGPT in grammarfree settings.');
+      return change(cur);
+    }, kv);
     let next: TokenSet;
     try {
       next = await within(f, REFRESH_TIMEOUT_MS, deps.signal, timed => refreshTokens(timed, request, t, now()));
     } catch (e) {
       // Only a refresh OpenAI says is dead clears the tokens. A network or server failure keeps them.
       if (e instanceof ChatGptError && e.code === 'invalid-grant') {
-        await writeState(withoutTokens, kv);
+        await write(withoutTokens);
         throw new ChatGptError('not-signed-in', 'The ChatGPT sign-in was ended or expired. Sign in again.');
       }
       throw e;
     }
-    await writeState((cur) => ({ ...cur, tokens: next }), kv);
+    await write((cur) => ({ ...cur, tokens: next }));
     return next.accessToken;
   }, deps.signal);
 }
